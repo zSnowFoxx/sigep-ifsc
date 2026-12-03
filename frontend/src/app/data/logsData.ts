@@ -14,6 +14,7 @@ export const acaoLabels: Record<string, string> = {
   ALTERAR_SENHA: "Alteração de senha",
   REDEFINIR_SENHA: "Redefinição de senha",
   IMPORTAR: "Importação",
+  IMPORTAR_RECUSA: "Importação recusada",
 };
 
 export const acaoColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -26,6 +27,7 @@ export const acaoColors: Record<string, { bg: string; text: string; border: stri
   ALTERAR_SENHA: { bg: "#faf5ff", text: "#7e22ce", border: "#e9d5ff" },
   REDEFINIR_SENHA: { bg: "#faf5ff", text: "#7e22ce", border: "#e9d5ff" },
   IMPORTAR: { bg: "#f0fdfa", text: "#0f766e", border: "#99f6e4" },
+  IMPORTAR_RECUSA: { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" },
 };
 
 export const tabelaLabels: Record<string, string> = {

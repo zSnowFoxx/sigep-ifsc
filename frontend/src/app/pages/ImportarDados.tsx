@@ -14,11 +14,11 @@ import {
   ChevronRight,
   Database,
 } from "lucide-react";
-import { importarPlanilha } from "../services/importacaoService";
-import { lerPlanilha } from "../utils/leituraPlanilha";
+import RelatorioImportacao from "../components/RelatorioImportacao";
+import { useImportacaoPlanilha } from "../hooks/useImportacaoPlanilha";
 
 type SyncState = "idle" | "syncing" | "success" | "error";
-type ImportState = "idle" | "dragging" | "file_ready" | "importing" | "success" | "error";
+type ImportState = "idle" | "dragging" | "file_ready" | "importing" | "preview" | "success" | "error";
 
 interface Props {
   isOpen?: boolean;
@@ -42,8 +42,8 @@ export default function ImportarDados({ onClose }: Props) {
   const [importState, setImportState] = useState<ImportState>("idle");
   const [importProgress, setImportProgress] = useState(0);
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
-  const [importErrors, setImportErrors] = useState<string[]>([]);
-  const [modeloImport, setModeloImport] = useState("notas");
+  const [modeloImport, setModeloImport] = useState("conselho");
+  const importacao = useImportacaoPlanilha();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const runSync = useCallback(() => {
@@ -73,7 +73,6 @@ export default function ImportarDados({ onClose }: Props) {
     const file = e.dataTransfer.files[0];
     if (!file) return;
     setDroppedFile(file);
-    setImportErrors([]);
     setImportState("file_ready");
   }, []);
 
@@ -81,29 +80,33 @@ export default function ImportarDados({ onClose }: Props) {
     const file = e.target.files?.[0];
     if (!file) return;
     setDroppedFile(file);
-    setImportErrors([]);
     setImportState("file_ready");
   }, []);
 
+  const { gerarPrevia, confirmar, limpar } = importacao;
+
+  // Primeiro a prévia (nada é gravado): o relatório aparece e o usuário decide se confirma.
   const runImport = useCallback(async () => {
     if (!droppedFile) return;
     setImportState("importing");
     setImportProgress(0);
-    try {
-      await importarPlanilha(await lerPlanilha(droppedFile));
-      setImportProgress(100);
-      setImportState("success");
-    } catch (err) {
-      setImportErrors([err instanceof Error ? err.message : "Não foi possível importar a planilha."]);
-      setImportState("error");
-    }
-  }, [droppedFile]);
+    const ok = await gerarPrevia(droppedFile);
+    setImportState(ok ? "preview" : "error");
+  }, [droppedFile, gerarPrevia]);
+
+  const confirmImport = useCallback(async () => {
+    setImportState("importing");
+    setImportProgress(50);
+    const ok = await confirmar();
+    setImportProgress(ok ? 100 : 0);
+    setImportState(ok ? "success" : "error");
+  }, [confirmar]);
 
   const resetImport = () => {
     setImportState("idle");
     setDroppedFile(null);
-    setImportErrors([]);
     setImportProgress(0);
+    limpar();
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -150,7 +153,7 @@ export default function ImportarDados({ onClose }: Props) {
           <p className="text-sm text-muted-foreground leading-relaxed">
             Selecione o método de entrada para atualizar os registros de alunos, turmas, notas e frequências do{" "}
             <span className="font-semibold text-foreground">Câmpus Lages</span>.
-            Os dados importados passarão por validação automática (RN08) antes de serem persistidos no sistema.
+            Os dados importados passarão por validação automática antes de serem persistidos no sistema.
           </p>
         </div>
 
@@ -174,7 +177,6 @@ export default function ImportarDados({ onClose }: Props) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-foreground">Sincronização via API do SIGAA</h3>
-                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded" style={{ background: "var(--primary)", color: "white" }}>RF03</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">Método primário recomendado</p>
                 </div>
@@ -277,7 +279,6 @@ export default function ImportarDados({ onClose }: Props) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-foreground">Importação Manual de Planilhas</h3>
-                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">RF04</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">Contingência — API indisponível</p>
                 </div>
@@ -287,33 +288,10 @@ export default function ImportarDados({ onClose }: Props) {
 
                 {/* Step 1 — Model selector */}
                 {(() => {
-                  const modelos: Record<string, { label: string; colunas: string[]; descricao: string; parser: string }> = {
-                    notas: {
-                      label: "Mapa de Conceito / Notas Parciais",
-                      descricao: "Colunas obrigatórias esperadas para validação do SGBD:",
-                      colunas: ["matricula_discente", "cod_disciplina", "id_turma", "media_parcial", "faltas_acumuladas", "total_aulas"],
-                      parser: "Parser: nota_parcial_v2 → MySQL: tb_lancamento_nota",
-                    },
-                    nae: {
-                      label: "Histórico de Atendimentos (NAE)",
-                      descricao: "Colunas obrigatórias esperadas:",
-                      colunas: ["matricula_discente", "siape_servidor", "data_atendimento", "motivo_principal", "queixa_relato"],
-                      parser: "Parser: nae_historico_v1 → MySQL: tb_atendimento_nae",
-                    },
-                    frequencia: {
-                      label: "Frequência por Disciplina",
-                      descricao: "Colunas obrigatórias esperadas para validação do SGBD:",
-                      colunas: ["matricula_discente", "cod_disciplina", "id_turma", "aulas_dadas", "faltas_brutas", "faltas_justificadas"],
-                      parser: "Parser: frequencia_v3 → MySQL: tb_frequencia_disciplina",
-                    },
-                    turmas: {
-                      label: "Cadastro de Turmas e Matrículas",
-                      descricao: "Colunas obrigatórias esperadas para validação do SGBD:",
-                      colunas: ["id_turma", "cod_curso", "fase", "semestre_letivo", "matricula_discente", "nome_discente", "situacao"],
-                      parser: "Parser: turma_matricula_v2 → MySQL: tb_turma, tb_matricula",
-                    },
+                  // Só os modelos que o backend importa de fato (backend/src/utils/planilhaConselho.js).
+                  const modelos: Record<string, { label: string }> = {
+                    conselho: { label: "Mapa de Conselho" },
                   };
-                  const modelo = modelos[modeloImport];
                   return (
                     <>
                       {/* Step 1 */}
@@ -330,49 +308,17 @@ export default function ImportarDados({ onClose }: Props) {
                             className="w-full appearance-none text-sm font-medium pl-9 pr-8 py-2.5 rounded-lg border-2 bg-white outline-none cursor-pointer transition-all"
                             style={{ borderColor: "var(--primary)", color: "var(--foreground)" }}
                           >
-                            <option value="notas">Mapa de Conceito / Notas Parciais</option>
-                            <option value="nae">Histórico de Atendimentos (NAE)</option>
-                            <option value="frequencia">Frequência por Disciplina</option>
-                            <option value="turmas">Cadastro de Turmas e Matrículas</option>
+                            {Object.entries(modelos).map(([valor, m]) => (
+                              <option key={valor} value={valor}>{m.label}</option>
+                            ))}
                           </select>
                           <ChevronRight size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none rotate-90" />
                         </div>
                       </div>
 
-                      {/* Step 2 — Dynamic schema box */}
-                      <div>
-                        <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
-                          <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white" style={{ background: "var(--primary)" }}>2</span>
-                          Esquema de Validação Esperado:
-                        </label>
-                        <div className="rounded-lg border border-border bg-[#f7f8fa] px-3.5 py-3 space-y-2">
-                          <div className="flex items-start gap-2">
-                            <Info size={13} className="text-muted-foreground shrink-0 mt-0.5" />
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                              {modelo.descricao}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {modelo.colunas.map((col) => (
-                              <code
-                                key={col}
-                                className="text-xs px-2 py-0.5 rounded font-mono font-semibold"
-                                style={{ background: "var(--secondary)", color: "var(--primary)" }}
-                              >
-                                {col}
-                              </code>
-                            ))}
-                          </div>
-                          <div className="pt-1 border-t border-border flex items-center gap-1.5">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground/60 shrink-0"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
-                            <span className="text-xs text-muted-foreground/70 font-mono">{modelo.parser}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Step 3 label */}
+                      {/* Step 2 label */}
                       <label className="block text-xs font-bold text-foreground flex items-center gap-1.5 mx-[0px] mt-[0px] mb-[5px]">
-                        <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white" style={{ background: "var(--primary)" }}>3</span>
+                        <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white" style={{ background: "var(--primary)" }}>2</span>
                         Selecione o Arquivo da Planilha:
                         <span className="font-normal text-muted-foreground ml-1">.csv</span>
                       </label>
@@ -390,14 +336,14 @@ export default function ImportarDados({ onClose }: Props) {
                   style={{
                     borderColor: importState === "dragging"
                       ? "var(--primary)"
-                      : importState === "file_ready" || importState === "success"
+                      : importState === "file_ready" || importState === "success" || importState === "preview"
                       ? "#22c55e"
                       : importState === "error"
                       ? "#ef4444"
                       : "var(--border)",
                     background: importState === "dragging"
                       ? "var(--secondary)"
-                      : importState === "file_ready" || importState === "success"
+                      : importState === "file_ready" || importState === "success" || importState === "preview"
                       ? "#f0fdf4"
                       : importState === "error"
                       ? "#fef2f2"
@@ -464,6 +410,16 @@ export default function ImportarDados({ onClose }: Props) {
                         <p className="text-xs text-muted-foreground">{importProgress}% concluído</p>
                       </div>
                     </>
+                  ) : importState === "preview" ? (
+                    <>
+                      <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
+                        <FileSpreadsheet size={22} className="text-emerald-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-emerald-800">{droppedFile?.name}</p>
+                        <p className="text-xs text-emerald-600 mt-0.5">Prévia pronta · confira o relatório abaixo</p>
+                      </div>
+                    </>
                   ) : importState === "success" ? (
                     <>
                       <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
@@ -487,9 +443,9 @@ export default function ImportarDados({ onClose }: Props) {
                       </div>
                       <div>
                         <p className="text-sm font-semibold text-red-800">Erro no arquivo</p>
-                        {importErrors.map((err, i) => (
-                          <p key={i} className="text-xs text-red-600 mt-0.5">{err}</p>
-                        ))}
+                        {importacao.recusa && (
+                          <p className="text-xs text-red-600 mt-0.5">{importacao.recusa.motivo} · veja o relatório abaixo</p>
+                        )}
                         <button
                           onClick={(e) => { e.stopPropagation(); resetImport(); }}
                           className="text-xs underline mt-1" style={{ color: "var(--primary)" }}
@@ -501,11 +457,11 @@ export default function ImportarDados({ onClose }: Props) {
                   )}
                 </div>
 
-                {/* RN08 warning */}
+                {/* Aviso de integridade */}
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 flex items-start gap-2">
                   <Info size={13} className="text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-xs font-semibold text-amber-800">Integridade e Parser (RN08)</p>
+                    <p className="text-xs font-semibold text-amber-800">Integridade e Parser</p>
                     <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
                       O tipo de modelo selecionado determina as regras do parser aplicadas antes de persistir os dados no MySQL. Arquivos com esquema divergente do modelo ativo serão rejeitados automaticamente.
                     </p>
@@ -526,6 +482,19 @@ export default function ImportarDados({ onClose }: Props) {
               </div>
             </div>
           </div>
+
+          {/* Relatório da importação (prévia, concluída ou recusada) */}
+          {(importacao.relatorio || importacao.recusa) && (
+            <div className="mt-5">
+              <RelatorioImportacao
+                relatorio={importacao.relatorio}
+                recusa={importacao.recusa}
+                onConfirmar={confirmImport}
+                onCancelar={resetImport}
+                confirmando={importacao.etapa === "confirmando"}
+              />
+            </div>
+          )}
         </div>
 
         {/* Footer */}

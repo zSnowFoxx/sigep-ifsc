@@ -1,6 +1,59 @@
 -- =====================================================================
 -- SIGEP — Sistema de Gestão e Estratégia Pedagógica
--- Script de inserção de dados no banco de dados (MySQL 8.0.16+ / TiDB)
+-- Dados de exemplo (MySQL 8.0.16+ / TiDB)
+--
+-- Execute em um banco vazio, logo depois de schema.sql. Os ids são fixos e as tabelas se
+-- referenciam por eles; INSERT IGNORE só evita erro ao rodar o script de novo.
+--
+-- Senha de todos os servidores: "teste" (exceto Ricardo Alves, que não tem senha).
+-- Logins genéricos: servidor@, professor@, coordenador@ e equipe@ifsc.edu.br.
+--
+-- Período ativo: 2026.2. As datas tomam 03/12/2026 como "hoje".
+--
+-- Conselhos encerrados (histórico, ata disponível)
+--   1-2    TDS 2025.2: intermediário e final.
+--   12-13  Mecatrônica 2025.2: intermediário e final.
+--   14-15  Administração 2025.2: intermediário e final.
+--   3-4    TDS 2026.1: intermediário e final, com abono e retificações.
+--   5      Mecatrônica 2026.1: final sem intermediário de origem.
+--   16-17  Administração 2026.1: intermediário e final (turma concluinte, desistente e dependência).
+--   18-19  Enfermagem 2026.1: intermediário e final.
+--   7, 9, 20  intermediários de 2026.2 já encerrados, com o final em aberto (abaixo).
+--
+-- Conselhos em aberto (2026.2)
+--   6      TDS: intermediário em andamento, rascunho salvo (demandas em 2 das 3 turmas).
+--   8      Mecatrônica: final agendado para 10/12 (a iniciar).
+--   10     Administração: final iniciado em 02/12, com presença, pareceres, abono e
+--          retificação preenchidos em parte.
+--   11     Enfermagem diurno: intermediário recém-criado, sem nada preenchido.
+--   21     Enfermagem noturno: final agendado para 01/12 e ainda não iniciado (atrasado).
+--   22     Mecatrônica 3ª fase: intermediário em andamento, com demanda e registros.
+--
+-- Alunos
+--   Trajetória em três períodos: turmas TDS e Mecatrônica que entraram em 2025.2.
+--   Formados: turmas TDS (ingresso 2025.1) e Administração (ingresso 2025.2) concluíram em 2026.1.
+--   Dependência (duas turmas no mesmo período): Carlos Henrique Souza (TDS) e Beatriz Oliveira (Mecatrônica).
+--   Dependência só para concluir o curso: Murilo Teles (TDS) e Sabrina Lopes (Administração).
+--   Repetente: Rafael Augusto Neves refez a 1ª fase de TDS em 2026.1.
+--   Transferência: Matheus Ribeiro saiu da Mecatrônica para TDS (matrícula inativa na origem).
+--   Trancamento: Bruna Teixeira (aluna e matrícula de 2026.2 inativas).
+--   Retorno de trancamento: Kauã Ferraz trancou 2026.1 e voltou em 2026.2.
+--   Desistente: Elaine Cordeiro (Administração, maio/2026), sem médias na 2ª fase.
+--   Evasão em curso: Laura Cardoso, ativa, com infrequência acima de 50% e busca ativa do NAE.
+--   Risco: Camila Dias Santos (crítico), Lucas Mendes Costa (frequência), Amanda Martins (trabalho),
+--          Wesley Tavares (desde 2026.1), Arthur Nascimento (queda na 3ª fase), Fabiana Rocha (noturno).
+--   Homônimos em turmas diferentes: Gabriel Souza (TDS 1ª e 2ª fase).
+--   Faltas justificadas lançadas em horas: Rogério Vasconcelos (Fundamentos de Enfermagem).
+--
+-- Turmas
+--   Duas turmas da mesma fase no período: Enfermagem 1ª fase diurno e noturno (2026.2).
+--   Turma sem alunos nem diários: Mecatrônica 4ª fase (2026.2).
+--   Enfermagem 1ª fase diurno: médias de Biossegurança não lançadas e diário sem professor
+--   (como vêm da importação).
+-- =====================================================================
+
+-- =====================================================================
+-- 1. TABELAS DE APOIO
 -- =====================================================================
 
 INSERT IGNORE INTO periodos (id, ano, semestre, ativo) VALUES
@@ -23,6 +76,7 @@ INSERT IGNORE INTO funcoes (id, nome) VALUES
   (5,  'Orientador(a) Educacional'),
   (6,  'Técnico(a) em Assuntos Educacionais'),
   (7,  'Apoio ao Núcleo de Acessibilidade (NAPNE)'),
+
   -- Gestão e Coordenação
   (8,  'Coordenador(a) de Curso'),
   (9,  'Coordenador(a) de Ensino'),
@@ -31,1378 +85,1507 @@ INSERT IGNORE INTO funcoes (id, nome) VALUES
   (12, 'Coordenador(a) de Turno Matutino'),
   (13, 'Coordenador(a) de Turno Vespertino'),
   (14, 'Coordenador(a) de Turno Noturno'),
+
   -- Secretaria Acadêmica e Administração
   (15, 'Secretário(a) Acadêmico(a)'),
   (16, 'Assistente Administrativo'),
   (17, 'Apoio à Secretaria'),
   (18, 'Atendimento ao Estudante'),
   (19, 'Gestor(a) de Protocolo e Documentos'),
+
   -- Docência e Laboratórios
   (20, 'Professor(a) Regente'),
   (21, 'Professor(a) Orientador(a) de TCC'),
   (22, 'Técnico(a) de Laboratório'),
   (23, 'Responsável por Laboratório de Informática'),
+
   -- Suporte Geral e TI
   (24, 'Suporte de TI e Infraestrutura'),
   (25, 'Administrador(a) de Sistemas'),
   (26, 'Apoio Operacional / Logística');
 
--- curso_id é preenchido após a inserção dos cursos (referência circular)
--- inserção de usuários padrão para testes e desenvolvimento (senha = "teste")
+-- =====================================================================
+-- 2. SERVIDORES, CURSOS E DISCIPLINAS
+-- usuarios e cursos se referenciam: os coordenadores recebem o curso_id depois dos cursos.
+-- =====================================================================
+
 INSERT IGNORE INTO usuarios (id, siape, nome, email, senha, perfil_id) VALUES
-  (1, '1234567', 'Servidor Exemplo',    'servidor@ifsc.edu.br',    '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 4),
-  (2, '2222222', 'Professor Exemplo',   'professor@ifsc.edu.br',   '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
-  (3, '4343434', 'Coordenador Exemplo', 'coordenador@ifsc.edu.br', '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 2),
-  (4, '7654321', 'Equipe Pedagógica',   'equipe@ifsc.edu.br',      '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
+  -- Logins de teste
+  (1,  '1234567', 'Servidor Exemplo',    'servidor@ifsc.edu.br',          '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 4),
+  (2,  '2222222', 'Professor Exemplo',   'professor@ifsc.edu.br',         '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
+  (3,  '4343434', 'Coordenador Exemplo', 'coordenador@ifsc.edu.br',       '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 2),  -- coordena TDS e leciona Desenvolvimento Mobile
+  (4,  '7654321', 'Equipe Pedagógica',   'equipe@ifsc.edu.br',            '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
 
   -- Coordenadores de curso
-  (5,  '5555555', 'Coordenador TDS', 'coord.tds@ifsc.edu.br', NULL, 2),
-  (6,  '6666666', 'Coordenador MEC', 'coord.mec@ifsc.edu.br', NULL, 2),
-  (7,  '7777777', 'Coordenador ADM', 'coord.adm@ifsc.edu.br', NULL, 2),
-  (8,  '8888888', 'Coordenador ENF', 'coord.enf@ifsc.edu.br', NULL, 2),
-  (9,  '9999999', 'Coordenador CCP', 'coord.ccp@ifsc.edu.br', NULL, 2),
+  (5,  '5555555', 'Marcos Teixeira',     'marcos.teixeira@ifsc.edu.br',   '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 2),  -- Mecatrônica; leciona Hidráulica
+  (6,  '6666666', 'Patrícia Nunes',      'patricia.nunes@ifsc.edu.br',    '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 2),  -- Administração; leciona Gestão de Pessoas
+  (7,  '7777777', 'Helena Prado',        'helena.prado@ifsc.edu.br',      '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 2),  -- Enfermagem
 
   -- Professores
-  (10, '1010101', 'Carlos Silva',   'carlos.silva@ifsc.edu.br',   NULL, 1),
-  (11, '1111111', 'Ana Souza',      'ana.souza@ifsc.edu.br',      NULL, 1),
-  (12, '1212121', 'Roberto Santos', 'roberto.santos@ifsc.edu.br', NULL, 1),
-  (13, '1313131', 'Juliana Lima',   'juliana.lima@ifsc.edu.br',   NULL, 1),
+  (8,  '1010101', 'Carlos Silva',        'carlos.silva@ifsc.edu.br',      '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
+  (9,  '1111111', 'Ana Souza',           'ana.souza@ifsc.edu.br',         '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
+  (10, '1212121', 'Roberto Santos',      'roberto.santos@ifsc.edu.br',    '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
+  (11, '1313131', 'Juliana Lima',        'juliana.lima@ifsc.edu.br',      '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
+  (12, '1919191', 'Rafael Moreira',      'rafael.moreira@ifsc.edu.br',    '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),  -- Matemática em TDS e Mecatrônica
+  (13, '2020202', 'Beatriz Antunes',     'beatriz.antunes@ifsc.edu.br',   '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
+  (19, '2121212', 'Diego Fontana',       'diego.fontana@ifsc.edu.br',     '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),  -- Robótica e Automação (Mecatrônica 3ª fase)
+  (20, '2323232', 'Simone Batista',      'simone.batista@ifsc.edu.br',    '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),  -- Enfermagem, turma noturna
+  (21, '2424242', 'Paulo Vidal',         'paulo.vidal@ifsc.edu.br',       '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 1),
 
   -- Equipe Pedagógica / NAE
-  (14, '1414141', 'Mariana Costa',    'mariana.costa@ifsc.edu.br',    NULL, 3),
-  (15, '1515151', 'Fernanda Oliveira','fernanda.oliveira@ifsc.edu.br',NULL, 3),
-  (16, '1616161', 'Lucas Martins',    'lucas.martins@ifsc.edu.br',    NULL, 3),
-  (17, '1717171', 'Camila Rodrigues', 'camila.rodrigues@ifsc.edu.br', NULL, 3),
+  (14, '1414141', 'Mariana Costa',       'mariana.costa@ifsc.edu.br',     '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
+  (15, '1515151', 'Fernanda Oliveira',   'fernanda.oliveira@ifsc.edu.br', '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
+  (16, '1616161', 'Lucas Martins',       'lucas.martins@ifsc.edu.br',     '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
+  (17, '1717171', 'Camila Rodrigues',    'camila.rodrigues@ifsc.edu.br',  '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
+  (22, '2525252', 'Tatiane Moura',       'tatiane.moura@ifsc.edu.br',     '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
+  (23, '2626262', 'Gisele Ramos',        'gisele.ramos@ifsc.edu.br',      '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 3),
 
-  -- Servidores Gerais
-  (18, '1818181', 'Ricardo Alves',    'ricardo.alves@ifsc.edu.br',    NULL, 4);
+  -- Servidores gerais
+  (24, '2727272', 'Bruno Cavalcanti',    'bruno.cavalcanti@ifsc.edu.br',  '$2b$10$abcdefghijklmnopqrstuun5X9sI3N72casQ.UG9TGLnV1MAprdMy', 4),
+  (18, '1818181', 'Ricardo Alves',       'ricardo.alves@ifsc.edu.br',     NULL,                                                           4);  -- sem senha: testa o "Esqueci minha senha"
 
-INSERT IGNORE INTO cursos (id, codigo, nome, tipo, grau, modalidade, ppc, fases) VALUES
-  (1, 'TDS', 'Técnico em Desenvolvimento de Sistemas', 'Técnico',  'Concomitante',    'Presencial', 'PPC 2023', 3),
-  (2, 'MEC', 'Técnico em Mecatrônica',                 'Técnico',  'Subsequente',     'Presencial', 'PPC 2023', 4),
-  (3, 'ADM', 'Administração',                          'Técnico',  'Subsequente',     'Presencial', 'PPC 2025', 2),
-  (4, 'ENF', 'Técnico em Enfermagem',                  'Técnico',  'Concomitante',    'Presencial', 'PPC 2025', 6),
-  (5, 'CCP', 'Ciência da Computação',                  'Superior', 'Bacharelado',     'EAD',        'PPC 2023', 8),
-  (6, 'ENM', 'Engenharia Mecânica',                    'Superior', 'Bacharelado',     'Presencial', 'PPC 2023', 10);
+INSERT IGNORE INTO cursos (id, codigo, nome, tipo, grau, modalidade, ppc, fases, coordenador_id) VALUES
+  (1, 'TDS', 'Técnico em Desenvolvimento de Sistemas', 'Técnico',  'Concomitante', 'Presencial', 'PPC 2023', 3, 3),
+  (2, 'MEC', 'Técnico em Mecatrônica',                 'Técnico',  'Subsequente',  'Presencial', 'PPC 2023', 4, 5),
+  (3, 'ADM', 'Técnico em Administração',               'Técnico',  'Subsequente',  'Presencial', 'PPC 2025', 2, 6),
+  (4, 'ENF', 'Técnico em Enfermagem',                  'Técnico',  'Concomitante', 'Presencial', 'PPC 2025', 4, 7),
+  (5, 'CCP', 'Ciência da Computação',                  'Superior', 'Bacharelado',  'EAD',        'PPC 2023', 8, NULL);  -- sem coordenador e sem turmas, como um curso recém-criado
 
--- Coordenadores: usuarios.curso_id e cursos.coordenador_id andam juntos
-UPDATE usuarios SET curso_id = 1 WHERE id = 5;
-UPDATE usuarios SET curso_id = 2 WHERE id = 6;
-UPDATE usuarios SET curso_id = 3 WHERE id = 7;
-UPDATE usuarios SET curso_id = 4 WHERE id = 8;
-UPDATE usuarios SET curso_id = 5 WHERE id = 9;
-UPDATE usuarios SET curso_id = 6 WHERE id = 3;
-
-UPDATE cursos SET coordenador_id = 5 WHERE id = 1;
-UPDATE cursos SET coordenador_id = 6 WHERE id = 2;
-UPDATE cursos SET coordenador_id = 7 WHERE id = 3;
-UPDATE cursos SET coordenador_id = 8 WHERE id = 4;
-UPDATE cursos SET coordenador_id = 9 WHERE id = 5;
-UPDATE cursos SET coordenador_id = 3 WHERE id = 6;
+UPDATE usuarios SET curso_id = CASE id
+  WHEN 3 THEN 1
+  WHEN 5 THEN 2
+  WHEN 6 THEN 3
+  WHEN 7 THEN 4
+END
+WHERE id IN (3, 5, 6, 7);
 
 INSERT IGNORE INTO disciplinas (id, codigo, sigla, nome, carga_horaria, fase_oferta, curso_id) VALUES
-  -- Curso 1: Técnico em Desenvolvimento de Sistemas (TDS) - 3 Fases
-  (1,  '101', 'ALG',   'Algoritmos e Programação',          '80h', '1ª Fase', 1),
-  (2,  '102', 'BD',    'Banco de Dados',                    '60h', '2ª Fase', 1),
-  (3,  '103', 'PW',    'Programação Web',                   '80h', '2ª Fase', 1),
-  (4,  '104', 'ED',    'Estrutura de Dados',                '80h', '3ª Fase', 1),
-  (5,  '105', 'ES',    'Engenharia de Software',            '72h', '3ª Fase', 1),
+  -- Técnico em Desenvolvimento de Sistemas
+  (1,  'TDS101', 'ALG',   'Algoritmos e Programação',           '80h', '1ª Fase', 1),
+  (2,  'TDS102', 'MAT',   'Matemática Aplicada à Computação',   '40h', '1ª Fase', 1),
+  (3,  'TDS201', 'BD',    'Banco de Dados',                     '60h', '2ª Fase', 1),
+  (4,  'TDS202', 'PW',    'Programação Web',                    '80h', '2ª Fase', 1),
+  (5,  'TDS301', 'ES',    'Engenharia de Software',             '60h', '3ª Fase', 1),
+  (6,  'TDS302', 'DM',    'Desenvolvimento Mobile',             '80h', '3ª Fase', 1),
 
-  -- Curso 2: Técnico em Mecatrônica (MEC) - 4 Fases
-  (6,  '106', 'ELE',   'Eletrônica Digital',                '72h', '1ª Fase', 2),
-  (7,  '107', 'MAT',   'Matemática Aplicada',               '60h', '1ª Fase', 2),
-  (8,  '108', 'HID',   'Hidráulica e Pneumática',           '60h', '2ª Fase', 2),
-  (9,  '109', 'AUT',   'Automação Industrial',              '80h', '3ª Fase', 2),
-  (10, '110', 'ROB',   'Robótica Industrial',               '72h', '4ª Fase', 2),
+  -- Técnico em Mecatrônica
+  (7,  'MEC101', 'ELE',   'Eletrônica Digital',                 '60h', '1ª Fase', 2),
+  (8,  'MEC102', 'MAP',   'Matemática Aplicada',                '40h', '1ª Fase', 2),
+  (9,  'MEC201', 'HID',   'Hidráulica e Pneumática',            '60h', '2ª Fase', 2),
+  (10, 'MEC202', 'CLP',   'Controladores Lógicos Programáveis', '80h', '2ª Fase', 2),
+  (11, 'MEC301', 'ROB',   'Robótica Industrial',                '60h', '3ª Fase', 2),
+  (12, 'MEC302', 'AUT',   'Automação Industrial',               '80h', '3ª Fase', 2),
 
-  -- Curso 3: Administração (ADM) - 2 Fases
-  (11, '111', 'GES',   'Gestão Empresarial',                '60h', '1ª Fase', 3),
-  (12, '112', 'CONT',  'Contabilidade Básica',              '60h', '1ª Fase', 3),
-  (13, '113', 'MKT',   'Marketing e Vendas',                '60h', '1ª Fase', 3),
-  (14, '114', 'RH',    'Gestão de Pessoas',                 '60h', '2ª Fase', 3),
-  (15, '115', 'FIN',   'Administração Financeira',          '72h', '2ª Fase', 3),
+  -- Técnico em Administração
+  (13, 'ADM101', 'CONT',  'Contabilidade Básica',               '60h', '1ª Fase', 3),
+  (14, 'ADM102', 'COM',   'Comunicação Empresarial',            '40h', '1ª Fase', 3),
+  (15, 'ADM201', 'RH',    'Gestão de Pessoas',                  '60h', '2ª Fase', 3),
+  (16, 'ADM202', 'FIN',   'Administração Financeira',           '60h', '2ª Fase', 3),
 
-  -- Curso 4: Técnico em Enfermagem (ENF) - 6 Fases
-  (16, '116', 'ANA',   'Anatomia e Fisiologia Humana',      '80h', '1ª Fase', 4),
-  (17, '117', 'MCR',   'Microbiologia e Parasitologia',     '60h', '2ª Fase', 4),
-  (18, '118', 'FAR',   'Farmacologia Aplicada',             '60h', '3ª Fase', 4),
-  (19, '119', 'ENFU',  'Enfermagem em Urgência e Emergência','80h', '4ª Fase', 4),
-  (20, '120', 'UTI',   'Cuidados Intensivos em Enfermagem', '80h', '5ª Fase', 4),
+  -- Técnico em Enfermagem
+  (17, 'ENF101', 'ANA',   'Anatomia e Fisiologia Humana',       '80h', '1ª Fase', 4),
+  (18, 'ENF102', 'BIO',   'Biossegurança',                      '40h', '1ª Fase', 4),
+  (19, 'ENF201', 'FAR',   'Farmacologia Aplicada',              '60h', '2ª Fase', 4),
+  (20, 'ENF202', 'FUND',  'Fundamentos de Enfermagem',          '80h', '2ª Fase', 4),
 
-  -- Curso 5: Ciência da Computação (CCP) - 8 Fases
-  (21, '121', 'FPROG', 'Fundamentos de Programação',        '80h', '1ª Fase', 5),
-  (22, '122', 'ALGLIN','Álgebra Linear',                    '60h', '2ª Fase', 5),
-  (23, '123', 'SO',    'Sistemas Operacionais',             '72h', '3ª Fase', 5),
-  (24, '124', 'IA',    'Inteligência Artificial',           '80h', '5ª Fase', 5),
-  (25, '125', 'REDES', 'Redes de Computadores',             '72h', '6ª Fase', 5),
-
-  -- Curso 6: Engenharia Mecânica (ENM) - 10 Fases
-  (26, '126', 'DES',   'Desenho Técnico Mecânico',          '60h', '1ª Fase', 6),
-  (27, '127', 'CALC',  'Cálculo Diferencial e Integral',    '80h', '2ª Fase', 6),
-  (28, '128', 'MATER', 'Ciência dos Materiais',             '72h', '3ª Fase', 6),
-  (29, '129', 'TERMO', 'Termodinâmica Aplicada',            '72h', '4ª Fase', 6),
-  (30, '130', 'ELEM',  'Elementos de Máquinas',             '80h', '5ª Fase', 6);
+  -- Ciência da Computação (sem turmas)
+  (21, 'CCP101', 'FPROG', 'Fundamentos de Programação',         '80h', '1ª Fase', 5),
+  (22, 'CCP102', 'CALC',  'Cálculo I',                          '80h', '1ª Fase', 5);
 
 INSERT IGNORE INTO usuarios_disciplinas (usuario_id, disciplina_id) VALUES
-  -- Coordenador TDS (ID 5) -> 3 disciplinas
-  (5, 1), -- Algoritmos e Programação
-  (5, 2), -- Banco de Dados
-  (5, 3), -- Programação Web
-
-  -- Coordenador MEC (ID 6) -> 3 disciplinas
-  (6, 6), -- Eletrônica Digital
-  (6, 7), -- Matemática Aplicada
-  (6, 8), -- Hidráulica e Pneumática
-
-  -- Coordenador ADM (ID 7) -> 3 disciplinas
-  (7, 11), -- Gestão Empresarial
-  (7, 12), -- Contabilidade Básica
-  (7, 13), -- Marketing e Vendas
-
-  -- Coordenador ENF (ID 8) -> 3 disciplinas
-  (8, 16), -- Anatomia e Fisiologia Humana
-  (8, 17), -- Microbiologia e Parasitologia
-  (8, 18), -- Farmacologia Aplicada
-
-  -- Coordenador CCP (ID 9) -> 3 disciplinas
-  (9, 21), -- Fundamentos de Programação
-  (9, 22), -- Álgebra Linear
-  (9, 23), -- Sistemas Operacionais
-
-  -- Coordenador ENM (ID 3) -> 3 disciplinas
-  (3, 26), -- Desenho Técnico Mecânico
-  (3, 27), -- Cálculo Diferencial e Integral
-  (3, 28), -- Ciência dos Materiais
-
-  -- Prof. Carlos Silva (ID 10) -> 4 disciplinas (TDS e CCP)
-  (10, 4),  -- Estrutura de Dados
-  (10, 5),  -- Engenharia de Software
-  (10, 24), -- Inteligência Artificial
-  (10, 25), -- Redes de Computadores
-
-  -- Prof. Ana Souza (ID 11) -> 4 disciplinas (MEC e ENM)
-  (11, 9),  -- Automação Industrial
-  (11, 10), -- Robótica Industrial
-  (11, 29), -- Termodinâmica Aplicada
-  (11, 30), -- Elementos de Máquinas
-
-  -- Prof. Roberto Santos (ID 12) -> 2 disciplinas (ADM)
-  (12, 14), -- Gestão de Pessoas
-  (12, 15), -- Administração Financeira
-
-  -- Prof.ª Juliana Lima (ID 13) -> 2 disciplinas (ENF)
-  (13, 19), -- Enfermagem em Urgência e Emergência
-  (13, 20);  -- Cuidados Intensivos em Enfermagem
+  (2,  1),  -- Professor Exemplo · Algoritmos e Programação
+  (2,  4),  -- Professor Exemplo · Programação Web
+  (3,  6),  -- Coordenador Exemplo · Desenvolvimento Mobile
+  (5,  9),  -- Marcos Teixeira · Hidráulica e Pneumática
+  (6,  15),  -- Patrícia Nunes · Gestão de Pessoas
+  (7,  20),  -- Helena Prado · Fundamentos de Enfermagem
+  (8,  3),  -- Carlos Silva · Banco de Dados
+  (8,  5),  -- Carlos Silva · Engenharia de Software
+  (9,  7),  -- Ana Souza · Eletrônica Digital
+  (9,  10),  -- Ana Souza · Controladores Lógicos Programáveis
+  (10, 13),  -- Roberto Santos · Contabilidade Básica
+  (10, 16),  -- Roberto Santos · Administração Financeira
+  (11, 17),  -- Juliana Lima · Anatomia e Fisiologia Humana
+  (11, 19),  -- Juliana Lima · Farmacologia Aplicada
+  (12, 2),  -- Rafael Moreira · Matemática Aplicada à Computação
+  (12, 8),  -- Rafael Moreira · Matemática Aplicada
+  (13, 14),  -- Beatriz Antunes · Comunicação Empresarial
+  (19, 11),  -- Diego Fontana · Robótica Industrial
+  (19, 12),  -- Diego Fontana · Automação Industrial
+  (20, 17),  -- Simone Batista · Anatomia e Fisiologia Humana
+  (20, 18),  -- Simone Batista · Biossegurança
+  (21, 14);  -- Paulo Vidal · Comunicação Empresarial
 
 INSERT IGNORE INTO usuarios_funcoes (usuario_id, funcao_id) VALUES
-  -- ID 5: Coordenador TDS
-  (5, 8),  -- Coordenador(a) de Curso
-  (5, 23), -- Responsável por Laboratório de Informática
+  (1,  15),  -- Servidor Exemplo · Secretário(a) Acadêmico(a)
+  (1,  16),  -- Servidor Exemplo · Assistente Administrativo
+  (2,  20),  -- Professor Exemplo · Professor(a) Regente
+  (2,  21),  -- Professor Exemplo · Professor(a) Orientador(a) de TCC
+  (3,  8),  -- Coordenador Exemplo · Coordenador(a) de Curso
+  (3,  23),  -- Coordenador Exemplo · Responsável por Laboratório de Informática
+  (4,  1),  -- Equipe Pedagógica · Pedagogo(a)
+  (4,  5),  -- Equipe Pedagógica · Orientador(a) Educacional
+  (5,  8),  -- Marcos Teixeira · Coordenador(a) de Curso
+  (5,  11),  -- Marcos Teixeira · Coordenador(a) de Estágios
+  (6,  8),  -- Patrícia Nunes · Coordenador(a) de Curso
+  (6,  10),  -- Patrícia Nunes · Coordenador(a) de Pesquisa e Extensão
+  (7,  8),  -- Helena Prado · Coordenador(a) de Curso
+  (7,  9),  -- Helena Prado · Coordenador(a) de Ensino
+  (8,  20),  -- Carlos Silva · Professor(a) Regente
+  (8,  21),  -- Carlos Silva · Professor(a) Orientador(a) de TCC
+  (9,  20),  -- Ana Souza · Professor(a) Regente
+  (9,  22),  -- Ana Souza · Técnico(a) de Laboratório
+  (10, 20),  -- Roberto Santos · Professor(a) Regente
+  (11, 20),  -- Juliana Lima · Professor(a) Regente
+  (11, 21),  -- Juliana Lima · Professor(a) Orientador(a) de TCC
+  (12, 20),  -- Rafael Moreira · Professor(a) Regente
+  (13, 20),  -- Beatriz Antunes · Professor(a) Regente
+  (19, 20),  -- Diego Fontana · Professor(a) Regente
+  (19, 22),  -- Diego Fontana · Técnico(a) de Laboratório
+  (20, 20),  -- Simone Batista · Professor(a) Regente
+  (21, 20),  -- Paulo Vidal · Professor(a) Regente
+  (14, 1),  -- Mariana Costa · Pedagogo(a)
+  (14, 5),  -- Mariana Costa · Orientador(a) Educacional
+  (15, 2),  -- Fernanda Oliveira · Psicólogo(a) Educacional
+  (16, 3),  -- Lucas Martins · Assistente Social
+  (16, 7),  -- Lucas Martins · Apoio ao Núcleo de Acessibilidade (NAPNE)
+  (17, 4),  -- Camila Rodrigues · Tradutor(a) e Intérprete de LIBRAS
+  (17, 6),  -- Camila Rodrigues · Técnico(a) em Assuntos Educacionais
+  (22, 6),  -- Tatiane Moura · Técnico(a) em Assuntos Educacionais
+  (23, 5),  -- Gisele Ramos · Orientador(a) Educacional
+  (24, 15),  -- Bruno Cavalcanti · Secretário(a) Acadêmico(a)
+  (24, 19),  -- Bruno Cavalcanti · Gestor(a) de Protocolo e Documentos
+  (18, 24),  -- Ricardo Alves · Suporte de TI e Infraestrutura
+  (18, 26);  -- Ricardo Alves · Apoio Operacional / Logística
 
-  -- ID 6: Coordenador MEC
-  (6, 8),  -- Coordenador(a) de Curso
-  (6, 11), -- Coordenador(a) de Estágios
-
-  -- ID 7: Coordenador ADM
-  (7, 8),  -- Coordenador(a) de Curso
-  (7, 10), -- Coordenador(a) de Pesquisa e Extensão
-
-  -- ID 8: Coordenador ENF
-  (8, 8),  -- Coordenador(a) de Curso
-  (8, 9),  -- Coordenador(a) de Ensino
-
-  -- ID 9: Coordenador CCP
-  (9, 8),  -- Coordenador(a) de Curso
-  (9, 25), -- Administrador(a) de Sistemas
-
-  -- ID 10: Carlos Silva
-  (10, 20), -- Professor(a) Regente
-  (10, 21), -- Professor(a) Orientador(a) de TCC
-
-  -- ID 11: Ana Souza
-  (11, 20), -- Professor(a) Regente
-  (11, 22), -- Técnico(a) de Laboratório
-
-  -- ID 12: Roberto Santos
-  (12, 20), -- Professor(a) Regente
-
-  -- ID 13: Juliana Lima
-  (13, 20), -- Professor(a) Regente
-  (13, 21), -- Professor(a) Orientador(a) de TCC
-
-  -- ID 14: Mariana Costa
-  (14, 1), -- Pedagogo(a)
-  (14, 5), -- Orientador(a) Educacional
-
-  -- ID 15: Fernanda Oliveira
-  (15, 2), -- Psicólogo(a) Educacional
-
-  -- ID 16: Lucas Martins
-  (16, 3), -- Assistente Social
-  (16, 7), -- Apoio ao Núcleo de Acessibilidade (NAPNE)
-
-  -- ID 17: Camila Rodrigues
-  (17, 4), -- Tradutor(a) e Intérprete de LIBRAS
-  (17, 6), -- Técnico(a) em Assuntos Educacionais
-
-  -- ID 18: Ricardo Alves
-  (18, 24), -- Suporte de TI e Infraestrutura
-  (18, 26);  -- Apoio Operacional / Logística
+-- =====================================================================
+-- 3. TURMAS, ALUNOS E MATRÍCULAS
+-- Nomes de turma no padrão da importação; o mesmo nome se repete em períodos diferentes.
+-- =====================================================================
 
 INSERT IGNORE INTO turmas (id, nome, curso_id, periodo_id, fase, alunos_qtd) VALUES
-  -- Curso 1: Técnico em Desenvolvimento de Sistemas (3 Fases)
-  (1,  'TDS - 1ª Fase',                  1, 2, 1, 20),
-  (2,  'TDS - 2ª Fase',                  1, 2, 2, 15),
-  (3,  'TDS - 3ª Fase',                  1, 2, 3, 12),
+  -- 2025.2
+  (1,  'Técnico em Desenvolvimento de Sistemas - 1ª Fase', 1, 1, 1, 7),
+  (13, 'Técnico em Desenvolvimento de Sistemas - 2ª Fase', 1, 1, 2, 6),
+  (15, 'Técnico em Mecatrônica - 1ª Fase',                 2, 1, 1, 6),
+  (18, 'Técnico em Administração - 1ª Fase',               3, 1, 1, 5),
 
-  -- Curso 2: Técnico em Mecatrônica (4 Fases)
-  (4,  'Mecatrônica - 1ª Fase',          2, 2, 1, 18),
-  (5,  'Mecatrônica - 2ª Fase',          2, 2, 2, 14),
-  (6,  'Mecatrônica - 3ª Fase',          2, 2, 3, 10),
-  (7,  'Mecatrônica - 4ª Fase',          2, 2, 4, 8),
+  -- 2026.1
+  (2,  'Técnico em Desenvolvimento de Sistemas - 1ª Fase', 1, 2, 1, 9),
+  (3,  'Técnico em Desenvolvimento de Sistemas - 2ª Fase', 1, 2, 2, 6),
+  (14, 'Técnico em Desenvolvimento de Sistemas - 3ª Fase', 1, 2, 3, 6),
+  (4,  'Técnico em Mecatrônica - 1ª Fase',                 2, 2, 1, 6),
+  (16, 'Técnico em Mecatrônica - 2ª Fase',                 2, 2, 2, 5),
+  (20, 'Técnico em Administração - 1ª Fase',               3, 2, 1, 7),
+  (19, 'Técnico em Administração - 2ª Fase',               3, 2, 2, 4),
+  (21, 'Técnico em Enfermagem - 1ª Fase',                  4, 2, 1, 6),
 
-  -- Curso 3: Administração (2 Fases)
-  (8,  'Administração - 1ª Fase',        3, 2, 1, 22),
-  (9,  'Administração - 2ª Fase',        3, 2, 2, 16),
-
-  -- Curso 4: Técnico em Enfermagem (6 Fases)
-  (10, 'Enfermagem - 1ª Fase',           4, 2, 1, 21),
-  (11, 'Enfermagem - 2ª Fase',           4, 2, 2, 18),
-  (12, 'Enfermagem - 3ª Fase',           4, 2, 3, 15),
-  (13, 'Enfermagem - 4ª Fase',           4, 2, 4, 12),
-  (14, 'Enfermagem - 5ª Fase',           4, 2, 5, 9),
-  (15, 'Enfermagem - 6ª Fase',           4, 2, 6, 7),
-
-  -- Curso 5: Ciência da Computação (8 Fases)
-  (16, 'Ciência da Computação - 1ª Fase', 5, 2, 1, 22),
-  (17, 'Ciência da Computação - 2ª Fase', 5, 2, 2, 19),
-  (18, 'Ciência da Computação - 3ª Fase', 5, 2, 3, 16),
-  (19, 'Ciência da Computação - 4ª Fase', 5, 2, 4, 14),
-  (20, 'Ciência da Computação - 5ª Fase', 5, 2, 5, 12),
-  (21, 'Ciência da Computação - 6ª Fase', 5, 2, 6, 10),
-  (22, 'Ciência da Computação - 7ª Fase', 5, 2, 7, 8),
-  (23, 'Ciência da Computação - 8ª Fase', 5, 2, 8, 6),
-
-  -- Curso 6: Engenharia Mecânica (10 Fases)
-  (24, 'Engenharia Mecânica - 1ª Fase',  6, 2, 1, 22),
-  (25, 'Engenharia Mecânica - 2ª Fase',  6, 2, 2, 20),
-  (26, 'Engenharia Mecânica - 3ª Fase',  6, 2, 3, 18),
-  (27, 'Engenharia Mecânica - 4ª Fase',  6, 2, 4, 16),
-  (28, 'Engenharia Mecânica - 5ª Fase',  6, 2, 5, 14),
-  (29, 'Engenharia Mecânica - 6ª Fase',  6, 2, 6, 12),
-  (30, 'Engenharia Mecânica - 7ª Fase',  6, 2, 7, 10),
-  (31, 'Engenharia Mecânica - 8ª Fase',  6, 2, 8, 8),
-  (32, 'Engenharia Mecânica - 9ª Fase',  6, 2, 9, 7),
-  (33, 'Engenharia Mecânica - 10ª Fase', 6, 2, 10, 6);
+  -- 2026.2 (ativo)
+  (5,  'Técnico em Desenvolvimento de Sistemas - 1ª Fase', 1, 3, 1, 9),
+  (6,  'Técnico em Desenvolvimento de Sistemas - 2ª Fase', 1, 3, 2, 9),
+  (7,  'Técnico em Desenvolvimento de Sistemas - 3ª Fase', 1, 3, 3, 7),
+  (8,  'Técnico em Mecatrônica - 1ª Fase',                 2, 3, 1, 9),
+  (9,  'Técnico em Mecatrônica - 2ª Fase',                 2, 3, 2, 6),
+  (17, 'Técnico em Mecatrônica - 3ª Fase',                 2, 3, 3, 5),
+  (24, 'Técnico em Mecatrônica - 4ª Fase',                 2, 3, 4, 0),
+  (10, 'Técnico em Administração - 1ª Fase',               3, 3, 1, 8),
+  (11, 'Técnico em Administração - 2ª Fase',               3, 3, 2, 8),
+  (12, 'Técnico em Enfermagem - 1ª Fase',                  4, 3, 1, 9),
+  (23, 'Técnico em Enfermagem - 1ª Fase - Noturno',        4, 3, 1, 6),
+  (22, 'Técnico em Enfermagem - 2ª Fase',                  4, 3, 2, 6);
 
 INSERT IGNORE INTO alunos (id, matricula, nome, email, status) VALUES
-  (1, '202110806528', 'João Pedro Silva', 'joao.silva@aluno.ifsc.edu.br', 'Ativo'),
-  (2, '202210809911', 'Maria Eduarda Oliveira', 'maria.oliveira@aluno.ifsc.edu.br', 'Ativo'),
-  (3, '202310804422', 'Carlos Henrique Souza', 'carlos.souza@aluno.ifsc.edu.br', 'Ativo'),
-  (4, '202110801345', 'Ana Beatriz Ferreira', 'ana.ferreira@aluno.ifsc.edu.br', 'Ativo'),
-  (5, '202210812788', 'Lucas Mendes Costa', 'lucas.costa@aluno.ifsc.edu.br', 'Ativo'),
-  (6, '202310807654', 'Fernanda Costa Lima', 'fernanda.lima@aluno.ifsc.edu.br', 'Ativo'),
-  (7, '202110811234', 'Rafael Augusto Neves', 'rafael.neves@aluno.ifsc.edu.br', 'Ativo'),
-  (8, '202210803321', 'Isabela Rocha Martins', 'isabela.martins@aluno.ifsc.edu.br', 'Ativo'),
-  (9, '202310809876', 'Thiago Alves Pereira', 'thiago.pereira@aluno.ifsc.edu.br', 'Ativo'),
-  (10, '202110814499', 'Camila Dias Santos', 'camila.santos@aluno.ifsc.edu.br', 'Inativo'),
-  (11, '202210842065', 'Larissa Fernandes', 'larissa.fernandes@aluno.ifsc.edu.br', 'Ativo'),
-  (12, '202110884813', 'Aline Melo', 'aline.melo@aluno.ifsc.edu.br', 'Ativo'),
-  (13, '202410887413', 'Bruna Teixeira', 'bruna.teixeira@aluno.ifsc.edu.br', 'Ativo'),
-  (14, '202310880126', 'Vinicius Costa', 'vinicius.costa@aluno.ifsc.edu.br', 'Ativo'),
-  (15, '202510862024', 'Livia Rocha', 'livia.rocha@aluno.ifsc.edu.br', 'Ativo'),
-  (16, '202210815234', 'Caio Santos', 'caio.santos@aluno.ifsc.edu.br', 'Ativo'),
-  (17, '202110834241', 'Daniela Rodrigues', 'daniela.rodrigues@aluno.ifsc.edu.br', 'Ativo'),
-  (18, '202410848123', 'Matheus Ribeiro', 'matheus.ribeiro@aluno.ifsc.edu.br', 'Ativo'),
-  (19, '202310871239', 'Gabriel Alves', 'gabriel.alves@aluno.ifsc.edu.br', 'Inativo'),
-  (20, '202210892011', 'Leticia Gomes', 'leticia.gomes@aluno.ifsc.edu.br', 'Ativo'),
-  (21, '202310818392', 'Guilherme Castro', 'guilherme.castro@aluno.ifsc.edu.br', 'Ativo'),
-  (22, '202110877218', 'Carolina Lima', 'carolina.lima@aluno.ifsc.edu.br', 'Ativo'),
-  (23, '202410855219', 'Felipe Santos', 'felipe.santos@aluno.ifsc.edu.br', 'Ativo'),
-  (24, '202210843920', 'Beatriz Oliveira', 'beatriz.oliveira1@aluno.ifsc.edu.br', 'Ativo'),
-  (25, '202510812903', 'Rodrigo Silva', 'rodrigo.silva@aluno.ifsc.edu.br', 'Ativo'),
-  (26, '202310888291', 'Amanda Martins', 'amanda.martins@aluno.ifsc.edu.br', 'Ativo'),
-  (27, '202110839210', 'Pedro Henrique Dias', 'pedro.dias@aluno.ifsc.edu.br', 'Ativo'),
-  (28, '202410810293', 'Eduardo Pereira', 'eduardo.pereira@aluno.ifsc.edu.br', 'Ativo'),
-  (29, '202210877301', 'Sophia Barbosa', 'sophia.barbosa@aluno.ifsc.edu.br', 'Ativo'),
-  (30, '202310849201', 'Lara Carvalho', 'lara.carvalho@aluno.ifsc.edu.br', 'Ativo'),
-  (31, '202110829103', 'Enzo Gabriel Ramos', 'enzo.ramos@aluno.ifsc.edu.br', 'Ativo'),
-  (32, '202410838201', 'Manuela Araujo', 'manuela.araujo@aluno.ifsc.edu.br', 'Ativo'),
-  (33, '202210819203', 'Vitor Hugo Souza', 'vitor.souza@aluno.ifsc.edu.br', 'Ativo'),
-  (34, '202510882019', 'Alice Ferreira', 'alice.ferreira@aluno.ifsc.edu.br', 'Ativo'),
-  (35, '202310873910', 'Leonardo Lopes', 'leonardo.lopes@aluno.ifsc.edu.br', 'Ativo'),
-  (36, '202110848102', 'Laura Cardoso', 'laura.cardoso@aluno.ifsc.edu.br', 'Ativo'),
-  (37, '202410829104', 'Luan Soares', 'luan.soares@aluno.ifsc.edu.br', 'Ativo'),
-  (38, '202210810392', 'Mariana Freitas', 'mariana.freitas@aluno.ifsc.edu.br', 'Ativo'),
-  (39, '202310892018', 'Bruno Marques', 'bruno.marques@aluno.ifsc.edu.br', 'Ativo'),
-  (40, '202110838192', 'Gabriela Fernandes', 'gabriela.fernandes@aluno.ifsc.edu.br', 'Ativo'),
-  (41, '202510872910', 'Gustavo Nogueira', 'gustavo.nogueira@aluno.ifsc.edu.br', 'Ativo'),
-  (42, '202210810294', 'Rafaela Machado', 'rafaela.machado@aluno.ifsc.edu.br', 'Ativo'),
-  (43, '202410882910', 'Daniel Andrade', 'daniel.andrade@aluno.ifsc.edu.br', 'Ativo'),
-  (44, '202310819204', 'Luana Nunes', 'luana.nunes@aluno.ifsc.edu.br', 'Ativo'),
-  (45, '202110873921', 'Aline Mendes', 'aline.mendes@aluno.ifsc.edu.br', 'Inativo'),
-  (46, '202210829105', 'Thais Vieira', 'thais.vieira@aluno.ifsc.edu.br', 'Ativo'),
-  (47, '202510883920', 'Natalia Pires', 'natalia.pires@aluno.ifsc.edu.br', 'Ativo'),
-  (48, '202310810295', 'Jessica Rocha', 'jessica.rocha@aluno.ifsc.edu.br', 'Ativo'),
-  (49, '202110872911', 'Patricia Moraes', 'patricia.moraes@aluno.ifsc.edu.br', 'Ativo'),
-  (50, '202410819205', 'Vanessa Santana', 'vanessa.santana@aluno.ifsc.edu.br', 'Ativo'),
-  (51, '202210838202', 'Lucas Gabriel Lima', 'lucas.lima@aluno.ifsc.edu.br', 'Ativo'),
-  (52, '202310829106', 'Matheus Oliveira', 'matheus.oliveira1@aluno.ifsc.edu.br', 'Ativo'),
-  (53, '202110873922', 'Giovanna Silva', 'giovanna.silva@aluno.ifsc.edu.br', 'Ativo'),
-  (54, '202510810296', 'Felipe Santos', 'felipe.santos1@aluno.ifsc.edu.br', 'Ativo'),
-  (55, '202210882911', 'Julia Souza', 'julia.souza@aluno.ifsc.edu.br', 'Ativo'),
-  (56, '202410819206', 'Guilherme Ferreira', 'guilherme.ferreira@aluno.ifsc.edu.br', 'Ativo'),
-  (57, '202310838203', 'Maria Clara Costa', 'maria.costa@aluno.ifsc.edu.br', 'Ativo'),
-  (58, '202110829107', 'Pedro Alves', 'pedro.alves@aluno.ifsc.edu.br', 'Ativo'),
-  (59, '202210873923', 'Beatriz Gomes', 'beatriz.gomes@aluno.ifsc.edu.br', 'Ativo'),
-  (60, '202510810297', 'João Vitor Ribeiro', 'joao.ribeiro@aluno.ifsc.edu.br', 'Ativo'),
-  (61, '202310882912', 'Ana Luiza Martins', 'ana.martins@aluno.ifsc.edu.br', 'Ativo'),
-  (62, '202110819207', 'Gustavo Lopes', 'gustavo.lopes@aluno.ifsc.edu.br', 'Ativo'),
-  (63, '202410838204', 'Isabela Carvalho', 'isabela.carvalho@aluno.ifsc.edu.br', 'Ativo'),
-  (64, '202210829108', 'Rafael Dias', 'rafael.dias@aluno.ifsc.edu.br', 'Ativo'),
-  (65, '202310873924', 'Sophia Rodrigues', 'sophia.rodrigues@aluno.ifsc.edu.br', 'Ativo'),
-  (66, '202110810298', 'Thiago Barbosa', 'thiago.barbosa@aluno.ifsc.edu.br', 'Ativo'),
-  (67, '202510882913', 'Lara Freitas', 'lara.freitas@aluno.ifsc.edu.br', 'Ativo'),
-  (68, '202210819208', 'Eduardo Ramos', 'eduardo.ramos@aluno.ifsc.edu.br', 'Ativo'),
-  (69, '202410838205', 'Mariana Soares', 'mariana.soares@aluno.ifsc.edu.br', 'Ativo'),
-  (70, '202310829109', 'Luan Castro', 'luan.castro@aluno.ifsc.edu.br', 'Ativo'),
-  (71, '202110873925', 'Alice Araujo', 'alice.araujo@aluno.ifsc.edu.br', 'Ativo'),
-  (72, '202210810299', 'Caio Henrique Melo', 'caio.melo@aluno.ifsc.edu.br', 'Ativo'),
-  (73, '202510882914', 'Laura Nogueira', 'laura.nogueira@aluno.ifsc.edu.br', 'Ativo'),
-  (74, '202310819209', 'Bruno Mendes', 'bruno.mendes@aluno.ifsc.edu.br', 'Ativo'),
-  (75, '202110838206', 'Camila Machado', 'camila.machado@aluno.ifsc.edu.br', 'Ativo'),
-  (76, '202410829110', 'Daniel Cardoso', 'daniel.cardoso@aluno.ifsc.edu.br', 'Ativo'),
-  (77, '202210873926', 'Luana Pires', 'luana.pires@aluno.ifsc.edu.br', 'Ativo'),
-  (78, '202310810300', 'Rodrigo Andrade', 'rodrigo.andrade@aluno.ifsc.edu.br', 'Ativo'),
-  (79, '202110882915', 'Amanda Vieira', 'amanda.vieira@aluno.ifsc.edu.br', 'Ativo'),
-  (80, '202510819210', 'Fernanda Moraes', 'fernanda.moraes@aluno.ifsc.edu.br', 'Ativo'),
-  (81, '202210838207', 'Lucas Ferreira', 'lucas.ferreira@aluno.ifsc.edu.br', 'Ativo'),
-  (82, '202410829111', 'Gabriel Souza', 'gabriel.souza1@aluno.ifsc.edu.br', 'Ativo'),
-  (83, '202310873927', 'Beatriz Silva', 'beatriz.silva1@aluno.ifsc.edu.br', 'Ativo'),
-  (84, '202110810301', 'Matheus Santos', 'matheus.santos1@aluno.ifsc.edu.br', 'Ativo'),
-  (85, '202210882916', 'Julia Oliveira', 'julia.oliveira1@aluno.ifsc.edu.br', 'Ativo'),
-  (86, '202510819211', 'Pedro Henrique Costa', 'pedro.costa1@aluno.ifsc.edu.br', 'Inativo'),
-  (87, '202310838208', 'Isabela Rodrigues', 'isabela.rodrigues@aluno.ifsc.edu.br', 'Ativo'),
-  (88, '202110829112', 'Guilherme Alves', 'guilherme.alves1@aluno.ifsc.edu.br', 'Ativo'),
-  (89, '202410873928', 'Mariana Lima', 'mariana.lima1@aluno.ifsc.edu.br', 'Ativo'),
-  (90, '202210810302', 'Felipe Gomes', 'felipe.gomes1@aluno.ifsc.edu.br', 'Ativo'),
-  (91, '202310882917', 'Sophia Martins', 'sophia.martins1@aluno.ifsc.edu.br', 'Ativo'),
-  (92, '202110819212', 'Gustavo Ribeiro', 'gustavo.ribeiro1@aluno.ifsc.edu.br', 'Ativo'),
-  (93, '202510838209', 'Ana Clara Carvalho', 'ana.carvalho@aluno.ifsc.edu.br', 'Ativo'),
-  (94, '202210829113', 'João Pedro Dias', 'joao.dias1@aluno.ifsc.edu.br', 'Ativo'),
-  (95, '202410873929', 'Laura Freitas', 'laura.freitas1@aluno.ifsc.edu.br', 'Ativo'),
-  (96, '202310810303', 'Rafael Ramos', 'rafael.ramos1@aluno.ifsc.edu.br', 'Ativo'),
-  (97, '202110882918', 'Lara Soares', 'lara.soares1@aluno.ifsc.edu.br', 'Ativo'),
-  (98, '202210819213', 'Thiago Castro', 'thiago.castro1@aluno.ifsc.edu.br', 'Ativo'),
-  (99, '202510838210', 'Alice Araujo', 'alice.araujo1@aluno.ifsc.edu.br', 'Ativo'),
-  (100, '202310829114', 'Eduardo Nogueira', 'eduardo.nogueira1@aluno.ifsc.edu.br', 'Ativo'),
-  (101, '202110873930', 'Carolina Melo', 'carolina.melo1@aluno.ifsc.edu.br', 'Ativo'),
-  (102, '202410810304', 'Bruno Machado', 'bruno.machado1@aluno.ifsc.edu.br', 'Ativo'),
-  (103, '202210882919', 'Gabriela Cardoso', 'gabriela.cardoso1@aluno.ifsc.edu.br', 'Ativo'),
-  (104, '202310819214', 'Vitor Hugo Pires', 'vitor.pires1@aluno.ifsc.edu.br', 'Ativo'),
-  (105, '202110838211', 'Camila Andrade', 'camila.andrade1@aluno.ifsc.edu.br', 'Ativo'),
-  (106, '202510829115', 'Daniel Vieira', 'daniel.vieira1@aluno.ifsc.edu.br', 'Ativo'),
-  (107, '202210873931', 'Luana Moraes', 'luana.moraes1@aluno.ifsc.edu.br', 'Ativo'),
-  (108, '202410810305', 'Luan Santana', 'luan.santana1@aluno.ifsc.edu.br', 'Ativo'),
-  (109, '202310882920', 'Rafaela Ferreira', 'rafaela.ferreira1@aluno.ifsc.edu.br', 'Ativo'),
-  (110, '202110819215', 'Caio Souza', 'caio.souza1@aluno.ifsc.edu.br', 'Ativo'),
-  (111, '202210838212', 'Amanda Silva', 'amanda.silva1@aluno.ifsc.edu.br', 'Ativo'),
-  (112, '202510829116', 'Fernanda Santos', 'fernanda.santos1@aluno.ifsc.edu.br', 'Ativo'),
-  (113, '202310873932', 'Rodrigo Oliveira', 'rodrigo.oliveira1@aluno.ifsc.edu.br', 'Inativo'),
-  (114, '202110810306', 'Thais Costa', 'thais.costa1@aluno.ifsc.edu.br', 'Ativo'),
-  (115, '202410882921', 'Natalia Rodrigues', 'natalia.rodrigues1@aluno.ifsc.edu.br', 'Ativo'),
-  (116, '202210819216', 'Jessica Alves', 'jessica.alves1@aluno.ifsc.edu.br', 'Ativo'),
-  (117, '202310838213', 'Patricia Lima', 'patricia.lima1@aluno.ifsc.edu.br', 'Ativo'),
-  (118, '202110829117', 'Vanessa Gomes', 'vanessa.gomes1@aluno.ifsc.edu.br', 'Ativo'),
-  (119, '202510873933', 'Lucas Ribeiro', 'lucas.ribeiro1@aluno.ifsc.edu.br', 'Ativo'),
-  (120, '202210810307', 'Matheus Carvalho', 'matheus.carvalho1@aluno.ifsc.edu.br', 'Ativo'),
-  (121, '202410882922', 'Gabriel Martins', 'gabriel.martins1@aluno.ifsc.edu.br', 'Ativo'),
-  (122, '202310819217', 'Guilherme Dias', 'guilherme.dias1@aluno.ifsc.edu.br', 'Ativo'),
-  (123, '202110838214', 'Felipe Freitas', 'felipe.freitas1@aluno.ifsc.edu.br', 'Ativo'),
-  (124, '202210829118', 'Pedro Ramos', 'pedro.ramos1@aluno.ifsc.edu.br', 'Ativo'),
-  (125, '202510873934', 'João Barbosa', 'joao.barbosa1@aluno.ifsc.edu.br', 'Ativo'),
-  (126, '202310810308', 'Gustavo Soares', 'gustavo.soares1@aluno.ifsc.edu.br', 'Ativo'),
-  (127, '202110882923', 'Enzo Castro', 'enzo.castro1@aluno.ifsc.edu.br', 'Ativo'),
-  (128, '202410819218', 'Vitor Nogueira', 'vitor.nogueira1@aluno.ifsc.edu.br', 'Ativo'),
-  (129, '202210838215', 'Leonardo Araujo', 'leonardo.araujo1@aluno.ifsc.edu.br', 'Ativo'),
-  (130, '202310829119', 'Eduardo Melo', 'eduardo.melo1@aluno.ifsc.edu.br', 'Ativo'),
-  (131, '202110873935', 'Bruno Machado', 'bruno.machado2@aluno.ifsc.edu.br', 'Ativo'),
-  (132, '202510810309', 'Caio Cardoso', 'caio.cardoso1@aluno.ifsc.edu.br', 'Ativo'),
-  (133, '202210882924', 'Daniel Pires', 'daniel.pires1@aluno.ifsc.edu.br', 'Ativo'),
-  (134, '202410819219', 'Rodrigo Andrade', 'rodrigo.andrade1@aluno.ifsc.edu.br', 'Ativo'),
-  (135, '202310838216', 'Luan Vieira', 'luan.vieira1@aluno.ifsc.edu.br', 'Ativo'),
-  (136, '202110829120', 'Julia Moraes', 'julia.moraes1@aluno.ifsc.edu.br', 'Inativo'),
-  (137, '202210873936', 'Sophia Santana', 'sophia.santana1@aluno.ifsc.edu.br', 'Ativo'),
-  (138, '202510810310', 'Isabela Silva', 'isabela.silva1@aluno.ifsc.edu.br', 'Ativo'),
-  (139, '202310882925', 'Maria Oliveira', 'maria.oliveira2@aluno.ifsc.edu.br', 'Ativo'),
-  (140, '202110819220', 'Ana Santos', 'ana.santos1@aluno.ifsc.edu.br', 'Ativo'),
-  (141, '202410838217', 'Giovanna Costa', 'giovanna.costa1@aluno.ifsc.edu.br', 'Ativo'),
-  (142, '202210829121', 'Alice Souza', 'alice.souza1@aluno.ifsc.edu.br', 'Ativo'),
-  (143, '202310873937', 'Laura Rodrigues', 'laura.rodrigues1@aluno.ifsc.edu.br', 'Ativo'),
-  (144, '202110810311', 'Beatriz Ferreira', 'beatriz.ferreira1@aluno.ifsc.edu.br', 'Ativo'),
-  (145, '202510882926', 'Mariana Alves', 'mariana.alves1@aluno.ifsc.edu.br', 'Ativo'),
-  (146, '202210819221', 'Gabriela Pereira', 'gabriela.pereira1@aluno.ifsc.edu.br', 'Ativo'),
-  (147, '202410838218', 'Rafaela Lima', 'rafaela.lima1@aluno.ifsc.edu.br', 'Ativo'),
-  (148, '202310829122', 'Lara Gomes', 'lara.gomes1@aluno.ifsc.edu.br', 'Ativo'),
-  (149, '202110873938', 'Luana Ribeiro', 'luana.ribeiro1@aluno.ifsc.edu.br', 'Ativo'),
-  (150, '202210810312', 'Carolina Martins', 'carolina.martins1@aluno.ifsc.edu.br', 'Ativo'),
-  (151, '202510882927', 'Camila Carvalho', 'camila.carvalho1@aluno.ifsc.edu.br', 'Ativo'),
-  (152, '202310819222', 'Amanda Lopes', 'amanda.lopes1@aluno.ifsc.edu.br', 'Ativo'),
-  (153, '202110838219', 'Fernanda Soares', 'fernanda.soares1@aluno.ifsc.edu.br', 'Ativo'),
-  (154, '202410829123', 'Thais Freitas', 'thais.freitas1@aluno.ifsc.edu.br', 'Ativo'),
-  (155, '202210873939', 'Natalia Ramos', 'natalia.ramos1@aluno.ifsc.edu.br', 'Ativo'),
-  (156, '202310810313', 'Jessica Barbosa', 'jessica.barbosa1@aluno.ifsc.edu.br', 'Ativo'),
-  (157, '202110882928', 'Patricia Dias', 'patricia.dias1@aluno.ifsc.edu.br', 'Ativo'),
-  (158, '202510819223', 'Vanessa Nogueira', 'vanessa.nogueira1@aluno.ifsc.edu.br', 'Ativo'),
-  (159, '202210838220', 'Lucas Castro', 'lucas.castro1@aluno.ifsc.edu.br', 'Ativo'),
-  (160, '202410829124', 'Matheus Araujo', 'matheus.araujo1@aluno.ifsc.edu.br', 'Ativo'),
-  (161, '202310873940', 'Gabriel Melo', 'gabriel.melo1@aluno.ifsc.edu.br', 'Ativo'),
-  (162, '202110810314', 'Guilherme Machado', 'guilherme.machado1@aluno.ifsc.edu.br', 'Ativo'),
-  (163, '202210882929', 'Felipe Cardoso', 'felipe.cardoso1@aluno.ifsc.edu.br', 'Ativo'),
-  (164, '202510819224', 'Pedro Pires', 'pedro.pires1@aluno.ifsc.edu.br', 'Ativo'),
-  (165, '202310838221', 'João Andrade', 'joao.andrade1@aluno.ifsc.edu.br', 'Ativo'),
-  (166, '202110829125', 'Gustavo Vieira', 'gustavo.vieira1@aluno.ifsc.edu.br', 'Ativo'),
-  (167, '202410873941', 'Enzo Moraes', 'enzo.moraes1@aluno.ifsc.edu.br', 'Inativo'),
-  (168, '202210810315', 'Vitor Santana', 'vitor.santana1@aluno.ifsc.edu.br', 'Ativo'),
-  (169, '202310882930', 'Leonardo Silva', 'leonardo.silva1@aluno.ifsc.edu.br', 'Ativo'),
-  (170, '202110819225', 'Eduardo Santos', 'eduardo.santos1@aluno.ifsc.edu.br', 'Ativo'),
-  (171, '202510838222', 'Bruno Oliveira', 'bruno.oliveira1@aluno.ifsc.edu.br', 'Ativo'),
-  (172, '202210829126', 'Caio Costa', 'caio.costa1@aluno.ifsc.edu.br', 'Ativo'),
-  (173, '202410873942', 'Daniel Souza', 'daniel.souza1@aluno.ifsc.edu.br', 'Ativo'),
-  (174, '202310810316', 'Rodrigo Ferreira', 'rodrigo.ferreira1@aluno.ifsc.edu.br', 'Ativo'),
-  (175, '202110882931', 'Luan Alves', 'luan.alves1@aluno.ifsc.edu.br', 'Ativo'),
-  (176, '202210819226', 'Julia Pereira', 'julia.pereira1@aluno.ifsc.edu.br', 'Ativo'),
-  (177, '202510838223', 'Sophia Lima', 'sophia.lima1@aluno.ifsc.edu.br', 'Ativo'),
-  (178, '202310829127', 'Isabela Gomes', 'isabela.gomes1@aluno.ifsc.edu.br', 'Ativo'),
-  (179, '202110873943', 'Maria Ribeiro', 'maria.ribeiro1@aluno.ifsc.edu.br', 'Ativo'),
-  (180, '202410810317', 'Ana Martins', 'ana.martins1@aluno.ifsc.edu.br', 'Ativo'),
-  (181, '202210882932', 'Giovanna Carvalho', 'giovanna.carvalho1@aluno.ifsc.edu.br', 'Ativo'),
-  (182, '202310819227', 'Alice Lopes', 'alice.lopes1@aluno.ifsc.edu.br', 'Ativo'),
-  (183, '202110838224', 'Laura Soares', 'laura.soares2@aluno.ifsc.edu.br', 'Ativo'),
-  (184, '202510829128', 'Beatriz Freitas', 'beatriz.freitas1@aluno.ifsc.edu.br', 'Ativo'),
-  (185, '202210873944', 'Mariana Ramos', 'mariana.ramos1@aluno.ifsc.edu.br', 'Ativo'),
-  (186, '202410810318', 'Gabriela Barbosa', 'gabriela.barbosa1@aluno.ifsc.edu.br', 'Ativo'),
-  (187, '202310882933', 'Rafaela Dias', 'rafaela.dias1@aluno.ifsc.edu.br', 'Inativo'),
-  (188, '202110819228', 'Lara Nogueira', 'lara.nogueira1@aluno.ifsc.edu.br', 'Ativo'),
-  (189, '202210838225', 'Luana Castro', 'luana.castro1@aluno.ifsc.edu.br', 'Ativo'),
-  (190, '202510829129', 'Carolina Araujo', 'carolina.araujo1@aluno.ifsc.edu.br', 'Ativo'),
-  (191, '202310873945', 'Camila Melo', 'camila.melo1@aluno.ifsc.edu.br', 'Ativo'),
-  (192, '202110810319', 'Amanda Machado', 'amanda.machado1@aluno.ifsc.edu.br', 'Ativo'),
-  (193, '202410882934', 'Fernanda Cardoso', 'fernanda.cardoso1@aluno.ifsc.edu.br', 'Ativo'),
-  (194, '202210819229', 'Thais Pires', 'thais.pires1@aluno.ifsc.edu.br', 'Ativo'),
-  (195, '202310838226', 'Natalia Andrade', 'natalia.andrade1@aluno.ifsc.edu.br', 'Ativo'),
-  (196, '202110829130', 'Jessica Vieira', 'jessica.vieira1@aluno.ifsc.edu.br', 'Ativo'),
-  (197, '202510873946', 'Patricia Moraes', 'patricia.moraes1@aluno.ifsc.edu.br', 'Ativo'),
-  (198, '202210810320', 'Vanessa Santana', 'vanessa.santana1@aluno.ifsc.edu.br', 'Ativo'),
-  (199, '202410882935', 'Lucas Silva', 'lucas.silva1@aluno.ifsc.edu.br', 'Ativo'),
-  (200, '202310819230', 'Matheus Santos', 'matheus.santos2@aluno.ifsc.edu.br', 'Ativo'),
-  (201, '202110838227', 'Gabriel Oliveira', 'gabriel.oliveira1@aluno.ifsc.edu.br', 'Ativo'),
-  (202, '202210829131', 'Guilherme Costa', 'guilherme.costa1@aluno.ifsc.edu.br', 'Ativo'),
-  (203, '202510873947', 'Felipe Souza', 'felipe.souza1@aluno.ifsc.edu.br', 'Ativo'),
-  (204, '202310810321', 'Pedro Ferreira', 'pedro.ferreira1@aluno.ifsc.edu.br', 'Ativo'),
-  (205, '202110882936', 'João Alves', 'joao.alves1@aluno.ifsc.edu.br', 'Ativo'),
-  (206, '202410819231', 'Gustavo Pereira', 'gustavo.pereira1@aluno.ifsc.edu.br', 'Inativo'),
-  (207, '202210838228', 'Enzo Lima', 'enzo.lima1@aluno.ifsc.edu.br', 'Ativo'),
-  (208, '202310829132', 'Vitor Gomes', 'vitor.gomes1@aluno.ifsc.edu.br', 'Ativo'),
-  (209, '202110873948', 'Leonardo Ribeiro', 'leonardo.ribeiro1@aluno.ifsc.edu.br', 'Ativo'),
-  (210, '202510810322', 'Eduardo Martins', 'eduardo.martins1@aluno.ifsc.edu.br', 'Ativo'),
-  (211, '202210882937', 'Bruno Carvalho', 'bruno.carvalho1@aluno.ifsc.edu.br', 'Ativo'),
-  (212, '202410819232', 'Caio Lopes', 'caio.lopes1@aluno.ifsc.edu.br', 'Ativo'),
-  (213, '202310838229', 'Daniel Soares', 'daniel.soares1@aluno.ifsc.edu.br', 'Ativo'),
-  (214, '202110829133', 'Rodrigo Freitas', 'rodrigo.freitas1@aluno.ifsc.edu.br', 'Ativo'),
-  (215, '202210873949', 'Luan Ramos', 'luan.ramos1@aluno.ifsc.edu.br', 'Ativo'),
-  (216, '202510810323', 'Julia Barbosa', 'julia.barbosa1@aluno.ifsc.edu.br', 'Ativo'),
-  (217, '202310882938', 'Sophia Dias', 'sophia.dias1@aluno.ifsc.edu.br', 'Ativo'),
-  (218, '202110819233', 'Isabela Nogueira', 'isabela.nogueira1@aluno.ifsc.edu.br', 'Ativo'),
-  (219, '202410838230', 'Maria Castro', 'maria.castro1@aluno.ifsc.edu.br', 'Ativo'),
-  (220, '202210829134', 'Ana Araujo', 'ana.araujo1@aluno.ifsc.edu.br', 'Ativo'),
-  (221, '202310873950', 'Giovanna Melo', 'giovanna.melo1@aluno.ifsc.edu.br', 'Ativo'),
-  (222, '202110810324', 'Alice Machado', 'alice.machado1@aluno.ifsc.edu.br', 'Ativo'),
-  (223, '202510882939', 'Laura Cardoso', 'laura.cardoso1@aluno.ifsc.edu.br', 'Ativo'),
-  (224, '202210819234', 'Beatriz Pires', 'beatriz.pires1@aluno.ifsc.edu.br', 'Inativo'),
-  (225, '202410838231', 'Mariana Andrade', 'mariana.andrade1@aluno.ifsc.edu.br', 'Ativo'),
-  (226, '202310829135', 'Gabriela Vieira', 'gabriela.vieira1@aluno.ifsc.edu.br', 'Ativo'),
-  (227, '202110873951', 'Rafaela Moraes', 'rafaela.moraes1@aluno.ifsc.edu.br', 'Ativo'),
-  (228, '202210810325', 'Lara Santana', 'lara.santana1@aluno.ifsc.edu.br', 'Ativo'),
-  (229, '202510882940', 'Luana Silva', 'luana.silva1@aluno.ifsc.edu.br', 'Ativo'),
-  (230, '202310819235', 'Carolina Santos', 'carolina.santos1@aluno.ifsc.edu.br', 'Ativo'),
-  (231, '202110838232', 'Camila Oliveira', 'camila.oliveira1@aluno.ifsc.edu.br', 'Ativo'),
-  (232, '202410829136', 'Amanda Costa', 'amanda.costa1@aluno.ifsc.edu.br', 'Ativo'),
-  (233, '202210873952', 'Fernanda Souza', 'fernanda.souza1@aluno.ifsc.edu.br', 'Ativo'),
-  (234, '202310810326', 'Thais Ferreira', 'thais.ferreira1@aluno.ifsc.edu.br', 'Ativo'),
-  (235, '202110882941', 'Natalia Alves', 'natalia.alves1@aluno.ifsc.edu.br', 'Ativo'),
-  (236, '202510819236', 'Jessica Pereira', 'jessica.pereira1@aluno.ifsc.edu.br', 'Ativo'),
-  (237, '202210838233', 'Patricia Lima', 'patricia.lima2@aluno.ifsc.edu.br', 'Ativo'),
-  (238, '202410829137', 'Vanessa Gomes', 'vanessa.gomes2@aluno.ifsc.edu.br', 'Ativo'),
-  (239, '202310873953', 'Lucas Ribeiro', 'lucas.ribeiro2@aluno.ifsc.edu.br', 'Ativo'),
-  (240, '202110810327', 'Matheus Martins', 'matheus.martins1@aluno.ifsc.edu.br', 'Ativo'),
-  (241, '202210882942', 'Gabriel Carvalho', 'gabriel.carvalho1@aluno.ifsc.edu.br', 'Ativo'),
-  (242, '202510819237', 'Guilherme Lopes', 'guilherme.lopes1@aluno.ifsc.edu.br', 'Inativo'),
-  (243, '202310838234', 'Felipe Soares', 'felipe.soares1@aluno.ifsc.edu.br', 'Ativo'),
-  (244, '202110829138', 'Pedro Freitas', 'pedro.freitas1@aluno.ifsc.edu.br', 'Ativo'),
-  (245, '202410873954', 'João Ramos', 'joao.ramos1@aluno.ifsc.edu.br', 'Ativo'),
-  (246, '202210810328', 'Gustavo Barbosa', 'gustavo.barbosa1@aluno.ifsc.edu.br', 'Ativo'),
-  (247, '202310882943', 'Enzo Dias', 'enzo.dias1@aluno.ifsc.edu.br', 'Ativo'),
-  (248, '202110819238', 'Vitor Nogueira', 'vitor.nogueira2@aluno.ifsc.edu.br', 'Ativo'),
-  (249, '202510838235', 'Leonardo Castro', 'leonardo.castro1@aluno.ifsc.edu.br', 'Ativo'),
-  (250, '202210829139', 'Eduardo Araujo', 'eduardo.araujo1@aluno.ifsc.edu.br', 'Ativo'),
-  (251, '202410873955', 'Bruno Melo', 'bruno.melo1@aluno.ifsc.edu.br', 'Ativo'),
-  (252, '202310810329', 'Caio Machado', 'caio.machado1@aluno.ifsc.edu.br', 'Ativo'),
-  (253, '202110882944', 'Daniel Cardoso', 'daniel.cardoso1@aluno.ifsc.edu.br', 'Ativo'),
-  (254, '202210819239', 'Rodrigo Pires', 'rodrigo.pires1@aluno.ifsc.edu.br', 'Ativo'),
-  (255, '202510838236', 'Luan Andrade', 'luan.andrade1@aluno.ifsc.edu.br', 'Ativo'),
-  (256, '202310829140', 'Julia Vieira', 'julia.vieira1@aluno.ifsc.edu.br', 'Ativo'),
-  (257, '202110873956', 'Sophia Moraes', 'sophia.moraes1@aluno.ifsc.edu.br', 'Ativo'),
-  (258, '202410810330', 'Isabela Santana', 'isabela.santana1@aluno.ifsc.edu.br', 'Ativo'),
-  (259, '202210882945', 'Maria Silva', 'maria.silva1@aluno.ifsc.edu.br', 'Ativo'),
-  (260, '202310819240', 'Ana Santos', 'ana.santos2@aluno.ifsc.edu.br', 'Inativo'),
-  (261, '202110838237', 'Giovanna Oliveira', 'giovanna.oliveira1@aluno.ifsc.edu.br', 'Ativo'),
-  (262, '202510829141', 'Alice Costa', 'alice.costa1@aluno.ifsc.edu.br', 'Ativo'),
-  (263, '202210873957', 'Laura Souza', 'laura.souza1@aluno.ifsc.edu.br', 'Ativo'),
-  (264, '202410810331', 'Beatriz Ferreira', 'beatriz.ferreira2@aluno.ifsc.edu.br', 'Ativo'),
-  (265, '202310882946', 'Mariana Alves', 'mariana.alves2@aluno.ifsc.edu.br', 'Ativo'),
-  (266, '202110819241', 'Gabriela Pereira', 'gabriela.pereira2@aluno.ifsc.edu.br', 'Ativo'),
-  (267, '202210838238', 'Rafaela Lima', 'rafaela.lima2@aluno.ifsc.edu.br', 'Ativo'),
-  (268, '202510829142', 'Lara Gomes', 'lara.gomes2@aluno.ifsc.edu.br', 'Ativo'),
-  (269, '202310873958', 'Luana Ribeiro', 'luana.ribeiro2@aluno.ifsc.edu.br', 'Ativo'),
-  (270, '202110810332', 'Carolina Martins', 'carolina.martins2@aluno.ifsc.edu.br', 'Ativo'),
-  (271, '202410882947', 'Camila Carvalho', 'camila.carvalho2@aluno.ifsc.edu.br', 'Ativo'),
-  (272, '202210819242', 'Amanda Lopes', 'amanda.lopes2@aluno.ifsc.edu.br', 'Ativo'),
-  (273, '202310838239', 'Fernanda Soares', 'fernanda.soares2@aluno.ifsc.edu.br', 'Ativo'),
-  (274, '202110829143', 'Thais Freitas', 'thais.freitas2@aluno.ifsc.edu.br', 'Ativo'),
-  (275, '202510873959', 'Natalia Ramos', 'natalia.ramos2@aluno.ifsc.edu.br', 'Ativo'),
-  (276, '202210810333', 'Jessica Barbosa', 'jessica.barbosa2@aluno.ifsc.edu.br', 'Inativo'),
-  (277, '202410882948', 'Patricia Dias', 'patricia.dias2@aluno.ifsc.edu.br', 'Ativo'),
-  (278, '202310819243', 'Vanessa Nogueira', 'vanessa.nogueira2@aluno.ifsc.edu.br', 'Ativo'),
-  (279, '202110838240', 'Lucas Castro', 'lucas.castro2@aluno.ifsc.edu.br', 'Ativo'),
-  (280, '202210829144', 'Matheus Araujo', 'matheus.araujo2@aluno.ifsc.edu.br', 'Ativo'),
-  (281, '202510873960', 'Gabriel Melo', 'gabriel.melo2@aluno.ifsc.edu.br', 'Ativo'),
-  (282, '202310810334', 'Guilherme Machado', 'guilherme.machado2@aluno.ifsc.edu.br', 'Ativo'),
-  (283, '202110882949', 'Felipe Cardoso', 'felipe.cardoso2@aluno.ifsc.edu.br', 'Ativo'),
-  (284, '202410819244', 'Pedro Pires', 'pedro.pires2@aluno.ifsc.edu.br', 'Ativo'),
-  (285, '202210838241', 'João Andrade', 'joao.andrade2@aluno.ifsc.edu.br', 'Ativo'),
-  (286, '202310829145', 'Gustavo Vieira', 'gustavo.vieira2@aluno.ifsc.edu.br', 'Ativo'),
-  (287, '202110873961', 'Enzo Moraes', 'enzo.moraes2@aluno.ifsc.edu.br', 'Ativo'),
-  (288, '202510810335', 'Vitor Santana', 'vitor.santana2@aluno.ifsc.edu.br', 'Ativo'),
-  (289, '202210882950', 'Leonardo Silva', 'leonardo.silva2@aluno.ifsc.edu.br', 'Ativo'),
-  (290, '202410819245', 'Eduardo Santos', 'eduardo.santos2@aluno.ifsc.edu.br', 'Ativo'),
-  (291, '202310838242', 'Bruno Oliveira', 'bruno.oliveira2@aluno.ifsc.edu.br', 'Ativo'),
-  (292, '202110829146', 'Caio Costa', 'caio.costa2@aluno.ifsc.edu.br', 'Ativo'),
-  (293, '202210873962', 'Daniel Souza', 'daniel.souza2@aluno.ifsc.edu.br', 'Ativo'),
-  (294, '202510810336', 'Rodrigo Ferreira', 'rodrigo.ferreira2@aluno.ifsc.edu.br', 'Ativo'),
-  (295, '202310882951', 'Luan Alves', 'luan.alves2@aluno.ifsc.edu.br', 'Ativo'),
-  (296, '202110819246', 'Julia Pereira', 'julia.pereira2@aluno.ifsc.edu.br', 'Ativo'),
-  (297, '202410838243', 'Sophia Lima', 'sophia.lima2@aluno.ifsc.edu.br', 'Ativo'),
-  (298, '202210829147', 'Isabela Gomes', 'isabela.gomes2@aluno.ifsc.edu.br', 'Ativo'),
-  (299, '202310873963', 'Maria Ribeiro', 'maria.ribeiro2@aluno.ifsc.edu.br', 'Ativo'),
-  (300, '202110810337', 'Ana Martins', 'ana.martins2@aluno.ifsc.edu.br', 'Inativo'),
-  (301, '202510882952', 'Giovanna Carvalho', 'giovanna.carvalho2@aluno.ifsc.edu.br', 'Ativo'),
-  (302, '202210819247', 'Alice Lopes', 'alice.lopes2@aluno.ifsc.edu.br', 'Ativo'),
-  (303, '202410838244', 'Laura Soares', 'laura.soares3@aluno.ifsc.edu.br', 'Ativo'),
-  (304, '202310829148', 'Beatriz Freitas', 'beatriz.freitas2@aluno.ifsc.edu.br', 'Ativo'),
-  (305, '202110873964', 'Mariana Ramos', 'mariana.ramos2@aluno.ifsc.edu.br', 'Ativo'),
-  (306, '202210810338', 'Gabriela Barbosa', 'gabriela.barbosa2@aluno.ifsc.edu.br', 'Ativo'),
-  (307, '202510882953', 'Rafaela Dias', 'rafaela.dias2@aluno.ifsc.edu.br', 'Ativo'),
-  (308, '202310819248', 'Lara Nogueira', 'lara.nogueira2@aluno.ifsc.edu.br', 'Ativo'),
-  (309, '202110838245', 'Luana Castro', 'luana.castro2@aluno.ifsc.edu.br', 'Ativo'),
-  (310, '202410829149', 'Carolina Araujo', 'carolina.araujo2@aluno.ifsc.edu.br', 'Ativo'),
-  (311, '202210873965', 'Camila Melo', 'camila.melo2@aluno.ifsc.edu.br', 'Ativo'),
-  (312, '202310810339', 'Amanda Machado', 'amanda.machado2@aluno.ifsc.edu.br', 'Ativo'),
-  (313, '202110882954', 'Fernanda Cardoso', 'fernanda.cardoso2@aluno.ifsc.edu.br', 'Ativo'),
-  (314, '202510819249', 'Thais Pires', 'thais.pires2@aluno.ifsc.edu.br', 'Ativo'),
-  (315, '202210838246', 'Natalia Andrade', 'natalia.andrade2@aluno.ifsc.edu.br', 'Ativo'),
-  (316, '202410829150', 'Jessica Vieira', 'jessica.vieira2@aluno.ifsc.edu.br', 'Inativo'),
-  (317, '202310873966', 'Patricia Moraes', 'patricia.moraes2@aluno.ifsc.edu.br', 'Ativo'),
-  (318, '202110810340', 'Vanessa Santana', 'vanessa.santana2@aluno.ifsc.edu.br', 'Ativo'),
-  (319, '202210882955', 'Lucas Silva', 'lucas.silva2@aluno.ifsc.edu.br', 'Ativo'),
-  (320, '202510819250', 'Matheus Santos', 'matheus.santos3@aluno.ifsc.edu.br', 'Ativo'),
-  (321, '202310838247', 'Gabriel Oliveira', 'gabriel.oliveira2@aluno.ifsc.edu.br', 'Ativo'),
-  (322, '202110829151', 'Guilherme Costa', 'guilherme.costa2@aluno.ifsc.edu.br', 'Ativo'),
-  (323, '202410873967', 'Felipe Souza', 'felipe.souza2@aluno.ifsc.edu.br', 'Ativo'),
-  (324, '202210810341', 'Pedro Ferreira', 'pedro.ferreira2@aluno.ifsc.edu.br', 'Ativo'),
-  (325, '202310882956', 'João Alves', 'joao.alves2@aluno.ifsc.edu.br', 'Ativo'),
-  (326, '202110819251', 'Gustavo Pereira', 'gustavo.pereira2@aluno.ifsc.edu.br', 'Ativo'),
-  (327, '202510838248', 'Enzo Lima', 'enzo.lima2@aluno.ifsc.edu.br', 'Ativo'),
-  (328, '202210829152', 'Vitor Gomes', 'vitor.gomes2@aluno.ifsc.edu.br', 'Ativo'),
-  (329, '202410873968', 'Leonardo Ribeiro', 'leonardo.ribeiro2@aluno.ifsc.edu.br', 'Ativo'),
-  (330, '202310810342', 'Eduardo Martins', 'eduardo.martins2@aluno.ifsc.edu.br', 'Ativo'),
-  (331, '202110882957', 'Bruno Carvalho', 'bruno.carvalho2@aluno.ifsc.edu.br', 'Ativo'),
-  (332, '202210819252', 'Caio Lopes', 'caio.lopes2@aluno.ifsc.edu.br', 'Inativo'),
-  (333, '202510838249', 'Daniel Soares', 'daniel.soares2@aluno.ifsc.edu.br', 'Ativo'),
-  (334, '202310829153', 'Rodrigo Freitas', 'rodrigo.freitas2@aluno.ifsc.edu.br', 'Ativo'),
-  (335, '202110873969', 'Luan Ramos', 'luan.ramos2@aluno.ifsc.edu.br', 'Ativo'),
-  (336, '202410810343', 'Julia Barbosa', 'julia.barbosa2@aluno.ifsc.edu.br', 'Ativo'),
-  (337, '202210882958', 'Sophia Dias', 'sophia.dias2@aluno.ifsc.edu.br', 'Ativo'),
-  (338, '202310819253', 'Isabela Nogueira', 'isabela.nogueira2@aluno.ifsc.edu.br', 'Ativo'),
-  (339, '202110838250', 'Maria Castro', 'maria.castro2@aluno.ifsc.edu.br', 'Ativo'),
-  (340, '202510829154', 'Ana Araujo', 'ana.araujo2@aluno.ifsc.edu.br', 'Ativo'),
-  (341, '202210873970', 'Giovanna Melo', 'giovanna.melo2@aluno.ifsc.edu.br', 'Ativo'),
-  (342, '202410810344', 'Alice Machado', 'alice.machado2@aluno.ifsc.edu.br', 'Ativo'),
-  (343, '202310882959', 'Laura Cardoso', 'laura.cardoso2@aluno.ifsc.edu.br', 'Ativo'),
-  (344, '202110819254', 'Beatriz Pires', 'beatriz.pires2@aluno.ifsc.edu.br', 'Ativo'),
-  (345, '202210838251', 'Mariana Andrade', 'mariana.andrade2@aluno.ifsc.edu.br', 'Ativo'),
-  (346, '202510829155', 'Gabriela Vieira', 'gabriela.vieira2@aluno.ifsc.edu.br', 'Ativo'),
-  (347, '202310873971', 'Rafaela Moraes', 'rafaela.moraes2@aluno.ifsc.edu.br', 'Ativo'),
-  (348, '202110810345', 'Lara Santana', 'lara.santana2@aluno.ifsc.edu.br', 'Inativo'),
-  (349, '202410882960', 'Luana Silva', 'luana.silva2@aluno.ifsc.edu.br', 'Ativo'),
-  (350, '202210819255', 'Carolina Santos', 'carolina.santos2@aluno.ifsc.edu.br', 'Ativo'),
-  (351, '202310838252', 'Camila Oliveira', 'camila.oliveira2@aluno.ifsc.edu.br', 'Ativo'),
-  (352, '202110829156', 'Amanda Costa', 'amanda.costa2@aluno.ifsc.edu.br', 'Ativo'),
-  (353, '202510873972', 'Fernanda Souza', 'fernanda.souza2@aluno.ifsc.edu.br', 'Ativo'),
-  (354, '202210810346', 'Thais Ferreira', 'thais.ferreira2@aluno.ifsc.edu.br', 'Ativo'),
-  (355, '202410882961', 'Natalia Alves', 'natalia.alves2@aluno.ifsc.edu.br', 'Ativo'),
-  (356, '202310819256', 'Jessica Pereira', 'jessica.pereira2@aluno.ifsc.edu.br', 'Ativo'),
-  (357, '202110838253', 'Patricia Lima', 'patricia.lima3@aluno.ifsc.edu.br', 'Ativo'),
-  (358, '202210829157', 'Vanessa Gomes', 'vanessa.gomes3@aluno.ifsc.edu.br', 'Ativo'),
-  (359, '202510873973', 'Lucas Ribeiro', 'lucas.ribeiro3@aluno.ifsc.edu.br', 'Ativo'),
-  (360, '202310810347', 'Matheus Martins', 'matheus.martins2@aluno.ifsc.edu.br', 'Ativo'),
-  (361, '202110882962', 'Gabriel Carvalho', 'gabriel.carvalho2@aluno.ifsc.edu.br', 'Ativo'),
-  (362, '202410819257', 'Guilherme Lopes', 'guilherme.lopes2@aluno.ifsc.edu.br', 'Ativo'),
-  (363, '202210838254', 'Felipe Soares', 'felipe.soares2@aluno.ifsc.edu.br', 'Ativo'),
-  (364, '202310829158', 'Pedro Freitas', 'pedro.freitas2@aluno.ifsc.edu.br', 'Ativo'),
-  (365, '202110873974', 'João Ramos', 'joao.ramos2@aluno.ifsc.edu.br', 'Ativo'),
-  (366, '202510810348', 'Gustavo Barbosa', 'gustavo.barbosa2@aluno.ifsc.edu.br', 'Ativo'),
-  (367, '202210882963', 'Enzo Dias', 'enzo.dias2@aluno.ifsc.edu.br', 'Ativo'),
-  (368, '202410819258', 'Vitor Nogueira', 'vitor.nogueira3@aluno.ifsc.edu.br', 'Ativo'),
-  (369, '202310838255', 'Leonardo Castro', 'leonardo.castro2@aluno.ifsc.edu.br', 'Ativo'),
-  (370, '202110829159', 'Eduardo Araujo', 'eduardo.araujo2@aluno.ifsc.edu.br', 'Ativo'),
-  (371, '202210873975', 'Bruno Melo', 'bruno.melo2@aluno.ifsc.edu.br', 'Ativo'),
-  (372, '202510810349', 'Caio Machado', 'caio.machado2@aluno.ifsc.edu.br', 'Ativo'),
-  (373, '202310882964', 'Daniel Cardoso', 'daniel.cardoso2@aluno.ifsc.edu.br', 'Ativo'),
-  (374, '202110819259', 'Rodrigo Pires', 'rodrigo.pires2@aluno.ifsc.edu.br', 'Ativo'),
-  (375, '202410838256', 'Luan Andrade', 'luan.andrade2@aluno.ifsc.edu.br', 'Ativo'),
-  (376, '202210829160', 'Julia Vieira', 'julia.vieira2@aluno.ifsc.edu.br', 'Ativo'),
-  (377, '202310873976', 'Sophia Moraes', 'sophia.moraes2@aluno.ifsc.edu.br', 'Ativo'),
-  (378, '202110810350', 'Isabela Santana', 'isabela.santana2@aluno.ifsc.edu.br', 'Ativo'),
-  (379, '202510882965', 'Maria Silva', 'maria.silva2@aluno.ifsc.edu.br', 'Ativo'),
-  (380, '202210819260', 'Ana Santos', 'ana.santos3@aluno.ifsc.edu.br', 'Inativo'),
-  (381, '202410838257', 'Giovanna Oliveira', 'giovanna.oliveira2@aluno.ifsc.edu.br', 'Ativo'),
-  (382, '202310829161', 'Alice Costa', 'alice.costa2@aluno.ifsc.edu.br', 'Ativo'),
-  (383, '202110873977', 'Laura Souza', 'laura.souza2@aluno.ifsc.edu.br', 'Ativo'),
-  (384, '202210810351', 'Beatriz Ferreira', 'beatriz.ferreira3@aluno.ifsc.edu.br', 'Ativo'),
-  (385, '202510882966', 'Mariana Alves', 'mariana.alves3@aluno.ifsc.edu.br', 'Ativo'),
-  (386, '202310819261', 'Gabriela Pereira', 'gabriela.pereira3@aluno.ifsc.edu.br', 'Ativo'),
-  (387, '202110838258', 'Rafaela Lima', 'rafaela.lima3@aluno.ifsc.edu.br', 'Ativo'),
-  (388, '202410829162', 'Lara Gomes', 'lara.gomes3@aluno.ifsc.edu.br', 'Ativo'),
-  (389, '202210873978', 'Luana Ribeiro', 'luana.ribeiro3@aluno.ifsc.edu.br', 'Ativo'),
-  (390, '202310810352', 'Carolina Martins', 'carolina.martins3@aluno.ifsc.edu.br', 'Ativo'),
-  (391, '202110882967', 'Camila Carvalho', 'camila.carvalho3@aluno.ifsc.edu.br', 'Ativo'),
-  (392, '202510819262', 'Amanda Lopes', 'amanda.lopes3@aluno.ifsc.edu.br', 'Ativo'),
-  (393, '202210838259', 'Fernanda Soares', 'fernanda.soares3@aluno.ifsc.edu.br', 'Ativo'),
-  (394, '202410829163', 'Thais Freitas', 'thais.freitas3@aluno.ifsc.edu.br', 'Ativo'),
-  (395, '202310873979', 'Natalia Ramos', 'natalia.ramos3@aluno.ifsc.edu.br', 'Ativo'),
-  (396, '202110810353', 'Jessica Barbosa', 'jessica.barbosa3@aluno.ifsc.edu.br', 'Inativo'),
-  (397, '202210882968', 'Patricia Dias', 'patricia.dias3@aluno.ifsc.edu.br', 'Ativo'),
-  (398, '202510819263', 'Vanessa Nogueira', 'vanessa.nogueira3@aluno.ifsc.edu.br', 'Ativo'),
-  (399, '202310838260', 'Lucas Castro', 'lucas.castro3@aluno.ifsc.edu.br', 'Ativo'),
-  (400, '202110829164', 'Matheus Araujo', 'matheus.araujo3@aluno.ifsc.edu.br', 'Ativo'),
-  (401, '202410873980', 'Gabriel Melo', 'gabriel.melo3@aluno.ifsc.edu.br', 'Ativo'),
-  (402, '202210810354', 'Guilherme Machado', 'guilherme.machado3@aluno.ifsc.edu.br', 'Ativo'),
-  (403, '202310882969', 'Felipe Cardoso', 'felipe.cardoso3@aluno.ifsc.edu.br', 'Ativo'),
-  (404, '202110819264', 'Pedro Pires', 'pedro.pires3@aluno.ifsc.edu.br', 'Inativo'),
-  (405, '202510838261', 'João Andrade', 'joao.andrade3@aluno.ifsc.edu.br', 'Ativo'),
-  (406, '202210829165', 'Gustavo Vieira', 'gustavo.vieira3@aluno.ifsc.edu.br', 'Ativo'),
-  (407, '202410873981', 'Enzo Moraes', 'enzo.moraes3@aluno.ifsc.edu.br', 'Ativo'),
-  (408, '202310810355', 'Vitor Santana', 'vitor.santana3@aluno.ifsc.edu.br', 'Ativo'),
-  (409, '202110882970', 'Leonardo Silva', 'leonardo.silva3@aluno.ifsc.edu.br', 'Ativo'),
-  (410, '202210819265', 'Eduardo Santos', 'eduardo.santos3@aluno.ifsc.edu.br', 'Ativo'),
-  (411, '202510838262', 'Bruno Oliveira', 'bruno.oliveira3@aluno.ifsc.edu.br', 'Ativo'),
-  (412, '202310829166', 'Caio Costa', 'caio.costa3@aluno.ifsc.edu.br', 'Inativo'),
-  (413, '202110873982', 'Daniel Souza', 'daniel.souza3@aluno.ifsc.edu.br', 'Ativo'),
-  (414, '202410810356', 'Rodrigo Ferreira', 'rodrigo.ferreira3@aluno.ifsc.edu.br', 'Ativo'),
-  (415, '202210882971', 'Luan Alves', 'luan.alves3@aluno.ifsc.edu.br', 'Ativo'),
-  (416, '202310819266', 'Julia Pereira', 'julia.pereira3@aluno.ifsc.edu.br', 'Ativo'),
-  (417, '202110838263', 'Sophia Lima', 'sophia.lima3@aluno.ifsc.edu.br', 'Ativo'),
-  (418, '202510829167', 'Isabela Gomes', 'isabela.gomes3@aluno.ifsc.edu.br', 'Ativo'),
-  (419, '202210873983', 'Maria Ribeiro', 'maria.ribeiro3@aluno.ifsc.edu.br', 'Ativo'),
-  (420, '202410810357', 'Ana Martins', 'ana.martins3@aluno.ifsc.edu.br', 'Inativo'),
-  (421, '202310882972', 'Giovanna Carvalho', 'giovanna.carvalho3@aluno.ifsc.edu.br', 'Ativo'),
-  (422, '202110819267', 'Alice Lopes', 'alice.lopes3@aluno.ifsc.edu.br', 'Ativo'),
-  (423, '202210838264', 'Laura Soares', 'laura.soares4@aluno.ifsc.edu.br', 'Ativo'),
-  (424, '202510829168', 'Beatriz Freitas', 'beatriz.freitas3@aluno.ifsc.edu.br', 'Ativo'),
-  (425, '202310873984', 'Mariana Ramos', 'mariana.ramos3@aluno.ifsc.edu.br', 'Ativo'),
-  (426, '202110810358', 'Gabriela Barbosa', 'gabriela.barbosa3@aluno.ifsc.edu.br', 'Ativo'),
-  (427, '202410882973', 'Rafaela Dias', 'rafaela.dias3@aluno.ifsc.edu.br', 'Ativo'),
-  (428, '202210819268', 'Lara Nogueira', 'lara.nogueira3@aluno.ifsc.edu.br', 'Inativo'),
-  (429, '202310838265', 'Luana Castro', 'luana.castro3@aluno.ifsc.edu.br', 'Ativo'),
-  (430, '202110829169', 'Carolina Araujo', 'carolina.araujo3@aluno.ifsc.edu.br', 'Ativo'),
-  (431, '202510873985', 'Camila Melo', 'camila.melo3@aluno.ifsc.edu.br', 'Ativo'),
-  (432, '202210810359', 'Amanda Machado', 'amanda.machado3@aluno.ifsc.edu.br', 'Ativo'),
-  (433, '202410882974', 'Fernanda Cardoso', 'fernanda.cardoso3@aluno.ifsc.edu.br', 'Ativo'),
-  (434, '202310819269', 'Thais Pires', 'thais.pires3@aluno.ifsc.edu.br', 'Ativo'),
-  (435, '202110838266', 'Natalia Andrade', 'natalia.andrade3@aluno.ifsc.edu.br', 'Ativo'),
-  (436, '202210829170', 'Jessica Vieira', 'jessica.vieira3@aluno.ifsc.edu.br', 'Inativo'),
-  (437, '202510873986', 'Patricia Moraes', 'patricia.moraes3@aluno.ifsc.edu.br', 'Ativo'),
-  (438, '202310810360', 'Vanessa Santana', 'vanessa.santana3@aluno.ifsc.edu.br', 'Ativo'),
-  (439, '202110882975', 'Lucas Silva', 'lucas.silva3@aluno.ifsc.edu.br', 'Ativo'),
-  (440, '202410819270', 'Matheus Santos', 'matheus.santos4@aluno.ifsc.edu.br', 'Ativo'),
-  (441, '202210838267', 'Gabriel Oliveira', 'gabriel.oliveira3@aluno.ifsc.edu.br', 'Ativo'),
-  (442, '202310829171', 'Guilherme Costa', 'guilherme.costa3@aluno.ifsc.edu.br', 'Ativo'),
-  (443, '202110873987', 'Felipe Souza', 'felipe.souza3@aluno.ifsc.edu.br', 'Ativo'),
-  (444, '202510810361', 'Pedro Ferreira', 'pedro.ferreira3@aluno.ifsc.edu.br', 'Inativo'),
-  (445, '202210882976', 'João Alves', 'joao.alves3@aluno.ifsc.edu.br', 'Ativo'),
-  (446, '202410819271', 'Gustavo Pereira', 'gustavo.pereira3@aluno.ifsc.edu.br', 'Ativo'),
-  (447, '202310838268', 'Enzo Lima', 'enzo.lima3@aluno.ifsc.edu.br', 'Ativo'),
-  (448, '202110829172', 'Vitor Gomes', 'vitor.gomes3@aluno.ifsc.edu.br', 'Ativo'),
-  (449, '202210873988', 'Leonardo Ribeiro', 'leonardo.ribeiro3@aluno.ifsc.edu.br', 'Ativo'),
-  (450, '202510810362', 'Eduardo Martins', 'eduardo.martins3@aluno.ifsc.edu.br', 'Ativo'),
-  (451, '202310882977', 'Bruno Carvalho', 'bruno.carvalho3@aluno.ifsc.edu.br', 'Ativo'),
-  (452, '202110819272', 'Caio Lopes', 'caio.lopes3@aluno.ifsc.edu.br', 'Inativo'),
-  (453, '202410838269', 'Daniel Soares', 'daniel.soares3@aluno.ifsc.edu.br', 'Inativo'),
-  (454, '202210829173', 'Rodrigo Freitas', 'rodrigo.freitas3@aluno.ifsc.edu.br', 'Ativo'),
-  (455, '202310873989', 'Luan Ramos', 'luan.ramos3@aluno.ifsc.edu.br', 'Ativo'),
-  (456, '202110810363', 'Julia Barbosa', 'julia.barbosa3@aluno.ifsc.edu.br', 'Inativo'),
-  (457, '202510882978', 'Sophia Dias', 'sophia.dias3@aluno.ifsc.edu.br', 'Ativo');
+  -- TDS, ingresso 2025.1: 2ª fase (2025.2) → 3ª (2026.1); a turma concluiu o curso
+  (1,  '202510806001', 'Otávio Brandão',         'otavio.brandao@aluno.ifsc.edu.br',      'Inativo'),  -- concluiu o curso em 2026.1
+  (2,  '202510806002', 'Yasmin Carvalho',        'yasmin.carvalho@aluno.ifsc.edu.br',     'Inativo'),  -- concluiu o curso em 2026.1
+  (3,  '202510806003', 'Henrique Bastos',        'henrique.bastos@aluno.ifsc.edu.br',     'Inativo'),  -- concluiu o curso em 2026.1
+  (4,  '202510806004', 'Renata Lacerda',         'renata.lacerda@aluno.ifsc.edu.br',      'Inativo'),  -- concluiu o curso em 2026.1
+  (5,  '202510806005', 'Murilo Teles',           'murilo.teles@aluno.ifsc.edu.br',        'Ativo'),   -- falta só Engenharia de Software para concluir
+  (6,  '202510806006', 'Nicole Prates',          'nicole.prates@aluno.ifsc.edu.br',       'Inativo'),  -- concluiu o curso em 2026.1
 
-INSERT IGNORE INTO matriculas (aluno_id, turma_id) VALUES
-  -- Turma 1: TDS - 1ª Fase (20 alunos)
-  (1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (7, 1), (8, 1), (9, 1), (10, 1),
-  (11, 1), (12, 1), (13, 1), (14, 1), (15, 1), (16, 1), (17, 1), (18, 1), (19, 1), (20, 1),
+  -- TDS, ingresso 2025.2: 1ª fase (2025.2) → 2ª (2026.1) → 3ª (2026.2)
+  (7,  '202520806001', 'Ana Beatriz Ferreira',   'ana.ferreira@aluno.ifsc.edu.br',        'Ativo'),
+  (8,  '202520806002', 'João Pedro Silva',       'joao.silva@aluno.ifsc.edu.br',          'Ativo'),
+  (9,  '202520806003', 'Carlos Henrique Souza',  'carlos.souza@aluno.ifsc.edu.br',        'Ativo'),   -- dependência de Banco de Dados em 2026.2
+  (10, '202520806004', 'Maria Eduarda Oliveira', 'maria.oliveira@aluno.ifsc.edu.br',      'Ativo'),
+  (11, '202520806005', 'Lucas Mendes Costa',     'lucas.costa@aluno.ifsc.edu.br',         'Ativo'),   -- infrequência desde 2025.2, acompanhado pelo NAE
+  (12, '202520806006', 'Fernanda Costa Lima',    'fernanda.lima@aluno.ifsc.edu.br',       'Ativo'),
+  (13, '202520806007', 'Rafael Augusto Neves',   'rafael.neves@aluno.ifsc.edu.br',        'Ativo'),   -- repetente: refez a 1ª fase em 2026.1
 
-  -- Turma 2: TDS - 2ª Fase (15 alunos)
-  (21, 2), (22, 2), (23, 2), (24, 2), (25, 2), (26, 2), (27, 2), (28, 2), (29, 2), (30, 2),
-  (31, 2), (32, 2), (33, 2), (34, 2), (35, 2),
+  -- TDS, ingresso 2026.1: 1ª fase (2026.1) → 2ª (2026.2)
+  (14, '202610806001', 'Isabela Rocha Martins',  'isabela.martins@aluno.ifsc.edu.br',     'Ativo'),
+  (15, '202610806002', 'Thiago Alves Pereira',   'thiago.pereira@aluno.ifsc.edu.br',      'Ativo'),
+  (16, '202610806003', 'Camila Dias Santos',     'camila.santos@aluno.ifsc.edu.br',       'Ativo'),   -- risco crítico em 2026.2
+  (17, '202610806004', 'Gabriel Souza',          'gabriel.souza@aluno.ifsc.edu.br',       'Ativo'),   -- homônimo do Gabriel Souza da 1ª fase
+  (18, '202610806005', 'Larissa Fernandes',      'larissa.fernandes@aluno.ifsc.edu.br',   'Ativo'),
+  (19, '202610806006', 'Bruna Teixeira',         'bruna.teixeira@aluno.ifsc.edu.br',      'Inativo'),  -- trancou a matrícula em out/2026
+  (20, '202610806007', 'Nathan Guedes',          'nathan.guedes@aluno.ifsc.edu.br',       'Ativo'),
+  (21, '202610806008', 'Ester Machado',          'ester.machado@aluno.ifsc.edu.br',       'Ativo'),
 
-  -- Turma 3: TDS - 3ª Fase (12 alunos)
-  (36, 3), (37, 3), (38, 3), (39, 3), (40, 3), (41, 3), (42, 3), (43, 3), (44, 3), (45, 3),
-  (46, 3), (47, 3),
+  -- TDS, ingresso 2026.2 (vindos da importação, sem e-mail)
+  (22, '202620806001', 'Vinicius Costa',         NULL,                                    'Ativo'),
+  (23, '202620806002', 'Livia Rocha',            NULL,                                    'Ativo'),
+  (24, '202620806003', 'Gabriel Souza',          NULL,                                    'Ativo'),   -- homônimo do Gabriel Souza da 2ª fase
+  (25, '202620806004', 'Leticia Gomes',          NULL,                                    'Ativo'),
+  (26, '202620806005', 'Guilherme Castro',       NULL,                                    'Ativo'),   -- aluno surdo, acompanhado pela intérprete de Libras
+  (27, '202620806006', 'Pietra Cardoso',         NULL,                                    'Ativo'),
+  (28, '202620806007', 'Davi Lucca Amaral',      NULL,                                    'Ativo'),
+  (29, '202620806008', 'Mirela Santana',         NULL,                                    'Ativo'),
 
-  -- Turma 4: Mecatrônica - 1ª Fase (18 alunos)
-  (48, 4), (49, 4), (50, 4), (51, 4), (52, 4), (53, 4), (54, 4), (55, 4), (56, 4), (57, 4),
-  (58, 4), (59, 4), (60, 4), (61, 4), (62, 4), (63, 4), (64, 4), (65, 4),
+  -- Mecatrônica, ingresso 2025.2: 1ª fase (2025.2) → 2ª (2026.1) → 3ª (2026.2)
+  (30, '202520807001', 'Caio Henrique Melo',     'caio.melo@aluno.ifsc.edu.br',           'Ativo'),
+  (31, '202520807002', 'Lívia Monteiro',         'livia.monteiro@aluno.ifsc.edu.br',      'Ativo'),
+  (32, '202520807003', 'Arthur Nascimento',      'arthur.nascimento@aluno.ifsc.edu.br',   'Ativo'),   -- rendimento caiu na 3ª fase
+  (33, '202520807004', 'Débora Kaminski',        'debora.kaminski@aluno.ifsc.edu.br',     'Ativo'),
+  (34, '202520807005', 'João Victor Prado',      'joao.prado@aluno.ifsc.edu.br',          'Ativo'),
+  (35, '202520807006', 'Kauã Ferraz',            'kaua.ferraz@aluno.ifsc.edu.br',         'Ativo'),   -- trancou 2026.1 e voltou em 2026.2
 
-  -- Turma 5: Mecatrônica - 2ª Fase (14 alunos)
-  (66, 5), (67, 5), (68, 5), (69, 5), (70, 5), (71, 5), (72, 5), (73, 5), (74, 5), (75, 5),
-  (76, 5), (77, 5), (78, 5), (79, 5),
+  -- Mecatrônica, ingresso 2026.1: 1ª fase (2026.1) → 2ª (2026.2)
+  (36, '202610807001', 'Felipe Santos',          'felipe.santos@aluno.ifsc.edu.br',       'Ativo'),
+  (37, '202610807002', 'Beatriz Oliveira',       'beatriz.oliveira@aluno.ifsc.edu.br',    'Ativo'),   -- dependência de Eletrônica Digital em 2026.2
+  (38, '202610807003', 'Rodrigo Silva',          'rodrigo.silva@aluno.ifsc.edu.br',       'Ativo'),
+  (39, '202610807004', 'Amanda Martins',         'amanda.martins@aluno.ifsc.edu.br',      'Ativo'),   -- trabalha no horário das aulas
+  (40, '202610807005', 'Pedro Henrique Dias',    'pedro.dias@aluno.ifsc.edu.br',          'Ativo'),
+  (41, '202610807006', 'Matheus Ribeiro',        'matheus.ribeiro@aluno.ifsc.edu.br',     'Ativo'),   -- transferido de Mecatrônica para TDS em 2026.2
 
-  -- Turma 6: Mecatrônica - 3ª Fase (10 alunos)
-  (80, 6), (81, 6), (82, 6), (83, 6), (84, 6), (85, 6), (86, 6), (87, 6), (88, 6), (89, 6),
+  -- Mecatrônica, ingresso 2026.2
+  (42, '202620807001', 'Eduardo Pereira',        'eduardo.pereira@aluno.ifsc.edu.br',     'Ativo'),
+  (43, '202620807002', 'Sophia Barbosa',         'sophia.barbosa@aluno.ifsc.edu.br',      'Ativo'),
+  (44, '202620807003', 'Lara Carvalho',          'lara.carvalho@aluno.ifsc.edu.br',       'Ativo'),
+  (45, '202620807004', 'Enzo Gabriel Ramos',     'enzo.ramos@aluno.ifsc.edu.br',          'Ativo'),
+  (46, '202620807005', 'Manuela Araujo',         'manuela.araujo@aluno.ifsc.edu.br',      'Ativo'),
+  (47, '202620807006', 'Igor Medeiros',          'igor.medeiros@aluno.ifsc.edu.br',       'Ativo'),
+  (48, '202620807007', 'Valentina Couto',        'valentina.couto@aluno.ifsc.edu.br',     'Ativo'),
+  (49, '202620807008', 'Bernardo Siqueira',      'bernardo.siqueira@aluno.ifsc.edu.br',   'Ativo'),
 
-  -- Turma 7: Mecatrônica - 4ª Fase (8 alunos)
-  (90, 7), (91, 7), (92, 7), (93, 7), (94, 7), (95, 7), (96, 7), (97, 7),
+  -- Administração, ingresso 2025.2: 1ª fase (2025.2) → 2ª (2026.1); a turma concluiu o curso
+  (50, '202520808001', 'Priscila Duarte',        'priscila.duarte@aluno.ifsc.edu.br',     'Inativo'),  -- concluiu o curso em 2026.1
+  (51, '202520808002', 'Fábio Rezende',          'fabio.rezende@aluno.ifsc.edu.br',       'Inativo'),  -- concluiu o curso em 2026.1
+  (52, '202520808003', 'Sabrina Lopes',          'sabrina.lopes@aluno.ifsc.edu.br',       'Ativo'),   -- falta só Administração Financeira para concluir
+  (53, '202520808004', 'Marcelo Antunes',        'marcelo.antunes@aluno.ifsc.edu.br',     'Inativo'),  -- concluiu o curso em 2026.1
+  (54, '202520808005', 'Elaine Cordeiro',        'elaine.cordeiro@aluno.ifsc.edu.br',     'Inativo'),  -- desistiu do curso em maio/2026
 
-  -- Turma 8: Administração - 1ª Fase (22 alunos)
-  (98, 8), (99, 8), (100, 8), (101, 8), (102, 8), (103, 8), (104, 8), (105, 8), (106, 8), (107, 8),
-  (108, 8), (109, 8), (110, 8), (111, 8), (112, 8), (113, 8), (114, 8), (115, 8), (116, 8), (117, 8),
-  (118, 8), (119, 8),
+  -- Administração, 1ª fase (2026.2)
+  (55, '202620808001', 'Vitor Hugo Souza',       'vitor.souza@aluno.ifsc.edu.br',         'Ativo'),
+  (56, '202620808002', 'Alice Ferreira',         'alice.ferreira@aluno.ifsc.edu.br',      'Ativo'),
+  (57, '202620808003', 'Leonardo Lopes',         'leonardo.lopes@aluno.ifsc.edu.br',      'Ativo'),
+  (58, '202620808004', 'Laura Cardoso',          'laura.cardoso@aluno.ifsc.edu.br',       'Ativo'),   -- ativa, mas ausente desde setembro (busca ativa)
+  (59, '202620808005', 'Luan Soares',            'luan.soares@aluno.ifsc.edu.br',         'Ativo'),
+  (60, '202620808006', 'Yuri Campos',            'yuri.campos@aluno.ifsc.edu.br',         'Ativo'),
+  (61, '202620808007', 'Joana Ribas',            'joana.ribas@aluno.ifsc.edu.br',         'Ativo'),
+  (62, '202620808008', 'Ícaro Mendes',           'icaro.mendes@aluno.ifsc.edu.br',        'Ativo'),
 
-  -- Turma 9: Administração - 2ª Fase (16 alunos)
-  (120, 9), (121, 9), (122, 9), (123, 9), (124, 9), (125, 9), (126, 9), (127, 9), (128, 9), (129, 9),
-  (130, 9), (131, 9), (132, 9), (133, 9), (134, 9), (135, 9),
+  -- Administração, ingresso 2026.1: 1ª fase (2026.1) → 2ª (2026.2)
+  (63, '202610808001', 'Mariana Freitas',        'mariana.freitas@aluno.ifsc.edu.br',     'Ativo'),
+  (64, '202610808002', 'Bruno Marques',          'bruno.marques@aluno.ifsc.edu.br',       'Ativo'),
+  (65, '202610808003', 'Gabriela Fernandes',     'gabriela.fernandes@aluno.ifsc.edu.br',  'Ativo'),
+  (66, '202610808004', 'Gustavo Nogueira',       'gustavo.nogueira@aluno.ifsc.edu.br',    'Ativo'),
+  (67, '202610808005', 'Rafaela Machado',        'rafaela.machado@aluno.ifsc.edu.br',     'Ativo'),
+  (68, '202610808006', 'Tiago Rangel',           'tiago.rangel@aluno.ifsc.edu.br',        'Ativo'),
+  (69, '202610808007', 'Viviane Sales',          'viviane.sales@aluno.ifsc.edu.br',       'Ativo'),
 
-  -- Turma 10: Enfermagem - 1ª Fase (21 alunos)
-  (136, 10), (137, 10), (138, 10), (139, 10), (140, 10), (141, 10), (142, 10), (143, 10), (144, 10), (145, 10),
-  (146, 10), (147, 10), (148, 10), (149, 10), (150, 10), (151, 10), (152, 10), (153, 10), (154, 10), (155, 10),
-  (156, 10),
+  -- Enfermagem, ingresso 2026.1: 1ª fase (2026.1) → 2ª (2026.2)
+  (70, '202610809001', 'Heloísa Barros',         'heloisa.barros@aluno.ifsc.edu.br',      'Ativo'),
+  (71, '202610809002', 'Samuel Pacheco',         'samuel.pacheco@aluno.ifsc.edu.br',      'Ativo'),
+  (72, '202610809003', 'Clara Peixoto',          'clara.peixoto@aluno.ifsc.edu.br',       'Ativo'),
+  (73, '202610809004', 'Rogério Vasconcelos',    'rogerio.vasconcelos@aluno.ifsc.edu.br', 'Ativo'),   -- faltas justificadas por tratamento de saúde
+  (74, '202610809005', 'Melissa Farias',         'melissa.farias@aluno.ifsc.edu.br',      'Ativo'),
+  (75, '202610809006', 'Wesley Tavares',         'wesley.tavares@aluno.ifsc.edu.br',      'Ativo'),   -- risco desde 2026.1
 
-  -- Turma 11: Enfermagem - 2ª Fase (18 alunos)
-  (157, 11), (158, 11), (159, 11), (160, 11), (161, 11), (162, 11), (163, 11), (164, 11), (165, 11), (166, 11),
-  (167, 11), (168, 11), (169, 11), (170, 11), (171, 11), (172, 11), (173, 11), (174, 11),
+  -- Enfermagem, 1ª fase (2026.2): médias de Biossegurança ainda não lançadas
+  (76, '202620809001', 'Daniel Andrade',         'daniel.andrade@aluno.ifsc.edu.br',      'Ativo'),
+  (77, '202620809002', 'Luana Nunes',            'luana.nunes@aluno.ifsc.edu.br',         'Ativo'),
+  (78, '202620809003', 'Thais Vieira',           'thais.vieira@aluno.ifsc.edu.br',        'Ativo'),
+  (79, '202620809004', 'Natalia Pires',          'natalia.pires@aluno.ifsc.edu.br',       'Ativo'),
+  (80, '202620809005', 'Jessica Rocha',          'jessica.rocha@aluno.ifsc.edu.br',       'Ativo'),
+  (81, '202620809006', 'Patricia Moraes',        'patricia.moraes@aluno.ifsc.edu.br',     'Ativo'),
+  (82, '202620809007', 'Raissa Lima',            'raissa.lima@aluno.ifsc.edu.br',         'Ativo'),
+  (83, '202620809008', 'Diogo Freitas',          'diogo.freitas@aluno.ifsc.edu.br',       'Ativo'),
+  (84, '202620809009', 'Lorena Paiva',           'lorena.paiva@aluno.ifsc.edu.br',        'Ativo'),
 
-  -- Turma 12: Enfermagem - 3ª Fase (15 alunos)
-  (175, 12), (176, 12), (177, 12), (178, 12), (179, 12), (180, 12), (181, 12), (182, 12), (183, 12), (184, 12),
-  (185, 12), (186, 12), (187, 12), (188, 12), (189, 12),
+  -- Enfermagem, 1ª fase noturno (2026.2): segunda turma da fase, com as notas lançadas
+  (85, '202620809010', 'Rosana Figueiredo',      'rosana.figueiredo@aluno.ifsc.edu.br',   'Ativo'),
+  (86, '202620809011', 'Edson Barreto',          'edson.barreto@aluno.ifsc.edu.br',       'Ativo'),
+  (87, '202620809012', 'Kelly Araújo',           'kelly.araujo@aluno.ifsc.edu.br',        'Ativo'),
+  (88, '202620809013', 'Fabiana Rocha',          'fabiana.rocha@aluno.ifsc.edu.br',       'Ativo'),   -- chega atrasada por causa do trabalho
+  (89, '202620809014', 'Marcos Vinícius Leal',   'marcos.leal@aluno.ifsc.edu.br',         'Ativo'),
+  (90, '202620809015', 'Cristiane Moura',        'cristiane.moura@aluno.ifsc.edu.br',     'Ativo');
 
-  -- Turma 13: Enfermagem - 4ª Fase (12 alunos)
-  (190, 13), (191, 13), (192, 13), (193, 13), (194, 13), (195, 13), (196, 13), (197, 13), (198, 13), (199, 13),
-  (200, 13), (201, 13),
+INSERT IGNORE INTO matriculas (id, aluno_id, turma_id, status) VALUES
+  -- Turma 1 · TDS 1ª Fase (2025.2)
+  (1,   7,  1,  'Ativo'),   -- Ana Beatriz Ferreira
+  (2,   8,  1,  'Ativo'),   -- João Pedro Silva
+  (3,   9,  1,  'Ativo'),   -- Carlos Henrique Souza
+  (4,   10, 1,  'Ativo'),   -- Maria Eduarda Oliveira
+  (5,   11, 1,  'Ativo'),   -- Lucas Mendes Costa
+  (6,   12, 1,  'Ativo'),   -- Fernanda Costa Lima
+  (7,   13, 1,  'Ativo'),   -- Rafael Augusto Neves
 
-  -- Turma 14: Enfermagem - 5ª Fase (9 alunos)
-  (202, 14), (203, 14), (204, 14), (205, 14), (206, 14), (207, 14), (208, 14), (209, 14), (210, 14),
+  -- Turma 13 · TDS 2ª Fase (2025.2)
+  (8,   1,  13, 'Ativo'),   -- Otávio Brandão
+  (9,   2,  13, 'Ativo'),   -- Yasmin Carvalho
+  (10,  3,  13, 'Ativo'),   -- Henrique Bastos
+  (11,  4,  13, 'Ativo'),   -- Renata Lacerda
+  (12,  5,  13, 'Ativo'),   -- Murilo Teles
+  (13,  6,  13, 'Ativo'),   -- Nicole Prates
 
-  -- Turma 15: Enfermagem - 6ª Fase (7 alunos)
-  (211, 15), (212, 15), (213, 15), (214, 15), (215, 15), (216, 15), (217, 15),
+  -- Turma 15 · MEC 1ª Fase (2025.2)
+  (14,  30, 15, 'Ativo'),   -- Caio Henrique Melo
+  (15,  31, 15, 'Ativo'),   -- Lívia Monteiro
+  (16,  32, 15, 'Ativo'),   -- Arthur Nascimento
+  (17,  33, 15, 'Ativo'),   -- Débora Kaminski
+  (18,  34, 15, 'Ativo'),   -- João Victor Prado
+  (19,  35, 15, 'Ativo'),   -- Kauã Ferraz
 
-  -- Turma 16: Ciência da Computação - 1ª Fase (22 alunos)
-  (218, 16), (219, 16), (220, 16), (221, 16), (222, 16), (223, 16), (224, 16), (225, 16), (226, 16), (227, 16),
-  (228, 16), (229, 16), (230, 16), (231, 16), (232, 16), (233, 16), (234, 16), (235, 16), (236, 16), (237, 16),
-  (238, 16), (239, 16),
+  -- Turma 18 · ADM 1ª Fase (2025.2)
+  (20,  50, 18, 'Ativo'),   -- Priscila Duarte
+  (21,  51, 18, 'Ativo'),   -- Fábio Rezende
+  (22,  52, 18, 'Ativo'),   -- Sabrina Lopes
+  (23,  53, 18, 'Ativo'),   -- Marcelo Antunes
+  (24,  54, 18, 'Ativo'),   -- Elaine Cordeiro
 
-  -- Turma 17: Ciência da Computação - 2ª Fase (19 alunos)
-  (240, 17), (241, 17), (242, 17), (243, 17), (244, 17), (245, 17), (246, 17), (247, 17), (248, 17), (249, 17),
-  (250, 17), (251, 17), (252, 17), (253, 17), (254, 17), (255, 17), (256, 17), (257, 17), (258, 17),
+  -- Turma 2 · TDS 1ª Fase (2026.1)
+  (25,  13, 2,  'Ativo'),   -- Rafael Augusto Neves
+  (26,  14, 2,  'Ativo'),   -- Isabela Rocha Martins
+  (27,  15, 2,  'Ativo'),   -- Thiago Alves Pereira
+  (28,  16, 2,  'Ativo'),   -- Camila Dias Santos
+  (29,  17, 2,  'Ativo'),   -- Gabriel Souza
+  (30,  18, 2,  'Ativo'),   -- Larissa Fernandes
+  (31,  19, 2,  'Ativo'),   -- Bruna Teixeira
+  (32,  20, 2,  'Ativo'),   -- Nathan Guedes
+  (33,  21, 2,  'Ativo'),   -- Ester Machado
 
-  -- Turma 18: Ciência da Computação - 3ª Fase (16 alunos)
-  (259, 18), (260, 18), (261, 18), (262, 18), (263, 18), (264, 18), (265, 18), (266, 18), (267, 18), (268, 18),
-  (269, 18), (270, 18), (271, 18), (272, 18), (273, 18), (274, 18),
+  -- Turma 3 · TDS 2ª Fase (2026.1)
+  (34,  7,  3,  'Ativo'),   -- Ana Beatriz Ferreira
+  (35,  8,  3,  'Ativo'),   -- João Pedro Silva
+  (36,  9,  3,  'Ativo'),   -- Carlos Henrique Souza
+  (37,  10, 3,  'Ativo'),   -- Maria Eduarda Oliveira
+  (38,  11, 3,  'Ativo'),   -- Lucas Mendes Costa
+  (39,  12, 3,  'Ativo'),   -- Fernanda Costa Lima
 
-  -- Turma 19: Ciência da Computação - 4ª Fase (14 alunos)
-  (275, 19), (276, 19), (277, 19), (278, 19), (279, 19), (280, 19), (281, 19), (282, 19), (283, 19), (284, 19),
-  (285, 19), (286, 19), (287, 19), (288, 19),
+  -- Turma 14 · TDS 3ª Fase (2026.1)
+  (40,  1,  14, 'Ativo'),   -- Otávio Brandão
+  (41,  2,  14, 'Ativo'),   -- Yasmin Carvalho
+  (42,  3,  14, 'Ativo'),   -- Henrique Bastos
+  (43,  4,  14, 'Ativo'),   -- Renata Lacerda
+  (44,  5,  14, 'Ativo'),   -- Murilo Teles
+  (45,  6,  14, 'Ativo'),   -- Nicole Prates
 
-  -- Turma 20: Ciência da Computação - 5ª Fase (12 alunos)
-  (289, 20), (290, 20), (291, 20), (292, 20), (293, 20), (294, 20), (295, 20), (296, 20), (297, 20), (298, 20),
-  (299, 20), (300, 20),
+  -- Turma 4 · MEC 1ª Fase (2026.1)
+  (46,  36, 4,  'Ativo'),   -- Felipe Santos
+  (47,  37, 4,  'Ativo'),   -- Beatriz Oliveira
+  (48,  38, 4,  'Ativo'),   -- Rodrigo Silva
+  (49,  39, 4,  'Ativo'),   -- Amanda Martins
+  (50,  40, 4,  'Ativo'),   -- Pedro Henrique Dias
+  (51,  41, 4,  'Ativo'),   -- Matheus Ribeiro
 
-  -- Turma 21: Ciência da Computação - 6ª Fase (10 alunos)
-  (301, 21), (302, 21), (303, 21), (304, 21), (305, 21), (306, 21), (307, 21), (308, 21), (309, 21), (310, 21),
+  -- Turma 16 · MEC 2ª Fase (2026.1)
+  (52,  30, 16, 'Ativo'),   -- Caio Henrique Melo
+  (53,  31, 16, 'Ativo'),   -- Lívia Monteiro
+  (54,  32, 16, 'Ativo'),   -- Arthur Nascimento
+  (55,  33, 16, 'Ativo'),   -- Débora Kaminski
+  (56,  34, 16, 'Ativo'),   -- João Victor Prado
 
-  -- Turma 22: Ciência da Computação - 7ª Fase (8 alunos)
-  (311, 22), (312, 22), (313, 22), (314, 22), (315, 22), (316, 22), (317, 22), (318, 22),
+  -- Turma 20 · ADM 1ª Fase (2026.1)
+  (57,  63, 20, 'Ativo'),   -- Mariana Freitas
+  (58,  64, 20, 'Ativo'),   -- Bruno Marques
+  (59,  65, 20, 'Ativo'),   -- Gabriela Fernandes
+  (60,  66, 20, 'Ativo'),   -- Gustavo Nogueira
+  (61,  67, 20, 'Ativo'),   -- Rafaela Machado
+  (62,  68, 20, 'Ativo'),   -- Tiago Rangel
+  (63,  69, 20, 'Ativo'),   -- Viviane Sales
 
-  -- Turma 23: Ciência da Computação - 8ª Fase (6 alunos)
-  (319, 23), (320, 23), (321, 23), (322, 23), (323, 23), (324, 23),
+  -- Turma 19 · ADM 2ª Fase (2026.1)
+  (64,  50, 19, 'Ativo'),   -- Priscila Duarte
+  (65,  51, 19, 'Ativo'),   -- Fábio Rezende
+  (66,  52, 19, 'Ativo'),   -- Sabrina Lopes
+  (67,  53, 19, 'Ativo'),   -- Marcelo Antunes
+  (68,  54, 19, 'Inativo'),  -- Elaine Cordeiro · desistente
 
-  -- Turma 24: Engenharia Mecânica - 1ª Fase (22 alunos)
-  (325, 24), (326, 24), (327, 24), (328, 24), (329, 24), (330, 24), (331, 24), (332, 24), (333, 24), (334, 24),
-  (335, 24), (336, 24), (337, 24), (338, 24), (339, 24), (340, 24), (341, 24), (342, 24), (343, 24), (344, 24),
-  (345, 24), (346, 24),
+  -- Turma 21 · ENF 1ª Fase (2026.1)
+  (69,  70, 21, 'Ativo'),   -- Heloísa Barros
+  (70,  71, 21, 'Ativo'),   -- Samuel Pacheco
+  (71,  72, 21, 'Ativo'),   -- Clara Peixoto
+  (72,  73, 21, 'Ativo'),   -- Rogério Vasconcelos
+  (73,  74, 21, 'Ativo'),   -- Melissa Farias
+  (74,  75, 21, 'Ativo'),   -- Wesley Tavares
 
-  -- Turma 25: Engenharia Mecânica - 2ª Fase (20 alunos)
-  (347, 25), (348, 25), (349, 25), (350, 25), (351, 25), (352, 25), (353, 25), (354, 25), (355, 25), (356, 25),
-  (357, 25), (358, 25), (359, 25), (360, 25), (361, 25), (362, 25), (363, 25), (364, 25), (365, 25), (366, 25),
+  -- Turma 5 · TDS 1ª Fase (2026.2)
+  (75,  22, 5,  'Ativo'),   -- Vinicius Costa
+  (76,  23, 5,  'Ativo'),   -- Livia Rocha
+  (77,  24, 5,  'Ativo'),   -- Gabriel Souza
+  (78,  25, 5,  'Ativo'),   -- Leticia Gomes
+  (79,  26, 5,  'Ativo'),   -- Guilherme Castro
+  (80,  27, 5,  'Ativo'),   -- Pietra Cardoso
+  (81,  28, 5,  'Ativo'),   -- Davi Lucca Amaral
+  (82,  29, 5,  'Ativo'),   -- Mirela Santana
+  (83,  41, 5,  'Ativo'),   -- Matheus Ribeiro
 
-  -- Turma 26: Engenharia Mecânica - 3ª Fase (18 alunos)
-  (367, 26), (368, 26), (369, 26), (370, 26), (371, 26), (372, 26), (373, 26), (374, 26), (375, 26), (376, 26),
-  (377, 26), (378, 26), (379, 26), (380, 26), (381, 26), (382, 26), (383, 26), (384, 26),
+  -- Turma 6 · TDS 2ª Fase (2026.2)
+  (84,  9,  6,  'Ativo'),   -- Carlos Henrique Souza · dependência: só Banco de Dados
+  (85,  13, 6,  'Ativo'),   -- Rafael Augusto Neves
+  (86,  14, 6,  'Ativo'),   -- Isabela Rocha Martins
+  (87,  15, 6,  'Ativo'),   -- Thiago Alves Pereira
+  (88,  16, 6,  'Ativo'),   -- Camila Dias Santos
+  (89,  17, 6,  'Ativo'),   -- Gabriel Souza
+  (90,  18, 6,  'Ativo'),   -- Larissa Fernandes
+  (91,  19, 6,  'Inativo'),  -- Bruna Teixeira · trancada
+  (92,  20, 6,  'Ativo'),   -- Nathan Guedes
+  (93,  21, 6,  'Ativo'),   -- Ester Machado
 
-  -- Turma 27: Engenharia Mecânica - 4ª Fase (16 alunos)
-  (385, 27), (386, 27), (387, 27), (388, 27), (389, 27), (390, 27), (391, 27), (392, 27), (393, 27), (394, 27),
-  (395, 27), (396, 27), (397, 27), (398, 27), (399, 27), (400, 27),
+  -- Turma 7 · TDS 3ª Fase (2026.2)
+  (94,  5,  7,  'Ativo'),   -- Murilo Teles · dependência: só Engenharia de Software
+  (95,  7,  7,  'Ativo'),   -- Ana Beatriz Ferreira
+  (96,  8,  7,  'Ativo'),   -- João Pedro Silva
+  (97,  9,  7,  'Ativo'),   -- Carlos Henrique Souza
+  (98,  10, 7,  'Ativo'),   -- Maria Eduarda Oliveira
+  (99,  11, 7,  'Ativo'),   -- Lucas Mendes Costa
+  (100, 12, 7,  'Ativo'),   -- Fernanda Costa Lima
 
-  -- Turma 28: Engenharia Mecânica - 5ª Fase (14 alunos)
-  (401, 28), (402, 28), (403, 28), (404, 28), (405, 28), (406, 28), (407, 28), (408, 28), (409, 28), (410, 28),
-  (411, 28), (412, 28), (413, 28), (414, 28),
+  -- Turma 8 · MEC 1ª Fase (2026.2)
+  (101, 37, 8,  'Ativo'),   -- Beatriz Oliveira · dependência: só Eletrônica Digital
+  (102, 42, 8,  'Ativo'),   -- Eduardo Pereira
+  (103, 43, 8,  'Ativo'),   -- Sophia Barbosa
+  (104, 44, 8,  'Ativo'),   -- Lara Carvalho
+  (105, 45, 8,  'Ativo'),   -- Enzo Gabriel Ramos
+  (106, 46, 8,  'Ativo'),   -- Manuela Araujo
+  (107, 47, 8,  'Ativo'),   -- Igor Medeiros
+  (108, 48, 8,  'Ativo'),   -- Valentina Couto
+  (109, 49, 8,  'Ativo'),   -- Bernardo Siqueira
 
-  -- Turma 29: Engenharia Mecânica - 6ª Fase (12 alunos)
-  (415, 29), (416, 29), (417, 29), (418, 29), (419, 29), (420, 29), (421, 29), (422, 29), (423, 29), (424, 29),
-  (425, 29), (426, 29),
+  -- Turma 9 · MEC 2ª Fase (2026.2)
+  (110, 35, 9,  'Ativo'),   -- Kauã Ferraz · voltou do trancamento
+  (111, 36, 9,  'Ativo'),   -- Felipe Santos
+  (112, 37, 9,  'Ativo'),   -- Beatriz Oliveira
+  (113, 38, 9,  'Ativo'),   -- Rodrigo Silva
+  (114, 39, 9,  'Ativo'),   -- Amanda Martins
+  (115, 40, 9,  'Ativo'),   -- Pedro Henrique Dias
+  (116, 41, 9,  'Inativo'),  -- Matheus Ribeiro · transferido antes do início das aulas
 
-  -- Turma 30: Engenharia Mecânica - 7ª Fase (10 alunos)
-  (427, 30), (428, 30), (429, 30), (430, 30), (431, 30), (432, 30), (433, 30), (434, 30), (435, 30), (436, 30),
+  -- Turma 17 · MEC 3ª Fase (2026.2)
+  (117, 30, 17, 'Ativo'),   -- Caio Henrique Melo
+  (118, 31, 17, 'Ativo'),   -- Lívia Monteiro
+  (119, 32, 17, 'Ativo'),   -- Arthur Nascimento
+  (120, 33, 17, 'Ativo'),   -- Débora Kaminski
+  (121, 34, 17, 'Ativo'),   -- João Victor Prado
 
-  -- Turma 31: Engenharia Mecânica - 8ª Fase (8 alunos)
-  (437, 31), (438, 31), (439, 31), (440, 31), (441, 31), (442, 31), (443, 31), (444, 31),
+  -- Turma 24 · MEC 4ª Fase (2026.2)
 
-  -- Turma 32: Engenharia Mecânica - 9ª Fase (7 alunos)
-  (445, 32), (446, 32), (447, 32), (448, 32), (449, 32), (450, 32), (451, 32),
+  -- Turma 10 · ADM 1ª Fase (2026.2)
+  (122, 55, 10, 'Ativo'),   -- Vitor Hugo Souza
+  (123, 56, 10, 'Ativo'),   -- Alice Ferreira
+  (124, 57, 10, 'Ativo'),   -- Leonardo Lopes
+  (125, 58, 10, 'Ativo'),   -- Laura Cardoso
+  (126, 59, 10, 'Ativo'),   -- Luan Soares
+  (127, 60, 10, 'Ativo'),   -- Yuri Campos
+  (128, 61, 10, 'Ativo'),   -- Joana Ribas
+  (129, 62, 10, 'Ativo'),   -- Ícaro Mendes
 
-  -- Turma 33: Engenharia Mecânica - 10ª Fase (6 alunos)
-  (452, 33), (453, 33), (454, 33), (455, 33), (456, 33), (457, 33);
+  -- Turma 11 · ADM 2ª Fase (2026.2)
+  (130, 52, 11, 'Ativo'),   -- Sabrina Lopes · dependência: só Administração Financeira
+  (131, 63, 11, 'Ativo'),   -- Mariana Freitas
+  (132, 64, 11, 'Ativo'),   -- Bruno Marques
+  (133, 65, 11, 'Ativo'),   -- Gabriela Fernandes
+  (134, 66, 11, 'Ativo'),   -- Gustavo Nogueira
+  (135, 67, 11, 'Ativo'),   -- Rafaela Machado
+  (136, 68, 11, 'Ativo'),   -- Tiago Rangel
+  (137, 69, 11, 'Ativo'),   -- Viviane Sales
+
+  -- Turma 12 · ENF 1ª Fase (2026.2)
+  (138, 76, 12, 'Ativo'),   -- Daniel Andrade
+  (139, 77, 12, 'Ativo'),   -- Luana Nunes
+  (140, 78, 12, 'Ativo'),   -- Thais Vieira
+  (141, 79, 12, 'Ativo'),   -- Natalia Pires
+  (142, 80, 12, 'Ativo'),   -- Jessica Rocha
+  (143, 81, 12, 'Ativo'),   -- Patricia Moraes
+  (144, 82, 12, 'Ativo'),   -- Raissa Lima
+  (145, 83, 12, 'Ativo'),   -- Diogo Freitas
+  (146, 84, 12, 'Ativo'),   -- Lorena Paiva
+
+  -- Turma 23 · ENF 1ª Fase - Noturno (2026.2)
+  (147, 85, 23, 'Ativo'),   -- Rosana Figueiredo
+  (148, 86, 23, 'Ativo'),   -- Edson Barreto
+  (149, 87, 23, 'Ativo'),   -- Kelly Araújo
+  (150, 88, 23, 'Ativo'),   -- Fabiana Rocha
+  (151, 89, 23, 'Ativo'),   -- Marcos Vinícius Leal
+  (152, 90, 23, 'Ativo'),   -- Cristiane Moura
+
+  -- Turma 22 · ENF 2ª Fase (2026.2)
+  (153, 70, 22, 'Ativo'),   -- Heloísa Barros
+  (154, 71, 22, 'Ativo'),   -- Samuel Pacheco
+  (155, 72, 22, 'Ativo'),   -- Clara Peixoto
+  (156, 73, 22, 'Ativo'),   -- Rogério Vasconcelos
+  (157, 74, 22, 'Ativo'),   -- Melissa Farias
+  (158, 75, 22, 'Ativo');   -- Wesley Tavares
+
+-- =====================================================================
+-- 4. DIÁRIOS, NOTAS E FREQUÊNCIAS
+-- Código do diário no padrão da importação. Sem horas lançadas, a tela calcula as faltas pela infrequência.
+-- =====================================================================
 
 INSERT IGNORE INTO diarios (id, codigo, disciplina_id, turma_id, professor_id, carga_horaria, aulas_previstas) VALUES
-  -- Técnico em Desenvolvimento de Sistemas (TDS)
-  (1,  'ALG-2026-01',    1,  1,  5,  '80h', 96),  -- Algoritmos e Programação | TDS 1ª Fase | Coord. TDS
-  (2,  'BD-2026-01',     2,  2,  5,  '60h', 72),  -- Banco de Dados | TDS 2ª Fase | Coord. TDS
-  (3,  'PW-2026-01',     3,  2,  5,  '80h', 96),  -- Programação Web | TDS 2ª Fase | Coord. TDS
-  (4,  'ED-2026-01',     4,  3, 10,  '80h', 96),  -- Estrutura de Dados | TDS 3ª Fase | Prof. Carlos Silva
-  (5,  'ES-2026-01',     5,  3, 10,  '72h', 86),  -- Engenharia de Software | TDS 3ª Fase | Prof. Carlos Silva
+  -- Turma 1 · TDS 1ª Fase (2025.2)
+  (1,  'TDS101-2025.2-T1',  1,  1,  2,    '80h', 96),   -- Algoritmos e Programação · Professor Exemplo
+  (2,  'TDS102-2025.2-T1',  2,  1,  12,   '40h', 48),   -- Matemática Aplicada à Computação · Rafael Moreira
 
-  -- Técnico em Mecatrônica (MEC)
-  (6,  'ELE-2026-01',    6,  4,  6,  '72h', 86),  -- Eletrônica Digital | Mecatrônica 1ª Fase | Coord. MEC
-  (7,  'MAT-2026-01',    7,  4,  6,  '60h', 72),  -- Matemática Aplicada | Mecatrônica 1ª Fase | Coord. MEC
-  (8,  'HID-2026-01',    8,  5,  6,  '60h', 72),  -- Hidráulica e Pneumática | Mecatrônica 2ª Fase | Coord. MEC
-  (9,  'AUT-2026-01',    9,  6, 11,  '80h', 96),  -- Automação Industrial | Mecatrônica 3ª Fase | Prof.ª Ana Souza
-  (10, 'ROB-2026-01',   10,  7, 11,  '72h', 86),  -- Robótica Industrial | Mecatrônica 4ª Fase | Prof.ª Ana Souza
+  -- Turma 13 · TDS 2ª Fase (2025.2)
+  (3,  'TDS201-2025.2-T13', 3,  13, 8,    '60h', 72),   -- Banco de Dados · Carlos Silva
+  (4,  'TDS202-2025.2-T13', 4,  13, 2,    '80h', 96),   -- Programação Web · Professor Exemplo
 
-  -- Administração (ADM)
-  (11, 'GES-2026-01',   11,  8,  7,  '60h', 72),  -- Gestão Empresarial | Administração 1ª Fase | Coord. ADM
-  (12, 'CONT-2026-01',  12,  8,  7,  '60h', 72),  -- Contabilidade Básica | Administração 1ª Fase | Coord. ADM
-  (13, 'MKT-2026-01',   13,  8,  7,  '60h', 72),  -- Marketing e Vendas | Administração 1ª Fase | Coord. ADM
-  (14, 'RH-2026-01',    14,  9, 12,  '60h', 72),  -- Gestão de Pessoas | Administração 2ª Fase | Prof. Roberto Santos
-  (15, 'FIN-2026-01',   15,  9, 12,  '72h', 86),  -- Administração Financeira | Administração 2ª Fase | Prof. Roberto Santos
+  -- Turma 15 · MEC 1ª Fase (2025.2)
+  (5,  'MEC101-2025.2-T15', 7,  15, 9,    '60h', 72),   -- Eletrônica Digital · Ana Souza
+  (6,  'MEC102-2025.2-T15', 8,  15, 12,   '40h', 48),   -- Matemática Aplicada · Rafael Moreira
 
-  -- Técnico em Enfermagem (ENF)
-  (16, 'ANA-2026-01',   16, 10,  8,  '80h', 96),  -- Anatomia e Fisiologia Humana | Enfermagem 1ª Fase | Coord. ENF
-  (17, 'MCR-2026-01',   17, 11,  8,  '60h', 72),  -- Microbiologia e Parasitologia | Enfermagem 2ª Fase | Coord. ENF
-  (18, 'FAR-2026-01',   18, 12,  8,  '60h', 72),  -- Farmacologia Aplicada | Enfermagem 3ª Fase | Coord. ENF
-  (19, 'ENFU-2026-01',  19, 13, 13,  '80h', 96),  -- Enfermagem em Urgência e Emergência | Enfermagem 4ª Fase | Prof.ª Juliana Lima
-  (20, 'UTI-2026-01',   20, 14, 13,  '80h', 96),  -- Cuidados Intensivos em Enfermagem | Enfermagem 5ª Fase | Prof.ª Juliana Lima
+  -- Turma 18 · ADM 1ª Fase (2025.2)
+  (7,  'ADM101-2025.2-T18', 13, 18, 10,   '60h', 72),   -- Contabilidade Básica · Roberto Santos
+  (8,  'ADM102-2025.2-T18', 14, 18, 13,   '40h', 48),   -- Comunicação Empresarial · Beatriz Antunes
 
-  -- Ciência da Computação (CCP)
-  (21, 'FPROG-2026-01', 21, 16,  9,  '80h', 96),  -- Fundamentos de Programação | Ciência da Computação 1ª Fase | Coord. CCP
-  (22, 'ALGLIN-2026-01',22, 17,  9,  '60h', 72),  -- Álgebra Linear | Ciência da Computação 2ª Fase | Coord. CCP
-  (23, 'SO-2026-01',    23, 18,  9,  '72h', 86),  -- Sistemas Operacionais | Ciência da Computação 3ª Fase | Coord. CCP
-  (24, 'IA-2026-01',    24, 20, 10,  '80h', 96),
-  (25, 'REDES-2026-01', 25, 21, 10,  '72h', 86),  -- Redes de Computadores | Ciência da Computação 6ª Fase | Prof. Carlos Silva
+  -- Turma 2 · TDS 1ª Fase (2026.1)
+  (9,  'TDS101-2026.1-T2',  1,  2,  2,    '80h', 96),   -- Algoritmos e Programação · Professor Exemplo
+  (10, 'TDS102-2026.1-T2',  2,  2,  12,   '40h', 48),   -- Matemática Aplicada à Computação · Rafael Moreira
 
-  -- Engenharia Mecânica (ENM)
-  (26, 'DES-2026-01',   26, 24,  3,  '60h', 72),  -- Desenho Técnico Mecânico | Engenharia Mecânica 1ª Fase | Coord. ENM
-  (27, 'CALC-2026-01',  27, 25,  3,  '80h', 96),  -- Cálculo Diferencial e Integral | Engenharia Mecânica 2ª Fase | Coord. ENM
-  (28, 'MATER-2026-01', 28, 26,  3,  '72h', 86),  -- Ciência dos Materiais | Engenharia Mecânica 3ª Fase | Coord. ENM
-  (29, 'TERMO-2026-01', 29, 27, 11,  '72h', 86),  -- Termodinâmica Aplicada | Engenharia Mecânica 4ª Fase | Prof.ª Ana Souza
-  (30, 'ELEM-2026-01',  30, 28, 11,  '80h', 96);   -- Elementos de Máquinas | Engenharia Mecânica
+  -- Turma 3 · TDS 2ª Fase (2026.1)
+  (11, 'TDS201-2026.1-T3',  3,  3,  8,    '60h', 72),   -- Banco de Dados · Carlos Silva
+  (12, 'TDS202-2026.1-T3',  4,  3,  2,    '80h', 96),   -- Programação Web · Professor Exemplo
 
-INSERT IGNORE INTO notas_frequencias (id, matricula_id, diario_id, media, infrequencia) VALUES 
-  (1, 1, 1, 7.8, 8),
-  (2, 2, 1, 8.5, 12),
-  (3, 3, 1, 6.2, 18),
-  (4, 4, 1, 9.1, 4),
-  (5, 5, 1, 4.2, 32),
-  (6, 6, 1, 7.4, 10),
-  (7, 7, 1, 8.0, 15),
-  (8, 8, 1, 6.8, 22),
-  (9, 9, 1, 9.5, 2),
-  (10, 10, 1, 3.8, 28),
-  (11, 11, 1, 7.1, 14),
-  (12, 12, 1, 5.5, 12),
-  (13, 13, 1, 8.3, 6),
-  (14, 14, 1, 6.9, 20),
-  (15, 15, 1, 7.6, 16),
-  (16, 16, 1, 8.9, 8),
-  (17, 17, 1, 6.5, 21),
-  (18, 18, 1, 9.2, 5),
-  (19, 19, 1, 4.0, 35),
-  (20, 20, 1, 7.7, 11),
-  (21, 21, 2, 8.1, 9),
-  (22, 22, 2, 6.4, 17),
-  (23, 23, 2, 7.9, 13),
-  (24, 24, 2, 9.0, 6),
-  (25, 25, 2, 8.4, 10),
-  (26, 26, 2, 6.7, 24),
-  (27, 27, 2, 7.2, 31),
-  (28, 28, 2, 8.8, 7),
-  (29, 29, 2, 6.1, 19),
-  (30, 30, 2, 9.4, 3),
-  (31, 31, 2, 7.3, 15),
-  (32, 32, 2, 8.6, 11),
-  (33, 33, 2, 6.6, 22),
-  (34, 34, 2, 4.9, 18),
-  (35, 35, 2, 7.5, 14),
-  (36, 36, 4, 8.2, 8),
-  (37, 37, 4, 6.3, 16),
-  (38, 38, 4, 9.1, 5),
-  (39, 39, 4, 7.8, 12),
-  (40, 40, 4, 8.7, 9),
-  (41, 41, 4, 6.0, 23),
-  (42, 42, 4, 3.5, 38),
-  (43, 43, 4, 7.9, 10),
-  (44, 44, 4, 8.4, 14),
-  (45, 45, 4, 4.5, 29),
-  (46, 46, 4, 6.8, 17),
-  (47, 47, 4, 9.3, 4),
-  (48, 48, 6, 7.1, 13),
-  (49, 49, 6, 8.0, 11),
-  (50, 50, 6, 6.5, 20),
-  (51, 51, 6, 5.2, 15),
-  (52, 52, 6, 8.8, 8),
-  (53, 53, 6, 7.6, 18),
-  (54, 54, 6, 9.0, 6),
-  (55, 55, 6, 6.2, 22),
-  (56, 56, 6, 8.3, 10),
-  (57, 57, 6, 7.4, 12),
-  (58, 58, 6, 8.9, 7),
-  (59, 59, 6, 6.7, 19),
-  (60, 60, 6, 7.8, 27),
-  (61, 61, 6, 8.1, 15),
-  (62, 62, 6, 6.9, 14),
-  (63, 63, 6, 9.5, 2),
-  (64, 64, 6, 7.3, 16),
-  (65, 65, 6, 8.6, 9),
-  (66, 66, 8, 6.4, 21),
-  (67, 67, 8, 8.2, 11),
-  (68, 68, 8, 4.8, 30),
-  (69, 69, 8, 7.7, 13),
-  (70, 70, 8, 9.2, 5),
-  (71, 71, 8, 6.1, 18),
-  (72, 72, 8, 8.5, 8),
-  (73, 73, 8, 7.0, 24),
-  (74, 74, 8, 8.7, 10),
-  (75, 75, 8, 6.6, 17),
-  (76, 76, 8, 9.0, 6),
-  (77, 77, 8, 5.7, 12),
-  (78, 78, 8, 7.3, 15),
-  (79, 79, 8, 8.4, 9),
-  (80, 80, 9, 6.8, 22),
-  (81, 81, 9, 8.9, 7),
-  (82, 82, 9, 7.5, 14),
-  (83, 83, 9, 9.3, 3),
-  (84, 84, 9, 6.2, 19),
-  (85, 85, 9, 7.1, 33),
-  (86, 86, 9, 3.2, 40),
-  (87, 87, 9, 8.0, 11),
-  (88, 88, 9, 6.5, 20),
-  (89, 89, 9, 8.7, 8),
-  (90, 90, 10, 7.4, 16),
-  (91, 91, 10, 9.1, 4),
-  (92, 92, 10, 6.3, 18),
-  (93, 93, 10, 5.1, 15),
-  (94, 94, 10, 8.2, 10),
-  (95, 95, 10, 7.8, 12),
-  (96, 96, 10, 8.6, 9),
-  (97, 97, 10, 6.9, 21),
-  (98, 98, 11, 8.3, 7),
-  (99, 99, 11, 7.0, 19),
-  (100, 100, 11, 9.4, 2),
-  (101, 101, 11, 6.6, 28),
-  (102, 102, 11, 7.5, 13),
-  (103, 103, 11, 8.8, 8),
-  (104, 104, 11, 6.1, 23),
-  (105, 105, 11, 8.0, 11),
-  (106, 106, 11, 7.7, 15),
-  (107, 107, 11, 9.2, 5),
-  (108, 108, 11, 6.4, 18),
-  (109, 109, 11, 8.5, 10),
-  (110, 110, 11, 4.3, 34),
-  (111, 111, 11, 7.9, 12),
-  (112, 112, 11, 8.6, 9),
-  (113, 113, 11, 3.9, 26),
-  (114, 114, 11, 6.7, 20),
-  (115, 115, 11, 9.0, 6),
-  (116, 116, 11, 7.3, 14),
-  (117, 117, 11, 8.1, 8),
-  (118, 118, 11, 5.8, 16),
-  (119, 119, 11, 6.5, 22),
-  (120, 120, 14, 8.4, 11),
-  (121, 121, 14, 7.1, 17),
-  (122, 122, 14, 9.3, 4),
-  (123, 123, 14, 6.2, 21),
-  (124, 124, 14, 8.8, 9),
-  (125, 125, 14, 7.6, 13),
-  (126, 126, 14, 8.0, 10),
-  (127, 127, 14, 6.9, 30),
-  (128, 128, 14, 9.1, 5),
-  (129, 129, 14, 6.4, 19),
-  (130, 130, 14, 8.2, 12),
-  (131, 131, 14, 7.5, 15),
-  (132, 132, 14, 8.7, 8),
-  (133, 133, 14, 6.0, 24),
-  (134, 134, 14, 7.8, 14),
-  (135, 135, 14, 4.6, 18),
-  (136, 136, 16, 3.4, 38),
-  (137, 137, 16, 8.3, 9),
-  (138, 138, 16, 7.0, 16),
-  (139, 139, 16, 9.2, 3),
-  (140, 140, 16, 6.6, 20),
-  (141, 141, 16, 8.5, 11),
-  (142, 142, 16, 7.9, 13),
-  (143, 143, 16, 8.8, 7),
-  (144, 144, 16, 5.3, 11),
-  (145, 145, 16, 6.1, 22),
-  (146, 146, 16, 8.0, 10),
-  (147, 147, 16, 7.4, 18),
-  (148, 148, 16, 9.0, 6),
-  (149, 149, 16, 6.7, 19),
-  (150, 150, 16, 8.4, 8),
-  (151, 151, 16, 7.2, 15),
-  (152, 152, 16, 8.9, 27),
-  (153, 153, 16, 6.3, 21),
-  (154, 154, 16, 7.7, 12),
-  (155, 155, 16, 8.1, 14),
-  (156, 156, 16, 6.5, 17),
-  (157, 157, 17, 9.4, 2),
-  (158, 158, 17, 7.8, 10),
-  (159, 159, 17, 8.2, 13),
-  (160, 160, 17, 6.0, 23),
-  (161, 161, 17, 4.1, 17),
-  (162, 162, 17, 8.6, 8),
-  (163, 163, 17, 7.1, 18),
-  (164, 164, 17, 9.0, 5),
-  (165, 165, 17, 6.8, 19),
-  (166, 166, 17, 8.3, 11),
-  (167, 167, 17, 3.6, 42),
-  (168, 168, 17, 7.5, 15),
-  (169, 169, 17, 8.7, 9),
-  (170, 170, 17, 6.4, 29),
-  (171, 171, 17, 9.1, 4),
-  (172, 172, 17, 7.3, 16),
-  (173, 173, 17, 8.5, 12),
-  (174, 174, 17, 6.9, 20),
-  (175, 175, 18, 8.0, 10),
-  (176, 176, 18, 7.6, 14),
-  (177, 177, 18, 9.3, 6),
-  (178, 178, 18, 6.2, 22),
-  (179, 179, 18, 5.0, 13),
-  (180, 180, 18, 8.8, 8),
-  (181, 181, 18, 7.4, 17),
-  (182, 182, 18, 8.1, 11),
-  (183, 183, 18, 6.7, 19),
-  (184, 184, 18, 9.2, 3),
-  (185, 185, 18, 7.0, 18),
-  (186, 186, 18, 8.4, 9),
-  (187, 187, 18, 2.9, 36),
-  (188, 188, 18, 6.5, 21),
-  (189, 189, 18, 8.6, 12),
-  (190, 190, 19, 7.8, 15),
-  (191, 191, 19, 9.0, 7),
-  (192, 192, 19, 6.1, 24),
-  (193, 193, 19, 8.3, 10),
-  (194, 194, 19, 7.5, 13),
-  (195, 195, 19, 8.7, 8),
-  (196, 196, 19, 4.7, 20),
-  (197, 197, 19, 6.9, 18),
-  (198, 198, 19, 9.4, 4),
-  (199, 199, 19, 7.2, 16),
-  (200, 200, 19, 8.5, 11),
-  (201, 201, 19, 6.3, 22),
-  (202, 202, 20, 8.1, 9),
-  (203, 203, 20, 7.7, 14),
-  (204, 204, 20, 6.8, 32),
-  (205, 205, 20, 9.1, 5),
-  (206, 206, 20, 3.7, 39),
-  (207, 207, 20, 8.0, 12),
-  (208, 208, 20, 6.4, 19),
-  (209, 209, 20, 8.9, 8),
-  (210, 210, 20, 7.3, 15),
-  (211, 211, 20, 8.6, 10),
-  (212, 212, 20, 6.6, 21),
-  (213, 213, 20, 5.4, 16),
-  (214, 214, 20, 9.3, 3),
-  (215, 215, 20, 7.1, 17),
-  (216, 216, 20, 8.2, 13),
-  (217, 217, 20, 6.0, 23),
-  (218, 218, 21, 8.7, 7),
-  (219, 219, 21, 7.5, 16),
-  (220, 220, 21, 9.0, 6),
-  (221, 221, 21, 6.8, 20),
-  (222, 222, 21, 7.9, 28),
-  (223, 223, 21, 8.4, 11),
-  (224, 224, 21, 4.2, 45),
-  (225, 225, 21, 6.2, 18),
-  (226, 226, 21, 8.8, 9),
-  (227, 227, 21, 7.4, 14),
-  (228, 228, 21, 9.2, 4),
-  (229, 229, 21, 6.5, 22),
-  (230, 230, 21, 5.8, 10),
-  (231, 231, 21, 8.1, 12),
-  (232, 232, 21, 7.6, 15),
-  (233, 233, 21, 8.9, 8),
-  (234, 234, 21, 6.3, 19),
-  (235, 235, 21, 8.5, 13),
-  (236, 236, 21, 7.0, 17),
-  (237, 237, 21, 9.4, 2),
-  (238, 238, 21, 6.7, 21),
-  (239, 239, 21, 4.9, 30),
-  (240, 240, 22, 8.2, 10),
-  (241, 241, 22, 7.3, 16),
-  (242, 242, 22, 3.1, 33),
-  (243, 243, 22, 9.1, 5),
-  (244, 244, 22, 6.9, 18),
-  (245, 245, 22, 8.6, 9),
-  (246, 246, 22, 7.8, 14),
-  (247, 247, 22, 8.0, 12),
-  (248, 248, 22, 5.6, 17),
-  (249, 249, 22, 6.4, 23),
-  (250, 250, 22, 8.7, 7),
-  (251, 251, 22, 7.1, 15),
-  (252, 252, 22, 9.3, 3),
-  (253, 253, 22, 6.6, 20),
-  (254, 254, 22, 8.3, 11),
-  (255, 255, 22, 7.7, 13),
-  (256, 256, 22, 8.5, 30),
-  (257, 257, 22, 6.1, 22),
-  (258, 258, 22, 8.9, 8),
-  (259, 259, 23, 7.4, 16),
-  (260, 260, 23, 4.0, 27),
-  (261, 261, 23, 9.0, 6),
-  (262, 262, 23, 6.8, 19),
-  (263, 263, 23, 8.1, 12),
-  (264, 264, 23, 7.5, 14),
-  (265, 265, 23, 5.3, 11),
-  (266, 266, 23, 8.8, 9),
-  (267, 267, 23, 6.2, 21),
-  (268, 268, 23, 8.4, 10),
-  (269, 269, 23, 7.9, 15),
-  (270, 270, 23, 9.2, 4),
-  (271, 271, 23, 6.5, 23),
-  (272, 272, 23, 8.6, 8),
-  (273, 273, 23, 7.2, 34),
-  (274, 274, 23, 6.0, 18),
-  (275, 275, 23, 8.3, 13),
-  (276, 276, 23, 3.3, 41),
-  (277, 277, 23, 7.7, 17),
-  (278, 278, 23, 9.1, 5),
-  (279, 279, 23, 6.9, 20),
-  (280, 280, 23, 8.5, 9),
-  (281, 281, 23, 7.1, 16),
-  (282, 282, 23, 4.8, 15),
-  (283, 283, 23, 8.0, 11),
-  (284, 284, 23, 6.4, 22),
-  (285, 285, 23, 8.7, 7),
-  (286, 286, 23, 7.3, 14),
-  (287, 287, 23, 9.5, 2),
-  (288, 288, 23, 6.6, 19),
-  (289, 289, 24, 8.2, 12),
-  (290, 290, 24, 7.8, 15),
-  (291, 291, 24, 6.7, 26),
-  (292, 292, 24, 8.9, 8),
-  (293, 293, 24, 6.1, 21),
-  (294, 294, 24, 8.4, 10),
-  (295, 295, 24, 7.6, 13),
-  (296, 296, 24, 9.0, 6),
-  (297, 297, 24, 6.3, 18),
-  (298, 298, 24, 8.1, 14),
-  (299, 299, 24, 7.5, 17),
-  (300, 300, 24, 4.4, 32),
-  (301, 301, 25, 8.8, 9),
-  (302, 302, 25, 6.9, 20),
-  (303, 303, 25, 9.3, 4),
-  (304, 304, 25, 7.2, 16),
-  (305, 305, 25, 8.5, 11),
-  (306, 306, 25, 6.0, 24),
-  (307, 307, 25, 8.3, 8),
-  (308, 308, 25, 5.1, 12),
-  (309, 309, 25, 7.9, 13),
-  (310, 310, 25, 8.6, 10),
-  (311, 311, 25, 6.4, 19),
-  (312, 312, 25, 9.1, 5),
-  (313, 313, 25, 7.7, 15),
-  (314, 314, 25, 8.0, 12),
-  (315, 315, 25, 6.5, 22),
-  (316, 316, 25, 3.8, 37),
-  (317, 317, 25, 8.4, 9),
-  (318, 318, 25, 7.0, 18),
-  (319, 319, 25, 9.2, 3),
-  (320, 320, 25, 6.8, 21),
-  (321, 321, 25, 8.7, 7),
-  (322, 322, 25, 7.3, 14),
-  (323, 323, 25, 8.1, 11),
-  (324, 324, 25, 6.2, 20),
-  (325, 325, 26, 8.9, 8),
-  (326, 326, 26, 7.4, 29),
-  (327, 327, 26, 9.0, 6),
-  (328, 328, 26, 6.6, 17),
-  (329, 329, 26, 8.2, 10),
-  (330, 330, 26, 7.8, 13),
-  (331, 331, 26, 8.5, 9),
-  (332, 332, 26, 4.1, 36),
-  (333, 333, 26, 6.1, 23),
-  (334, 334, 26, 8.7, 7),
-  (335, 335, 26, 5.5, 14),
-  (336, 336, 26, 7.1, 16),
-  (337, 337, 26, 9.4, 2),
-  (338, 338, 26, 6.3, 21),
-  (339, 339, 26, 8.0, 12),
-  (340, 340, 26, 7.6, 15),
-  (341, 341, 26, 8.8, 8),
-  (342, 342, 26, 6.9, 19),
-  (343, 343, 26, 7.2, 32),
-  (344, 344, 26, 8.3, 11),
-  (345, 345, 26, 6.7, 18),
-  (346, 346, 26, 9.1, 5),
-  (347, 347, 27, 7.5, 14),
-  (348, 348, 27, 3.5, 28),
-  (349, 349, 27, 8.6, 10),
-  (350, 350, 27, 6.4, 20),
-  (351, 351, 27, 8.9, 6),
-  (352, 352, 27, 4.8, 16),
-  (353, 353, 27, 7.0, 17),
-  (354, 354, 27, 8.2, 12),
-  (355, 355, 27, 6.0, 22),
-  (356, 356, 27, 8.4, 9),
-  (357, 357, 27, 7.8, 13),
-  (358, 358, 27, 9.3, 4),
-  (359, 359, 27, 6.5, 21),
-  (360, 360, 27, 8.1, 11),
-  (361, 361, 27, 7.3, 35),
-  (362, 362, 27, 8.7, 8),
-  (363, 363, 27, 6.2, 19),
-  (364, 364, 27, 8.5, 10),
-  (365, 365, 27, 7.1, 16),
-  (366, 366, 27, 9.0, 7),
-  (367, 367, 28, 6.8, 18),
-  (368, 368, 28, 8.3, 12),
-  (369, 369, 28, 7.6, 15),
-  (370, 370, 28, 5.0, 10),
-  (371, 371, 28, 8.8, 9),
-  (372, 372, 28, 6.1, 24),
-  (373, 373, 28, 8.0, 11),
-  (374, 374, 28, 7.4, 14),
-  (375, 375, 28, 9.2, 3),
-  (376, 376, 28, 6.6, 20),
-  (377, 377, 28, 8.4, 8),
-  (378, 378, 28, 6.9, 27),
-  (379, 379, 28, 7.7, 13),
-  (380, 380, 28, 3.0, 44),
-  (381, 381, 28, 8.1, 10),
-  (382, 382, 28, 6.3, 22),
-  (383, 383, 28, 8.6, 7),
-  (384, 384, 28, 7.2, 17),
-  (385, 385, 29, 8.9, 6),
-  (386, 386, 29, 6.5, 19),
-  (387, 387, 29, 4.3, 12),
-  (388, 388, 29, 8.2, 11),
-  (389, 389, 29, 7.0, 16),
-  (390, 390, 29, 9.1, 5),
-  (391, 391, 29, 6.7, 21),
-  (392, 392, 29, 8.5, 9),
-  (393, 393, 29, 7.3, 15),
-  (394, 394, 29, 8.0, 13),
-  (395, 395, 29, 6.2, 23),
-  (396, 396, 29, 3.9, 31),
-  (397, 397, 29, 8.7, 8),
-  (398, 398, 29, 7.1, 18),
-  (399, 399, 29, 8.4, 10),
-  (400, 400, 29, 6.8, 20),
-  (401, 401, 30, 9.0, 4),
-  (402, 402, 30, 7.6, 14),
-  (403, 403, 30, 8.3, 12),
-  (404, 404, 30, 4.6, 25),
-  (405, 405, 30, 5.7, 11),
-  (406, 406, 30, 6.4, 22),
-  (407, 407, 30, 8.8, 7),
-  (408, 408, 30, 7.2, 16),
-  (409, 409, 30, 8.1, 10),
-  (410, 410, 30, 6.0, 23),
-  (411, 411, 30, 8.6, 9),
-  (412, 412, 30, 3.2, 40),
-  (413, 413, 30, 7.5, 13),
-  (414, 414, 30, 8.2, 33),
-  (415, 415, 30, 6.9, 17),
-  (416, 416, 30, 9.3, 3),
-  (417, 417, 30, 7.1, 15),
-  (418, 418, 30, 8.4, 11),
-  (419, 419, 30, 6.3, 21),
-  (420, 420, 30, 4.1, 37),
-  (421, 421, 30, 8.7, 8),
-  (422, 422, 30, 5.4, 18),
-  (423, 423, 30, 7.8, 12),
-  (424, 424, 30, 8.0, 10),
-  (425, 425, 30, 6.6, 19),
-  (426, 426, 30, 8.9, 6),
-  (427, 427, 30, 7.4, 16),
-  (428, 428, 30, 3.8, 29),
-  (429, 429, 30, 8.5, 9),
-  (430, 430, 30, 6.1, 24),
-  (431, 431, 30, 7.7, 30),
-  (432, 432, 30, 8.2, 13),
-  (433, 433, 30, 6.7, 18),
-  (434, 434, 30, 9.1, 5),
-  (435, 435, 30, 7.0, 15),
-  (436, 436, 30, 3.6, 43),
-  (437, 437, 30, 8.3, 11),
-  (438, 438, 30, 6.5, 20),
-  (439, 439, 30, 8.8, 7),
-  (440, 440, 30, 4.9, 14),
-  (441, 441, 30, 7.3, 17),
-  (442, 442, 30, 8.6, 10),
-  (443, 443, 30, 6.2, 22),
-  (444, 444, 30, 3.1, 35),
-  (445, 445, 30, 8.0, 12),
-  (446, 446, 30, 7.9, 15),
-  (447, 447, 30, 9.2, 4),
-  (448, 448, 30, 6.8, 19),
-  (449, 449, 30, 7.1, 28),
-  (450, 450, 30, 8.4, 8),
-  (451, 451, 30, 6.0, 21),
-  (452, 452, 30, 2.8, 48),
-  (453, 453, 30, 3.4, 36),
-  (454, 454, 30, 7.6, 13),
-  (455, 455, 30, 8.7, 9),
-  (456, 456, 30, 3.9, 42),
-  (457, 457, 30, 8.1, 26),
-  (458, 34, 3, 9.3, 12);
+  -- Turma 14 · TDS 3ª Fase (2026.1)
+  (13, 'TDS301-2026.1-T14', 5,  14, 8,    '60h', 72),   -- Engenharia de Software · Carlos Silva
+  (14, 'TDS302-2026.1-T14', 6,  14, 3,    '80h', 96),   -- Desenvolvimento Mobile · Coordenador Exemplo
 
+  -- Turma 4 · MEC 1ª Fase (2026.1)
+  (15, 'MEC101-2026.1-T4',  7,  4,  9,    '60h', 72),   -- Eletrônica Digital · Ana Souza
+  (16, 'MEC102-2026.1-T4',  8,  4,  12,   '40h', 48),   -- Matemática Aplicada · Rafael Moreira
+
+  -- Turma 16 · MEC 2ª Fase (2026.1)
+  (17, 'MEC201-2026.1-T16', 9,  16, 5,    '60h', 72),   -- Hidráulica e Pneumática · Marcos Teixeira
+  (18, 'MEC202-2026.1-T16', 10, 16, 9,    '80h', 96),   -- Controladores Lógicos Programáveis · Ana Souza
+
+  -- Turma 20 · ADM 1ª Fase (2026.1)
+  (19, 'ADM101-2026.1-T20', 13, 20, 10,   '60h', 72),   -- Contabilidade Básica · Roberto Santos
+  (20, 'ADM102-2026.1-T20', 14, 20, 21,   '40h', 48),   -- Comunicação Empresarial · Paulo Vidal
+
+  -- Turma 19 · ADM 2ª Fase (2026.1)
+  (21, 'ADM201-2026.1-T19', 15, 19, 6,    '60h', 72),   -- Gestão de Pessoas · Patrícia Nunes
+  (22, 'ADM202-2026.1-T19', 16, 19, 10,   '60h', 72),   -- Administração Financeira · Roberto Santos
+
+  -- Turma 21 · ENF 1ª Fase (2026.1)
+  (23, 'ENF101-2026.1-T21', 17, 21, 11,   '80h', 96),   -- Anatomia e Fisiologia Humana · Juliana Lima
+  (24, 'ENF102-2026.1-T21', 18, 21, 20,   '40h', 48),   -- Biossegurança · Simone Batista
+
+  -- Turma 5 · TDS 1ª Fase (2026.2)
+  (25, 'TDS101-2026.2-T5',  1,  5,  2,    '80h', 96),   -- Algoritmos e Programação · Professor Exemplo
+  (26, 'TDS102-2026.2-T5',  2,  5,  12,   '40h', 48),   -- Matemática Aplicada à Computação · Rafael Moreira
+
+  -- Turma 6 · TDS 2ª Fase (2026.2)
+  (27, 'TDS201-2026.2-T6',  3,  6,  8,    '60h', 72),   -- Banco de Dados · Carlos Silva
+  (28, 'TDS202-2026.2-T6',  4,  6,  2,    '80h', 96),   -- Programação Web · Professor Exemplo
+
+  -- Turma 7 · TDS 3ª Fase (2026.2)
+  (29, 'TDS301-2026.2-T7',  5,  7,  8,    '60h', 72),   -- Engenharia de Software · Carlos Silva
+  (30, 'TDS302-2026.2-T7',  6,  7,  3,    '80h', 96),   -- Desenvolvimento Mobile · Coordenador Exemplo
+
+  -- Turma 8 · MEC 1ª Fase (2026.2)
+  (31, 'MEC101-2026.2-T8',  7,  8,  9,    '60h', 72),   -- Eletrônica Digital · Ana Souza
+  (32, 'MEC102-2026.2-T8',  8,  8,  12,   '40h', 48),   -- Matemática Aplicada · Rafael Moreira
+
+  -- Turma 9 · MEC 2ª Fase (2026.2)
+  (33, 'MEC201-2026.2-T9',  9,  9,  5,    '60h', 72),   -- Hidráulica e Pneumática · Marcos Teixeira
+  (34, 'MEC202-2026.2-T9',  10, 9,  9,    '80h', 96),   -- Controladores Lógicos Programáveis · Ana Souza
+
+  -- Turma 17 · MEC 3ª Fase (2026.2)
+  (35, 'MEC301-2026.2-T17', 11, 17, 19,   '60h', 72),   -- Robótica Industrial · Diego Fontana
+  (36, 'MEC302-2026.2-T17', 12, 17, 19,   '80h', 96),   -- Automação Industrial · Diego Fontana
+
+  -- Turma 24 · MEC 4ª Fase (2026.2)
+
+  -- Turma 10 · ADM 1ª Fase (2026.2)
+  (37, 'ADM101-2026.2-T10', 13, 10, 10,   '60h', 72),   -- Contabilidade Básica · Roberto Santos
+  (38, 'ADM102-2026.2-T10', 14, 10, 13,   '40h', 48),   -- Comunicação Empresarial · Beatriz Antunes
+
+  -- Turma 11 · ADM 2ª Fase (2026.2)
+  (39, 'ADM201-2026.2-T11', 15, 11, 6,    '60h', 72),   -- Gestão de Pessoas · Patrícia Nunes
+  (40, 'ADM202-2026.2-T11', 16, 11, 10,   '60h', 72),   -- Administração Financeira · Roberto Santos
+
+  -- Turma 12 · ENF 1ª Fase (2026.2)
+  (41, 'ENF101-2026.2-T12', 17, 12, 11,   '80h', 96),   -- Anatomia e Fisiologia Humana · Juliana Lima
+  (42, 'ENF102-2026.2-T12', 18, 12, NULL, NULL,  NULL),  -- Biossegurança · sem professor (criado pela importação)
+
+  -- Turma 23 · ENF 1ª Fase - Noturno (2026.2)
+  (43, 'ENF101-2026.2-T23', 17, 23, 20,   '80h', 96),   -- Anatomia e Fisiologia Humana · Simone Batista
+  (44, 'ENF102-2026.2-T23', 18, 23, 20,   '40h', 48),   -- Biossegurança · Simone Batista
+
+  -- Turma 22 · ENF 2ª Fase (2026.2)
+  (45, 'ENF201-2026.2-T22', 19, 22, 11,   '60h', 72),   -- Farmacologia Aplicada · Juliana Lima
+  (46, 'ENF202-2026.2-T22', 20, 22, 7,    '80h', 96);   -- Fundamentos de Enfermagem · Helena Prado
+
+INSERT IGNORE INTO notas_frequencias (id, matricula_id, diario_id, media, infrequencia, presencas, faltas_justificadas, faltas_nao_justificadas) VALUES
+  -- Turma 1 · TDS 1ª Fase (2025.2)
+  (1,   1,   1,  9.2,  2,     0,  0,  0),  -- Ana Beatriz Ferreira · ALG
+  (2,   1,   2,  8.8,  4,     0,  0,  0),  -- Ana Beatriz Ferreira · MAT
+  (3,   2,   1,  7.5,  8,     0,  0,  0),  -- João Pedro Silva · ALG
+  (4,   2,   2,  7.0,  6,     0,  0,  0),  -- João Pedro Silva · MAT
+  (5,   3,   1,  6.5,  12,    0,  0,  0),  -- Carlos Henrique Souza · ALG
+  (6,   3,   2,  6.1,  10,    0,  0,  0),  -- Carlos Henrique Souza · MAT
+  (7,   4,   1,  8.0,  6,     0,  0,  0),  -- Maria Eduarda Oliveira · ALG
+  (8,   4,   2,  7.6,  5,     0,  0,  0),  -- Maria Eduarda Oliveira · MAT
+  (9,   5,   1,  6.2,  18,    0,  0,  0),  -- Lucas Mendes Costa · ALG
+  (10,  5,   2,  6.0,  22,    0,  0,  0),  -- Lucas Mendes Costa · MAT
+  (11,  6,   1,  5.8,  4,     0,  0,  0),  -- Fernanda Costa Lima · ALG · retificada para 6,0 no conselho 2
+  (12,  6,   2,  8.4,  2,     0,  0,  0),  -- Fernanda Costa Lima · MAT
+  (13,  7,   1,  3.5,  30,    0,  0,  0),  -- Rafael Augusto Neves · ALG
+  (14,  7,   2,  4.8,  26,    0,  0,  0),  -- Rafael Augusto Neves · MAT
+
+  -- Turma 13 · TDS 2ª Fase (2025.2)
+  (15,  8,   3,  8.1,  4,     0,  0,  0),  -- Otávio Brandão · BD
+  (16,  8,   4,  8.4,  2,     0,  0,  0),  -- Otávio Brandão · PW
+  (17,  9,   3,  9.3,  0,     0,  0,  0),  -- Yasmin Carvalho · BD
+  (18,  9,   4,  9.0,  2,     0,  0,  0),  -- Yasmin Carvalho · PW
+  (19,  10,  3,  6.2,  14,    0,  0,  0),  -- Henrique Bastos · BD
+  (20,  10,  4,  6.5,  12,    0,  0,  0),  -- Henrique Bastos · PW
+  (21,  11,  3,  7.4,  6,     0,  0,  0),  -- Renata Lacerda · BD
+  (22,  11,  4,  7.0,  8,     0,  0,  0),  -- Renata Lacerda · PW
+  (23,  12,  3,  6.0,  16,    0,  0,  0),  -- Murilo Teles · BD
+  (24,  12,  4,  6.4,  14,    0,  0,  0),  -- Murilo Teles · PW
+  (25,  13,  3,  8.6,  2,     0,  0,  0),  -- Nicole Prates · BD
+  (26,  13,  4,  8.2,  4,     0,  0,  0),  -- Nicole Prates · PW
+
+  -- Turma 15 · MEC 1ª Fase (2025.2)
+  (27,  14,  5,  7.2,  8,     0,  0,  0),  -- Caio Henrique Melo · ELE
+  (28,  14,  6,  7.6,  6,     0,  0,  0),  -- Caio Henrique Melo · MAP
+  (29,  15,  5,  9.0,  2,     0,  0,  0),  -- Lívia Monteiro · ELE
+  (30,  15,  6,  9.3,  0,     0,  0,  0),  -- Lívia Monteiro · MAP
+  (31,  16,  5,  6.5,  10,    0,  0,  0),  -- Arthur Nascimento · ELE
+  (32,  16,  6,  6.0,  12,    0,  0,  0),  -- Arthur Nascimento · MAP
+  (33,  17,  5,  8.0,  4,     0,  0,  0),  -- Débora Kaminski · ELE
+  (34,  17,  6,  7.4,  6,     0,  0,  0),  -- Débora Kaminski · MAP
+  (35,  18,  5,  7.0,  8,     0,  0,  0),  -- João Victor Prado · ELE
+  (36,  18,  6,  6.6,  10,    0,  0,  0),  -- João Victor Prado · MAP
+  (37,  19,  5,  6.8,  10,    0,  0,  0),  -- Kauã Ferraz · ELE
+  (38,  19,  6,  7.1,  8,     0,  0,  0),  -- Kauã Ferraz · MAP
+
+  -- Turma 18 · ADM 1ª Fase (2025.2)
+  (39,  20,  7,  8.2,  4,     0,  0,  0),  -- Priscila Duarte · CONT
+  (40,  20,  8,  8.8,  2,     0,  0,  0),  -- Priscila Duarte · COM
+  (41,  21,  7,  5.8,  8,     0,  0,  0),  -- Fábio Rezende · CONT · retificada para 6,0 no conselho 15
+  (42,  21,  8,  7.4,  6,     0,  0,  0),  -- Fábio Rezende · COM
+  (43,  22,  7,  6.4,  12,    0,  0,  0),  -- Sabrina Lopes · CONT
+  (44,  22,  8,  7.0,  8,     0,  0,  0),  -- Sabrina Lopes · COM
+  (45,  23,  7,  7.8,  4,     0,  0,  0),  -- Marcelo Antunes · CONT
+  (46,  23,  8,  8.0,  4,     0,  0,  0),  -- Marcelo Antunes · COM
+  (47,  24,  7,  6.9,  10,    0,  0,  0),  -- Elaine Cordeiro · CONT
+  (48,  24,  8,  7.3,  8,     0,  0,  0),  -- Elaine Cordeiro · COM
+
+  -- Turma 2 · TDS 1ª Fase (2026.1)
+  (49,  25,  9,  6.4,  10,    0,  0,  0),  -- Rafael Augusto Neves · ALG
+  (50,  25,  10, 6.0,  12,    0,  0,  0),  -- Rafael Augusto Neves · MAT
+  (51,  26,  9,  8.9,  2,     0,  0,  0),  -- Isabela Rocha Martins · ALG
+  (52,  26,  10, 9.2,  0,     0,  0,  0),  -- Isabela Rocha Martins · MAT
+  (53,  27,  9,  7.8,  6,     0,  0,  0),  -- Thiago Alves Pereira · ALG
+  (54,  27,  10, 7.1,  8,     0,  0,  0),  -- Thiago Alves Pereira · MAT
+  (55,  28,  9,  6.1,  14,    0,  0,  0),  -- Camila Dias Santos · ALG
+  (56,  28,  10, 6.0,  16,    0,  0,  0),  -- Camila Dias Santos · MAT
+  (57,  29,  9,  7.0,  8,     0,  0,  0),  -- Gabriel Souza · ALG
+  (58,  29,  10, 6.6,  10,    0,  0,  0),  -- Gabriel Souza · MAT
+  (59,  30,  9,  8.2,  4,     0,  0,  0),  -- Larissa Fernandes · ALG
+  (60,  30,  10, 7.5,  6,     0,  0,  0),  -- Larissa Fernandes · MAT
+  (61,  31,  9,  7.2,  8,     0,  0,  0),  -- Bruna Teixeira · ALG
+  (62,  31,  10, 6.8,  10,    0,  0,  0),  -- Bruna Teixeira · MAT
+  (63,  32,  9,  7.4,  6,     0,  0,  0),  -- Nathan Guedes · ALG
+  (64,  32,  10, 7.9,  4,     0,  0,  0),  -- Nathan Guedes · MAT
+  (65,  33,  9,  6.3,  12,    0,  0,  0),  -- Ester Machado · ALG
+  (66,  33,  10, 5.6,  10,    0,  0,  0),  -- Ester Machado · MAT · retificada para 6,0 no conselho 4
+
+  -- Turma 3 · TDS 2ª Fase (2026.1)
+  (67,  34,  11, 9.0,  3,     0,  0,  0),  -- Ana Beatriz Ferreira · BD
+  (68,  34,  12, 9.4,  0,     0,  0,  0),  -- Ana Beatriz Ferreira · PW
+  (69,  35,  11, 7.2,  10,    0,  0,  0),  -- João Pedro Silva · BD
+  (70,  35,  12, 5.5,  12,    0,  0,  0),  -- João Pedro Silva · PW · retificada para 6,0 no conselho 4
+  (71,  36,  11, 4.2,  18,    0,  0,  0),  -- Carlos Henrique Souza · BD
+  (72,  36,  12, 6.3,  14,    0,  0,  0),  -- Carlos Henrique Souza · PW
+  (73,  37,  11, 7.0,  25,    0,  0,  0),  -- Maria Eduarda Oliveira · BD · abono de 6 h no conselho 4
+  (74,  37,  12, 7.8,  18,    0,  0,  0),  -- Maria Eduarda Oliveira · PW
+  (75,  38,  11, 5.6,  24,    0,  0,  0),  -- Lucas Mendes Costa · BD · retificada para 6,0 no conselho 4
+  (76,  38,  12, 6.0,  22,    0,  0,  0),  -- Lucas Mendes Costa · PW
+  (77,  39,  11, 8.1,  4,     0,  0,  0),  -- Fernanda Costa Lima · BD
+  (78,  39,  12, 8.6,  2,     0,  0,  0),  -- Fernanda Costa Lima · PW
+
+  -- Turma 14 · TDS 3ª Fase (2026.1)
+  (79,  40,  13, 8.0,  4,     0,  0,  0),  -- Otávio Brandão · ES
+  (80,  40,  14, 8.7,  2,     0,  0,  0),  -- Otávio Brandão · DM
+  (81,  41,  13, 9.4,  2,     0,  0,  0),  -- Yasmin Carvalho · ES
+  (82,  41,  14, 9.1,  0,     0,  0,  0),  -- Yasmin Carvalho · DM
+  (83,  42,  13, 6.4,  10,    0,  0,  0),  -- Henrique Bastos · ES
+  (84,  42,  14, 6.0,  14,    0,  0,  0),  -- Henrique Bastos · DM
+  (85,  43,  13, 7.6,  6,     0,  0,  0),  -- Renata Lacerda · ES
+  (86,  43,  14, 7.2,  8,     0,  0,  0),  -- Renata Lacerda · DM
+  (87,  44,  13, 4.5,  20,    0,  0,  0),  -- Murilo Teles · ES
+  (88,  44,  14, 6.1,  12,    0,  0,  0),  -- Murilo Teles · DM
+  (89,  45,  13, 8.4,  2,     0,  0,  0),  -- Nicole Prates · ES
+  (90,  45,  14, 8.9,  4,     0,  0,  0),  -- Nicole Prates · DM
+
+  -- Turma 4 · MEC 1ª Fase (2026.1)
+  (91,  46,  15, 7.4,  6,     0,  0,  0),  -- Felipe Santos · ELE
+  (92,  46,  16, 7.0,  8,     0,  0,  0),  -- Felipe Santos · MAP
+  (93,  47,  15, 4.4,  12,    0,  0,  0),  -- Beatriz Oliveira · ELE
+  (94,  47,  16, 6.5,  10,    0,  0,  0),  -- Beatriz Oliveira · MAP
+  (95,  48,  15, 8.6,  2,     0,  0,  0),  -- Rodrigo Silva · ELE
+  (96,  48,  16, 8.9,  4,     0,  0,  0),  -- Rodrigo Silva · MAP
+  (97,  49,  15, 6.8,  16,    0,  0,  0),  -- Amanda Martins · ELE
+  (98,  49,  16, 6.4,  18,    0,  0,  0),  -- Amanda Martins · MAP
+  (99,  50,  15, 7.9,  4,     0,  0,  0),  -- Pedro Henrique Dias · ELE
+  (100, 50,  16, 7.3,  15,    0,  0,  0),  -- Pedro Henrique Dias · MAP · abono de 4 h no conselho 5
+  (101, 51,  15, 6.0,  14,    0,  0,  0),  -- Matheus Ribeiro · ELE
+  (102, 51,  16, 5.2,  16,    0,  0,  0),  -- Matheus Ribeiro · MAP
+
+  -- Turma 16 · MEC 2ª Fase (2026.1)
+  (103, 52,  17, 7.0,  8,     0,  0,  0),  -- Caio Henrique Melo · HID
+  (104, 52,  18, 7.4,  6,     0,  0,  0),  -- Caio Henrique Melo · CLP
+  (105, 53,  17, 8.8,  2,     0,  0,  0),  -- Lívia Monteiro · HID
+  (106, 53,  18, 9.2,  2,     0,  0,  0),  -- Lívia Monteiro · CLP
+  (107, 54,  17, 6.1,  14,    0,  0,  0),  -- Arthur Nascimento · HID
+  (108, 54,  18, 5.8,  16,    0,  0,  0),  -- Arthur Nascimento · CLP
+  (109, 55,  17, 7.9,  4,     0,  0,  0),  -- Débora Kaminski · HID
+  (110, 55,  18, 8.2,  4,     0,  0,  0),  -- Débora Kaminski · CLP
+  (111, 56,  17, 6.9,  22,    0,  0,  0),  -- João Victor Prado · HID · abono de 6 h no conselho 5
+  (112, 56,  18, 7.3,  12,    0,  0,  0),  -- João Victor Prado · CLP
+
+  -- Turma 20 · ADM 1ª Fase (2026.1)
+  (113, 57,  19, 9.2,  2,     0,  0,  0),  -- Mariana Freitas · CONT
+  (114, 57,  20, 8.9,  0,     0,  0,  0),  -- Mariana Freitas · COM
+  (115, 58,  19, 7.0,  8,     0,  0,  0),  -- Bruno Marques · CONT
+  (116, 58,  20, 7.6,  6,     0,  0,  0),  -- Bruno Marques · COM · abono de 2 h no conselho 17
+  (117, 59,  19, 6.8,  6,     0,  0,  0),  -- Gabriela Fernandes · CONT
+  (118, 59,  20, 7.9,  4,     0,  0,  0),  -- Gabriela Fernandes · COM
+  (119, 60,  19, 7.5,  6,     0,  0,  0),  -- Gustavo Nogueira · CONT
+  (120, 60,  20, 7.2,  8,     0,  0,  0),  -- Gustavo Nogueira · COM
+  (121, 61,  19, 5.4,  10,    0,  0,  0),  -- Rafaela Machado · CONT · retificada para 6,0 no conselho 17
+  (122, 61,  20, 6.2,  12,    0,  0,  0),  -- Rafaela Machado · COM
+  (123, 62,  19, 7.9,  4,     0,  0,  0),  -- Tiago Rangel · CONT
+  (124, 62,  20, 8.3,  2,     0,  0,  0),  -- Tiago Rangel · COM
+  (125, 63,  19, 6.6,  14,    0,  0,  0),  -- Viviane Sales · CONT
+  (126, 63,  20, 6.9,  12,    0,  0,  0),  -- Viviane Sales · COM
+
+  -- Turma 19 · ADM 2ª Fase (2026.1)
+  (127, 64,  21, 8.5,  2,     0,  0,  0),  -- Priscila Duarte · RH
+  (128, 64,  22, 7.9,  4,     0,  0,  0),  -- Priscila Duarte · FIN
+  (129, 65,  21, 7.2,  6,     0,  0,  0),  -- Fábio Rezende · RH
+  (130, 65,  22, 6.8,  8,     0,  0,  0),  -- Fábio Rezende · FIN
+  (131, 66,  21, 6.6,  10,    0,  0,  0),  -- Sabrina Lopes · RH
+  (132, 66,  22, 4.1,  18,    0,  0,  0),  -- Sabrina Lopes · FIN
+  (133, 67,  21, 8.1,  4,     0,  0,  0),  -- Marcelo Antunes · RH
+  (134, 67,  22, 7.6,  6,     0,  0,  0),  -- Marcelo Antunes · FIN
+  (135, 68,  21, NULL, 64,    0,  0,  0),  -- Elaine Cordeiro · RH · média não lançada
+  (136, 68,  22, NULL, 70,    0,  0,  0),  -- Elaine Cordeiro · FIN · média não lançada
+
+  -- Turma 21 · ENF 1ª Fase (2026.1)
+  (137, 69,  23, 8.3,  2,     0,  0,  0),  -- Heloísa Barros · ANA
+  (138, 69,  24, 8.8,  0,     0,  0,  0),  -- Heloísa Barros · BIO
+  (139, 70,  23, 6.1,  12,    0,  0,  0),  -- Samuel Pacheco · ANA
+  (140, 70,  24, 7.0,  8,     0,  0,  0),  -- Samuel Pacheco · BIO
+  (141, 71,  23, 9.0,  0,     0,  0,  0),  -- Clara Peixoto · ANA
+  (142, 71,  24, 9.5,  2,     0,  0,  0),  -- Clara Peixoto · BIO
+  (143, 72,  23, 7.2,  6,     0,  0,  0),  -- Rogério Vasconcelos · ANA · abono de 4 h no conselho 19
+  (144, 72,  24, 7.8,  4,     0,  0,  0),  -- Rogério Vasconcelos · BIO
+  (145, 73,  23, 7.6,  4,     0,  0,  0),  -- Melissa Farias · ANA
+  (146, 73,  24, 8.1,  2,     0,  0,  0),  -- Melissa Farias · BIO
+  (147, 74,  23, 5.0,  20,    0,  0,  0),  -- Wesley Tavares · ANA · retificada para 6,0 no conselho 19
+  (148, 74,  24, 6.2,  16,    0,  0,  0),  -- Wesley Tavares · BIO
+
+  -- Turma 5 · TDS 1ª Fase (2026.2)
+  (149, 75,  25, 8.5,  4,     0,  0,  0),  -- Vinicius Costa · ALG
+  (150, 75,  26, 7.9,  6,     0,  0,  0),  -- Vinicius Costa · MAT
+  (151, 76,  25, 9.3,  0,     0,  0,  0),  -- Livia Rocha · ALG
+  (152, 76,  26, 9.0,  2,     0,  0,  0),  -- Livia Rocha · MAT
+  (153, 77,  25, 6.8,  10,    0,  0,  0),  -- Gabriel Souza · ALG
+  (154, 77,  26, 6.2,  12,    0,  0,  0),  -- Gabriel Souza · MAT
+  (155, 78,  25, 6.6,  8,     0,  0,  0),  -- Leticia Gomes · ALG
+  (156, 78,  26, 4.6,  10,    0,  0,  0),  -- Leticia Gomes · MAT
+  (157, 79,  25, 7.6,  6,     0,  0,  0),  -- Guilherme Castro · ALG
+  (158, 79,  26, 7.2,  4,     0,  0,  0),  -- Guilherme Castro · MAT
+  (159, 80,  25, 8.0,  4,     0,  0,  0),  -- Pietra Cardoso · ALG
+  (160, 80,  26, 7.4,  6,     0,  0,  0),  -- Pietra Cardoso · MAT
+  (161, 81,  25, 5.2,  16,    0,  0,  0),  -- Davi Lucca Amaral · ALG
+  (162, 81,  26, 5.8,  14,    0,  0,  0),  -- Davi Lucca Amaral · MAT
+  (163, 82,  25, 7.3,  8,     0,  0,  0),  -- Mirela Santana · ALG
+  (164, 82,  26, 8.1,  4,     0,  0,  0),  -- Mirela Santana · MAT
+  (165, 83,  25, 7.0,  9,     0,  0,  0),  -- Matheus Ribeiro · ALG
+  (166, 83,  26, 6.4,  11,    0,  0,  0),  -- Matheus Ribeiro · MAT
+
+  -- Turma 6 · TDS 2ª Fase (2026.2)
+  (167, 84,  27, 7.1,  8,     0,  0,  0),  -- Carlos Henrique Souza · BD
+  (168, 85,  27, 6.6,  9,     0,  0,  0),  -- Rafael Augusto Neves · BD
+  (169, 85,  28, 7.0,  8,     0,  0,  0),  -- Rafael Augusto Neves · PW
+  (170, 86,  27, 9.0,  2,     0,  0,  0),  -- Isabela Rocha Martins · BD
+  (171, 86,  28, 8.7,  4,     0,  0,  0),  -- Isabela Rocha Martins · PW
+  (172, 87,  27, 7.5,  6,     0,  0,  0),  -- Thiago Alves Pereira · BD
+  (173, 87,  28, 8.0,  4,     0,  0,  0),  -- Thiago Alves Pereira · PW
+  (174, 88,  27, 3.2,  26,    0,  0,  0),  -- Camila Dias Santos · BD
+  (175, 88,  28, 4.0,  22,    0,  0,  0),  -- Camila Dias Santos · PW
+  (176, 89,  27, 6.9,  8,     0,  0,  0),  -- Gabriel Souza · BD
+  (177, 89,  28, 7.3,  6,     0,  0,  0),  -- Gabriel Souza · PW
+  (178, 90,  27, 6.5,  10,    0,  0,  0),  -- Larissa Fernandes · BD
+  (179, 90,  28, 5.8,  12,    0,  0,  0),  -- Larissa Fernandes · PW
+  (180, 91,  27, NULL, 45,    0,  0,  0),  -- Bruna Teixeira · BD · média não lançada
+  (181, 91,  28, 2.5,  48,    0,  0,  0),  -- Bruna Teixeira · PW
+  (182, 92,  27, 7.7,  6,     0,  0,  0),  -- Nathan Guedes · BD
+  (183, 92,  28, 8.2,  2,     0,  0,  0),  -- Nathan Guedes · PW
+  (184, 93,  27, 6.1,  12,    0,  0,  0),  -- Ester Machado · BD
+  (185, 93,  28, 6.6,  10,    0,  0,  0),  -- Ester Machado · PW
+
+  -- Turma 7 · TDS 3ª Fase (2026.2)
+  (186, 94,  29, 6.8,  10,    0,  0,  0),  -- Murilo Teles · ES
+  (187, 95,  29, 9.1,  2,     0,  0,  0),  -- Ana Beatriz Ferreira · ES
+  (188, 95,  30, 9.5,  3,     0,  0,  0),  -- Ana Beatriz Ferreira · DM
+  (189, 96,  29, 7.4,  8,     0,  0,  0),  -- João Pedro Silva · ES
+  (190, 96,  30, 6.8,  10,    0,  0,  0),  -- João Pedro Silva · DM
+  (191, 97,  29, 6.4,  12,    0,  0,  0),  -- Carlos Henrique Souza · ES
+  (192, 97,  30, 5.6,  16,    0,  0,  0),  -- Carlos Henrique Souza · DM
+  (193, 98,  29, 8.2,  6,     0,  0,  0),  -- Maria Eduarda Oliveira · ES
+  (194, 98,  30, 7.9,  4,     0,  0,  0),  -- Maria Eduarda Oliveira · DM
+  (195, 99,  29, 6.1,  16.67, 50, 3,  7),  -- Lucas Mendes Costa · ES
+  (196, 99,  30, 5.9,  19,    0,  0,  0),  -- Lucas Mendes Costa · DM
+  (197, 100, 29, 8.8,  2,     0,  0,  0),  -- Fernanda Costa Lima · ES
+  (198, 100, 30, 9.0,  0,     0,  0,  0),  -- Fernanda Costa Lima · DM
+
+  -- Turma 8 · MEC 1ª Fase (2026.2)
+  (199, 101, 31, 5.1,  14,    0,  0,  0),  -- Beatriz Oliveira · ELE
+  (200, 102, 31, 7.7,  6,     0,  0,  0),  -- Eduardo Pereira · ELE
+  (201, 102, 32, 8.1,  4,     0,  0,  0),  -- Eduardo Pereira · MAP
+  (202, 103, 31, 8.9,  2,     0,  0,  0),  -- Sophia Barbosa · ELE
+  (203, 103, 32, 9.4,  0,     0,  0,  0),  -- Sophia Barbosa · MAP
+  (204, 104, 31, 6.3,  12,    0,  0,  0),  -- Lara Carvalho · ELE
+  (205, 104, 32, 5.4,  14,    0,  0,  0),  -- Lara Carvalho · MAP
+  (206, 105, 31, 5.6,  16,    0,  0,  0),  -- Enzo Gabriel Ramos · ELE
+  (207, 105, 32, 6.1,  13,    0,  0,  0),  -- Enzo Gabriel Ramos · MAP
+  (208, 106, 31, 7.2,  8,     0,  0,  0),  -- Manuela Araujo · ELE
+  (209, 106, 32, 6.9,  10,    0,  0,  0),  -- Manuela Araujo · MAP
+  (210, 107, 31, 6.9,  8,     0,  0,  0),  -- Igor Medeiros · ELE
+  (211, 107, 32, 7.4,  6,     0,  0,  0),  -- Igor Medeiros · MAP
+  (212, 108, 31, 8.2,  4,     0,  0,  0),  -- Valentina Couto · ELE
+  (213, 108, 32, 8.6,  2,     0,  0,  0),  -- Valentina Couto · MAP
+  (214, 109, 31, 4.9,  18,    0,  0,  0),  -- Bernardo Siqueira · ELE
+  (215, 109, 32, 5.5,  16,    0,  0,  0),  -- Bernardo Siqueira · MAP
+
+  -- Turma 9 · MEC 2ª Fase (2026.2)
+  (216, 110, 33, 6.4,  12,    0,  0,  0),  -- Kauã Ferraz · HID
+  (217, 110, 34, 6.0,  14,    0,  0,  0),  -- Kauã Ferraz · CLP
+  (218, 111, 33, 7.8,  4,     0,  0,  0),  -- Felipe Santos · HID
+  (219, 111, 34, 7.1,  6,     0,  0,  0),  -- Felipe Santos · CLP
+  (220, 112, 33, 6.9,  8,     0,  0,  0),  -- Beatriz Oliveira · HID
+  (221, 112, 34, 6.0,  10,    0,  0,  0),  -- Beatriz Oliveira · CLP
+  (222, 113, 33, 9.0,  2,     0,  0,  0),  -- Rodrigo Silva · HID
+  (223, 113, 34, 8.4,  4,     0,  0,  0),  -- Rodrigo Silva · CLP
+  (224, 114, 33, 5.9,  24,    0,  0,  0),  -- Amanda Martins · HID
+  (225, 114, 34, 6.2,  21,    0,  0,  0),  -- Amanda Martins · CLP
+  (226, 115, 33, 8.1,  4,     0,  0,  0),  -- Pedro Henrique Dias · HID
+  (227, 115, 34, 7.6,  6,     0,  0,  0),  -- Pedro Henrique Dias · CLP
+
+  -- Turma 17 · MEC 3ª Fase (2026.2)
+  (228, 117, 35, 7.8,  6,     0,  0,  0),  -- Caio Henrique Melo · ROB
+  (229, 117, 36, 7.5,  4,     0,  0,  0),  -- Caio Henrique Melo · AUT
+  (230, 118, 35, 9.1,  0,     0,  0,  0),  -- Lívia Monteiro · ROB
+  (231, 118, 36, 9.4,  2,     0,  0,  0),  -- Lívia Monteiro · AUT
+  (232, 119, 35, 4.8,  18,    0,  0,  0),  -- Arthur Nascimento · ROB
+  (233, 119, 36, 5.3,  20,    0,  0,  0),  -- Arthur Nascimento · AUT
+  (234, 120, 35, 8.4,  2,     0,  0,  0),  -- Débora Kaminski · ROB
+  (235, 120, 36, 8.0,  6,     0,  0,  0),  -- Débora Kaminski · AUT
+  (236, 121, 35, 7.1,  8,     0,  0,  0),  -- João Victor Prado · ROB
+  (237, 121, 36, 6.8,  10,    0,  0,  0),  -- João Victor Prado · AUT
+
+  -- Turma 24 · MEC 4ª Fase (2026.2)
+
+  -- Turma 10 · ADM 1ª Fase (2026.2)
+  (238, 122, 37, 7.5,  6,     0,  0,  0),  -- Vitor Hugo Souza · CONT
+  (239, 122, 38, 8.0,  4,     0,  0,  0),  -- Vitor Hugo Souza · COM
+  (240, 123, 37, 8.8,  2,     0,  0,  0),  -- Alice Ferreira · CONT
+  (241, 123, 38, 9.1,  2,     0,  0,  0),  -- Alice Ferreira · COM
+  (242, 124, 37, 6.4,  12,    0,  0,  0),  -- Leonardo Lopes · CONT
+  (243, 124, 38, 7.0,  8,     0,  0,  0),  -- Leonardo Lopes · COM
+  (244, 125, 37, 2.8,  58,    0,  0,  0),  -- Laura Cardoso · CONT
+  (245, 125, 38, 3.5,  52,    0,  0,  0),  -- Laura Cardoso · COM
+  (246, 126, 37, 5.9,  10,    0,  0,  0),  -- Luan Soares · CONT
+  (247, 126, 38, 6.8,  8,     0,  0,  0),  -- Luan Soares · COM
+  (248, 127, 37, 7.1,  6,     0,  0,  0),  -- Yuri Campos · CONT
+  (249, 127, 38, 7.6,  4,     0,  0,  0),  -- Yuri Campos · COM
+  (250, 128, 37, 8.4,  2,     0,  0,  0),  -- Joana Ribas · CONT
+  (251, 128, 38, 8.9,  2,     0,  0,  0),  -- Joana Ribas · COM
+  (252, 129, 37, 6.0,  14,    0,  0,  0),  -- Ícaro Mendes · CONT
+  (253, 129, 38, 6.5,  12,    0,  0,  0),  -- Ícaro Mendes · COM
+
+  -- Turma 11 · ADM 2ª Fase (2026.2)
+  (254, 130, 40, 6.3,  10,    0,  0,  0),  -- Sabrina Lopes · FIN
+  (255, 131, 39, 9.0,  2,     0,  0,  0),  -- Mariana Freitas · RH
+  (256, 131, 40, 8.6,  4,     0,  0,  0),  -- Mariana Freitas · FIN
+  (257, 132, 39, 7.2,  8,     0,  0,  0),  -- Bruno Marques · RH
+  (258, 132, 40, 6.9,  10,    0,  0,  0),  -- Bruno Marques · FIN
+  (259, 133, 39, 7.4,  6,     0,  0,  0),  -- Gabriela Fernandes · RH
+  (260, 133, 40, 5.7,  8,     0,  0,  0),  -- Gabriela Fernandes · FIN · retificada para 6,0 no conselho 10
+  (261, 134, 39, 7.8,  30,    42, 4,  14),  -- Gustavo Nogueira · RH · abono de 8 h no conselho 10
+  (262, 134, 40, 7.1,  10,    0,  0,  0),  -- Gustavo Nogueira · FIN
+  (263, 135, 39, 4.6,  12,    0,  0,  0),  -- Rafaela Machado · RH
+  (264, 135, 40, 5.2,  14,    0,  0,  0),  -- Rafaela Machado · FIN
+  (265, 136, 39, 7.6,  4,     0,  0,  0),  -- Tiago Rangel · RH
+  (266, 136, 40, 7.0,  8,     0,  0,  0),  -- Tiago Rangel · FIN
+  (267, 137, 39, 6.0,  18,    0,  0,  0),  -- Viviane Sales · RH
+  (268, 137, 40, 5.8,  20,    0,  0,  0),  -- Viviane Sales · FIN
+
+  -- Turma 12 · ENF 1ª Fase (2026.2)
+  (269, 138, 41, 7.9,  4,     0,  0,  0),  -- Daniel Andrade · ANA
+  (270, 138, 42, NULL, 2,     0,  0,  0),  -- Daniel Andrade · BIO · média não lançada
+  (271, 139, 41, 8.4,  2,     0,  0,  0),  -- Luana Nunes · ANA
+  (272, 139, 42, NULL, 0,     0,  0,  0),  -- Luana Nunes · BIO · média não lançada
+  (273, 140, 41, 5.5,  10,    0,  0,  0),  -- Thais Vieira · ANA
+  (274, 140, 42, NULL, 8,     0,  0,  0),  -- Thais Vieira · BIO · média não lançada
+  (275, 141, 41, 6.9,  18,    0,  0,  0),  -- Natalia Pires · ANA
+  (276, 141, 42, NULL, 22,    0,  0,  0),  -- Natalia Pires · BIO · média não lançada
+  (277, 142, 41, 9.1,  0,     0,  0,  0),  -- Jessica Rocha · ANA
+  (278, 142, 42, NULL, 2,     0,  0,  0),  -- Jessica Rocha · BIO · média não lançada
+  (279, 143, 41, 6.2,  6,     0,  0,  0),  -- Patricia Moraes · ANA
+  (280, 143, 42, NULL, 4,     0,  0,  0),  -- Patricia Moraes · BIO · média não lançada
+  (281, 144, 41, 7.4,  6,     0,  0,  0),  -- Raissa Lima · ANA
+  (282, 144, 42, NULL, 4,     0,  0,  0),  -- Raissa Lima · BIO · média não lançada
+  (283, 145, 41, 6.6,  10,    0,  0,  0),  -- Diogo Freitas · ANA
+  (284, 145, 42, NULL, 12,    0,  0,  0),  -- Diogo Freitas · BIO · média não lançada
+  (285, 146, 41, 8.0,  2,     0,  0,  0),  -- Lorena Paiva · ANA
+  (286, 146, 42, NULL, 0,     0,  0,  0),  -- Lorena Paiva · BIO · média não lançada
+
+  -- Turma 23 · ENF 1ª Fase - Noturno (2026.2)
+  (287, 147, 43, 7.8,  6,     0,  0,  0),  -- Rosana Figueiredo · ANA
+  (288, 147, 44, 8.2,  4,     0,  0,  0),  -- Rosana Figueiredo · BIO
+  (289, 148, 43, 6.4,  12,    0,  0,  0),  -- Edson Barreto · ANA
+  (290, 148, 44, 6.9,  10,    0,  0,  0),  -- Edson Barreto · BIO
+  (291, 149, 43, 8.9,  2,     0,  0,  0),  -- Kelly Araújo · ANA
+  (292, 149, 44, 9.0,  0,     0,  0,  0),  -- Kelly Araújo · BIO
+  (293, 150, 43, 5.1,  22,    0,  0,  0),  -- Fabiana Rocha · ANA
+  (294, 150, 44, 5.6,  18,    0,  0,  0),  -- Fabiana Rocha · BIO
+  (295, 151, 43, 7.0,  8,     0,  0,  0),  -- Marcos Vinícius Leal · ANA
+  (296, 151, 44, 7.5,  6,     0,  0,  0),  -- Marcos Vinícius Leal · BIO
+  (297, 152, 43, 6.8,  10,    0,  0,  0),  -- Cristiane Moura · ANA
+  (298, 152, 44, 7.1,  8,     0,  0,  0),  -- Cristiane Moura · BIO
+
+  -- Turma 22 · ENF 2ª Fase (2026.2)
+  (299, 153, 45, 8.0,  4,     0,  0,  0),  -- Heloísa Barros · FAR
+  (300, 153, 46, 8.6,  2,     0,  0,  0),  -- Heloísa Barros · FUND
+  (301, 154, 45, 5.2,  14,    0,  0,  0),  -- Samuel Pacheco · FAR
+  (302, 154, 46, 6.0,  16,    0,  0,  0),  -- Samuel Pacheco · FUND
+  (303, 155, 45, 9.2,  2,     0,  0,  0),  -- Clara Peixoto · FAR
+  (304, 155, 46, 9.4,  0,     0,  0,  0),  -- Clara Peixoto · FUND
+  (305, 156, 45, 7.4,  6,     0,  0,  0),  -- Rogério Vasconcelos · FAR
+  (306, 156, 46, 7.0,  17.5,  66, 10, 4),  -- Rogério Vasconcelos · FUND
+  (307, 157, 45, 6.9,  10,    0,  0,  0),  -- Melissa Farias · FAR
+  (308, 157, 46, 7.3,  8,     0,  0,  0),  -- Melissa Farias · FUND
+  (309, 158, 45, 4.4,  24,    0,  0,  0),  -- Wesley Tavares · FAR
+  (310, 158, 46, 5.1,  22,    0,  0,  0);  -- Wesley Tavares · FUND
 
 -- =====================================================================
--- Conselhos de classe
--- tipo: 1 = Intermediário, 2 = Final
+-- 5. CONSELHOS DE CLASSE
+-- tipo: 1 = Intermediário, 2 = Final. presente: só no final (NULL = ainda não registrada).
 -- =====================================================================
 
-INSERT IGNORE INTO conselhos_lista (id, nome, tipo, status, conselho_origem_id, data_realizacao) VALUES
-  (1, 'Conselho Intermediário — TDS 2026.1',          1, 'em_andamento', NULL, NULL),
-  (2, 'Conselho Intermediário — Mecatrônica 2026.1',  1, 'encerrado',    NULL, '2026-06-10 14:00:00'),
-  (3, 'Conselho Final — Mecatrônica 2026.1',          2, 'agendado',     2,    '2026-07-10 09:00:00'),
-  (4, 'Conselho Final — TDS 2025.2',                  2, 'encerrado',    NULL, '2026-05-28 09:00:00');
+INSERT IGNORE INTO conselhos_lista (id, nome, tipo, status, conselho_origem_id, data_criacao, data_realizacao) VALUES
+  -- Histórico 2025.2: encerrados (ata disponível)
+  (1,  'Conselho Intermediário — TDS 2025.2',                 1, 'encerrado',    NULL, '2025-10-08 13:30:00', NULL),
+  (2,  'Conselho Final — TDS 2025.2',                         2, 'encerrado',    1,    '2025-10-20 10:00:00', '2025-12-12 09:00:00'),
+  (12, 'Conselho Intermediário — Mecatrônica 2025.2',         1, 'encerrado',    NULL, '2025-10-15 14:00:00', NULL),
+  (13, 'Conselho Final — Mecatrônica 2025.2',                 2, 'encerrado',    12,   '2025-10-27 09:00:00', '2025-12-15 14:00:00'),
+  (14, 'Conselho Intermediário — Administração 2025.2',       1, 'encerrado',    NULL, '2025-10-09 15:00:00', NULL),
+  (15, 'Conselho Final — Administração 2025.2',               2, 'encerrado',    14,   '2025-10-21 10:00:00', '2025-12-11 15:00:00'),
+
+  -- Histórico 2026.1: encerrados (ata disponível)
+  (3,  'Conselho Intermediário — TDS 2026.1',                 1, 'encerrado',    NULL, '2026-04-15 13:30:00', NULL),
+  (4,  'Conselho Final — TDS 2026.1',                         2, 'encerrado',    3,    '2026-05-04 09:00:00', '2026-07-08 09:00:00'),
+  (5,  'Conselho Final — Mecatrônica 2026.1',                 2, 'encerrado',    NULL, '2026-06-20 11:00:00', '2026-07-10 14:00:00'),  -- final sem intermediário de origem
+  (16, 'Conselho Intermediário — Administração 2026.1',       1, 'encerrado',    NULL, '2026-04-22 15:00:00', NULL),
+  (17, 'Conselho Final — Administração 2026.1',               2, 'encerrado',    16,   '2026-05-06 10:00:00', '2026-07-09 15:00:00'),
+  (18, 'Conselho Intermediário — Enfermagem 2026.1',          1, 'encerrado',    NULL, '2026-04-28 14:00:00', NULL),
+  (19, 'Conselho Final — Enfermagem 2026.1',                  2, 'encerrado',    18,   '2026-05-12 09:00:00', '2026-07-13 10:00:00'),
+
+  -- Período ativo (2026.2)
+  (6,  'Conselho Intermediário — TDS 2026.2',                 1, 'em_andamento', NULL, '2026-11-25 13:30:00', NULL),                  -- em andamento, com rascunho salvo
+  (7,  'Conselho Intermediário — Mecatrônica 2026.2',         1, 'encerrado',    NULL, '2026-10-20 14:00:00', NULL),
+  (8,  'Conselho Final — Mecatrônica 2026.2',                 2, 'agendado',     7,    '2026-10-28 10:15:00', '2026-12-10 14:00:00'),  -- a iniciar
+  (22, 'Conselho Intermediário — Mecatrônica 3ª Fase 2026.2', 1, 'em_andamento', NULL, '2026-11-27 13:30:00', NULL),                  -- em andamento, com demanda e registros
+  (9,  'Conselho Intermediário — Administração 2026.2',       1, 'encerrado',    NULL, '2026-10-14 15:00:00', NULL),
+  (10, 'Conselho Final — Administração 2026.2',               2, 'em_andamento', 9,    '2026-10-22 09:30:00', '2026-12-02 14:00:00'),  -- iniciado, com dados parciais
+  (11, 'Conselho Intermediário — Enfermagem Diurno 2026.2',   1, 'em_andamento', NULL, '2026-12-02 16:40:00', NULL),                  -- recém-criado, nada preenchido
+  (20, 'Conselho Intermediário — Enfermagem Noturno 2026.2',  1, 'encerrado',    NULL, '2026-10-29 19:00:00', NULL),
+  (21, 'Conselho Final — Enfermagem Noturno 2026.2',          2, 'agendado',     20,   '2026-11-05 10:00:00', '2026-12-01 19:00:00');  -- agendado para 01/12 e ainda não iniciado (atrasado)
 
 INSERT IGNORE INTO conselhos_turmas (conselho_id, turma_id) VALUES
-  (1, 1), (1, 2),
-  (2, 6), (2, 7),
-  (3, 6), (3, 7),
-  (4, 3);
+  (1,  1),  -- TDS 1ª Fase (2025.2)
+  (1,  13),  -- TDS 2ª Fase (2025.2)
+  (2,  1),  -- TDS 1ª Fase (2025.2)
+  (2,  13),  -- TDS 2ª Fase (2025.2)
+  (12, 15),  -- MEC 1ª Fase (2025.2)
+  (13, 15),  -- MEC 1ª Fase (2025.2)
+  (14, 18),  -- ADM 1ª Fase (2025.2)
+  (15, 18),  -- ADM 1ª Fase (2025.2)
+  (3,  2),  -- TDS 1ª Fase (2026.1)
+  (3,  3),  -- TDS 2ª Fase (2026.1)
+  (3,  14),  -- TDS 3ª Fase (2026.1)
+  (4,  2),  -- TDS 1ª Fase (2026.1)
+  (4,  3),  -- TDS 2ª Fase (2026.1)
+  (4,  14),  -- TDS 3ª Fase (2026.1)
+  (5,  4),  -- MEC 1ª Fase (2026.1)
+  (5,  16),  -- MEC 2ª Fase (2026.1)
+  (16, 19),  -- ADM 2ª Fase (2026.1)
+  (16, 20),  -- ADM 1ª Fase (2026.1)
+  (17, 19),  -- ADM 2ª Fase (2026.1)
+  (17, 20),  -- ADM 1ª Fase (2026.1)
+  (18, 21),  -- ENF 1ª Fase (2026.1)
+  (19, 21),  -- ENF 1ª Fase (2026.1)
+  (6,  5),  -- TDS 1ª Fase (2026.2)
+  (6,  6),  -- TDS 2ª Fase (2026.2)
+  (6,  7),  -- TDS 3ª Fase (2026.2)
+  (7,  8),  -- MEC 1ª Fase (2026.2)
+  (7,  9),  -- MEC 2ª Fase (2026.2)
+  (8,  8),  -- MEC 1ª Fase (2026.2)
+  (8,  9),  -- MEC 2ª Fase (2026.2)
+  (22, 17),  -- MEC 3ª Fase (2026.2)
+  (9,  10),  -- ADM 1ª Fase (2026.2)
+  (9,  11),  -- ADM 2ª Fase (2026.2)
+  (10, 10),  -- ADM 1ª Fase (2026.2)
+  (10, 11),  -- ADM 2ª Fase (2026.2)
+  (11, 12),  -- ENF 1ª Fase (2026.2)
+  (11, 22),  -- ENF 2ª Fase (2026.2)
+  (20, 23),  -- ENF 1ª Fase - Noturno (2026.2)
+  (21, 23);  -- ENF 1ª Fase - Noturno (2026.2)
 
 INSERT IGNORE INTO conselhos_servidores (conselho_id, usuario_id, presente) VALUES
-  (1, 2, NULL), (1, 3, NULL), (1, 5, NULL),
-  (2, 2, TRUE), (2, 3, TRUE), (2, 6, TRUE),
-  (3, 2, NULL), (3, 3, NULL), (3, 6, NULL),
-  (4, 2, TRUE), (4, 3, FALSE), (4, 5, TRUE);
+  (1,  3,  NULL),  -- Coordenador Exemplo
+  (1,  2,  NULL),  -- Professor Exemplo
+  (1,  8,  NULL),  -- Carlos Silva
+  (1,  12, NULL),  -- Rafael Moreira
+  (1,  4,  NULL),  -- Equipe Pedagógica
+  (1,  14, NULL),  -- Mariana Costa
+  (2,  3,  TRUE),  -- Coordenador Exemplo
+  (2,  2,  TRUE),  -- Professor Exemplo
+  (2,  8,  TRUE),  -- Carlos Silva
+  (2,  12, TRUE),  -- Rafael Moreira
+  (2,  4,  TRUE),  -- Equipe Pedagógica
+  (2,  14, FALSE),  -- Mariana Costa
+  (12, 5,  NULL),  -- Marcos Teixeira
+  (12, 9,  NULL),  -- Ana Souza
+  (12, 12, NULL),  -- Rafael Moreira
+  (12, 14, NULL),  -- Mariana Costa
+  (13, 5,  TRUE),  -- Marcos Teixeira
+  (13, 9,  TRUE),  -- Ana Souza
+  (13, 12, FALSE),  -- Rafael Moreira
+  (13, 14, TRUE),  -- Mariana Costa
+  (14, 6,  NULL),  -- Patrícia Nunes
+  (14, 10, NULL),  -- Roberto Santos
+  (14, 13, NULL),  -- Beatriz Antunes
+  (14, 16, NULL),  -- Lucas Martins
+  (15, 6,  TRUE),  -- Patrícia Nunes
+  (15, 10, TRUE),  -- Roberto Santos
+  (15, 13, TRUE),  -- Beatriz Antunes
+  (15, 16, TRUE),  -- Lucas Martins
+  (3,  3,  NULL),  -- Coordenador Exemplo
+  (3,  2,  NULL),  -- Professor Exemplo
+  (3,  8,  NULL),  -- Carlos Silva
+  (3,  12, NULL),  -- Rafael Moreira
+  (3,  4,  NULL),  -- Equipe Pedagógica
+  (3,  14, NULL),  -- Mariana Costa
+  (3,  16, NULL),  -- Lucas Martins
+  (4,  3,  TRUE),  -- Coordenador Exemplo
+  (4,  2,  TRUE),  -- Professor Exemplo
+  (4,  8,  TRUE),  -- Carlos Silva
+  (4,  12, FALSE),  -- Rafael Moreira
+  (4,  4,  TRUE),  -- Equipe Pedagógica
+  (4,  14, TRUE),  -- Mariana Costa
+  (4,  16, TRUE),  -- Lucas Martins
+  (5,  5,  TRUE),  -- Marcos Teixeira
+  (5,  9,  TRUE),  -- Ana Souza
+  (5,  12, TRUE),  -- Rafael Moreira
+  (5,  14, TRUE),  -- Mariana Costa
+  (16, 6,  NULL),  -- Patrícia Nunes
+  (16, 10, NULL),  -- Roberto Santos
+  (16, 13, NULL),  -- Beatriz Antunes
+  (16, 21, NULL),  -- Paulo Vidal
+  (16, 4,  NULL),  -- Equipe Pedagógica
+  (16, 16, NULL),  -- Lucas Martins
+  (17, 6,  TRUE),  -- Patrícia Nunes
+  (17, 10, TRUE),  -- Roberto Santos
+  (17, 13, FALSE),  -- Beatriz Antunes
+  (17, 21, TRUE),  -- Paulo Vidal
+  (17, 4,  TRUE),  -- Equipe Pedagógica
+  (17, 16, TRUE),  -- Lucas Martins
+  (18, 7,  NULL),  -- Helena Prado
+  (18, 11, NULL),  -- Juliana Lima
+  (18, 20, NULL),  -- Simone Batista
+  (18, 14, NULL),  -- Mariana Costa
+  (18, 22, NULL),  -- Tatiane Moura
+  (19, 7,  TRUE),  -- Helena Prado
+  (19, 11, TRUE),  -- Juliana Lima
+  (19, 20, TRUE),  -- Simone Batista
+  (19, 14, TRUE),  -- Mariana Costa
+  (19, 22, TRUE),  -- Tatiane Moura
+  (6,  3,  NULL),  -- Coordenador Exemplo
+  (6,  2,  NULL),  -- Professor Exemplo
+  (6,  8,  NULL),  -- Carlos Silva
+  (6,  12, NULL),  -- Rafael Moreira
+  (6,  4,  NULL),  -- Equipe Pedagógica
+  (6,  14, NULL),  -- Mariana Costa
+  (6,  15, NULL),  -- Fernanda Oliveira
+  (6,  17, NULL),  -- Camila Rodrigues
+  (7,  5,  NULL),  -- Marcos Teixeira
+  (7,  9,  NULL),  -- Ana Souza
+  (7,  12, NULL),  -- Rafael Moreira
+  (7,  14, NULL),  -- Mariana Costa
+  (7,  16, NULL),  -- Lucas Martins
+  (8,  5,  NULL),  -- Marcos Teixeira
+  (8,  9,  NULL),  -- Ana Souza
+  (8,  12, NULL),  -- Rafael Moreira
+  (8,  14, NULL),  -- Mariana Costa
+  (8,  16, NULL),  -- Lucas Martins
+  (22, 5,  NULL),  -- Marcos Teixeira
+  (22, 19, NULL),  -- Diego Fontana
+  (22, 23, NULL),  -- Gisele Ramos
+  (22, 14, NULL),  -- Mariana Costa
+  (9,  6,  NULL),  -- Patrícia Nunes
+  (9,  10, NULL),  -- Roberto Santos
+  (9,  13, NULL),  -- Beatriz Antunes
+  (9,  4,  NULL),  -- Equipe Pedagógica
+  (9,  16, NULL),  -- Lucas Martins
+  (10, 6,  TRUE),  -- Patrícia Nunes
+  (10, 10, TRUE),  -- Roberto Santos
+  (10, 13, NULL),  -- Beatriz Antunes
+  (10, 4,  TRUE),  -- Equipe Pedagógica
+  (10, 16, NULL),  -- Lucas Martins
+  (11, 7,  NULL),  -- Helena Prado
+  (11, 11, NULL),  -- Juliana Lima
+  (11, 14, NULL),  -- Mariana Costa
+  (20, 7,  NULL),  -- Helena Prado
+  (20, 20, NULL),  -- Simone Batista
+  (20, 16, NULL),  -- Lucas Martins
+  (21, 7,  NULL),  -- Helena Prado
+  (21, 20, NULL),  -- Simone Batista
+  (21, 16, NULL);  -- Lucas Martins
+
+INSERT IGNORE INTO conselhos_demandas (id, conselho_id, turma_id, aluno_representante_id, sintese_diagnostico, pontos_positivos, dificuldades_apontadas, registros_observacoes) VALUES
+  (1, 1, 1, 7, 'Turma participativa, com dificuldade concentrada em Algoritmos: três alunos abaixo da média na disciplina.', '["Alta participação nas aulas","Bom relacionamento entre os alunos"]', '["Conteúdo muito difícil","Dificuldades com atividades avaliativas"]', 'Professores sugerem monitoria de Algoritmos às quartas-feiras.'),  -- TDS 1ª Fase (2025.2)
+  (2, 1, 13, 2, 'Turma com bom rendimento; Henrique e Murilo têm dificuldade com consultas SQL.', '["Facilidade de aprendizagem","Boa didática dos professores"]', '["Dificuldades com atividades avaliativas"]', NULL),  -- TDS 2ª Fase (2025.2)
+  (3, 14, 18, 50, 'Turma participativa, com dificuldade nos cálculos de Contabilidade.', '["Alta participação nas aulas"]', '["Conteúdo muito difícil"]', 'Professores sugerem revisar matemática básica no início das aulas.'),  -- ADM 1ª Fase (2025.2)
+  (4, 12, 15, 31, 'Primeira turma no novo laboratório de Mecatrônica. Kauã cogita trancar por questões financeiras.', '["Boa infraestrutura da sala","Facilidade de aprendizagem"]', '["Dificuldades socioeconômicas"]', NULL),  -- MEC 1ª Fase (2025.2)
+  (5, 3, 2, 14, 'Turma nova, com boa adaptação. Rafael, que refaz a fase, tem ajudado os colegas nas práticas.', '["Facilidade de aprendizagem","Boa didática dos professores"]', '["Falta de material didático"]', NULL),  -- TDS 1ª Fase (2026.1)
+  (6, 3, 3, 7, 'Queda de rendimento em Banco de Dados e infrequência alta de dois alunos.', '["Progressos visíveis no período"]', '["Alta taxa de faltas","Conteúdo muito difícil","Dificuldades socioeconômicas"]', 'A coordenação vai rever o cronograma das avaliações de Banco de Dados.'),  -- TDS 2ª Fase (2026.1)
+  (7, 3, 14, 6, 'Turma concluinte, focada no projeto final. Murilo está atrasado nas entregas de Engenharia de Software.', '["Alta participação nas aulas","Progressos visíveis no período"]', '["Dificuldades com atividades avaliativas"]', 'Definir as bancas do projeto final até junho.'),  -- TDS 3ª Fase (2026.1)
+  (8, 16, 20, 63, 'Turma nova e engajada; Rafaela tem dificuldade em Contabilidade.', '["Facilidade de aprendizagem","Boa didática dos professores"]', '["Conteúdo muito difícil"]', NULL),  -- ADM 1ª Fase (2026.1)
+  (9, 16, 19, 53, 'Turma concluinte. Uma aluna não comparece desde abril e outra tem dificuldade em Administração Financeira.', '["Bom relacionamento entre os alunos"]', '["Alta taxa de faltas","Dificuldades com atividades avaliativas"]', NULL),  -- ADM 2ª Fase (2026.1)
+  (10, 18, 21, 72, 'Turma dedicada; Wesley acumula faltas e notas baixas em Anatomia.', '["Alta participação nas aulas","Boa didática dos professores"]', '["Conteúdo muito difícil","Alta taxa de faltas"]', 'Laboratório de anatomia aberto também às sextas para estudo.'),  -- ENF 1ª Fase (2026.1)
+  (11, 9, 10, 56, 'Turma heterogênea; uma aluna não comparece desde setembro.', '["Boa didática dos professores"]', '["Alta taxa de faltas"]', NULL),  -- ADM 1ª Fase (2026.2)
+  (12, 9, 11, 63, 'Rendimento bom no geral, com dificuldade em Administração Financeira.', '["Alta participação nas aulas","Bom relacionamento entre os alunos"]', '["Dificuldades com atividades avaliativas"]', 'Sugerida lista extra de exercícios de matemática financeira.'),  -- ADM 2ª Fase (2026.2)
+  (13, 7, 8, 43, 'Boa turma; a maior dificuldade é Eletrônica Digital.', '["Boa infraestrutura da sala","Bom relacionamento entre os alunos"]', '["Conteúdo muito difícil"]', NULL),  -- MEC 1ª Fase (2026.2)
+  (14, 7, 9, 38, 'Rendimento bom; Amanda acumula faltas por conflito com o horário de trabalho.', '["Facilidade de aprendizagem"]', '["Alta taxa de faltas","Dificuldades socioeconômicas"]', NULL),  -- MEC 2ª Fase (2026.2)
+  (15, 20, 23, 85, 'Turma noturna, a maioria trabalha durante o dia; atrasos frequentes na primeira aula.', '["Bom relacionamento entre os alunos","Alta participação nas aulas"]', '["Alta taxa de faltas","Dificuldades socioeconômicas"]', 'Avaliar o início da primeira aula às 19h15.'),  -- ENF 1ª Fase - Noturno (2026.2)
+  (16, 6, 6, NULL, 'Rendimento caiu em relação ao semestre passado; Camila e Larissa preocupam.', '[]', '["Dificuldades com atividades avaliativas","Problemas de relacionamento entre alunos"]', NULL),  -- TDS 2ª Fase (2026.2) · preenchida em parte
+  (17, 6, 7, 7, 'Turma madura e engajada no projeto final. Carlos concilia a 3ª fase com a dependência de Banco de Dados.', '["Alta participação nas aulas","Progressos visíveis no período","Parceria com empresa no projeto final"]', '["Falta de material didático"]', 'Pedir celulares Android para os testes de Desenvolvimento Mobile.'),  -- TDS 3ª Fase (2026.2)
+  (18, 22, 17, 31, 'Turma pequena e experiente; Arthur caiu de rendimento em Robótica.', '["Facilidade de aprendizagem","Boa infraestrutura da sala"]', '["Conteúdo muito difícil"]', NULL);  -- MEC 3ª Fase (2026.2)
+
+INSERT IGNORE INTO conselhos_demandas_gerais (id, conselho_demanda_id, situacao, gravidade) VALUES
+  (1,  1,  'Laboratório 2 sem a IDE instalada nos computadores',             'urgente'),
+  (2,  1,  'Solicitar monitor para Algoritmos e Programação',                'nao-urgente'),
+  (3,  2,  'Projetor do laboratório 4 com defeito',                          'nao-urgente'),
+  (4,  4,  'Aluno com risco de trancamento por motivo financeiro',           'urgente'),
+  (5,  5,  'Faltam apostilas de Matemática para seis alunos',                'nao-urgente'),
+  (6,  6,  'Avaliações de Banco de Dados e Programação Web na mesma semana', 'urgente'),
+  (7,  6,  'Aluno falta para cuidar de familiar no contraturno',             'critica'),
+  (8,  7,  'Agendar a apresentação dos projetos finais para a comunidade',   'nao-urgente'),
+  (9,  8,  'Sala 12 sem ventilação adequada',                                'urgente'),
+  (10, 9,  'Aluna sem comparecer desde abril',                               'critica'),
+  (11, 10, 'Faltam modelos anatômicos para as aulas práticas',               'nao-urgente'),
+  (12, 11, 'Aluna sem contato com a escola há mais de 30 dias',              'critica'),
+  (13, 13, 'Bancada 3 do laboratório de eletrônica com a fonte queimada',    'urgente'),
+  (14, 14, 'Aluna trabalhadora sem auxílio permanência',                     'critica'),
+  (15, 15, 'Metade da turma chega atrasada à primeira aula',                 'urgente'),
+  (16, 16, 'Conflito entre grupos no projeto integrador',                    'urgente'),
+  (17, 17, 'Faltam celulares Android para testes',                           'nao-urgente'),
+  (18, 18, 'Braço robótico do laboratório aguardando manutenção',            'urgente');
+
+-- =====================================================================
+-- 6. ENCAMINHAMENTOS
+-- status: pendente, em-andamento, finalizado. A linha do tempo começa sempre pela criação.
+-- =====================================================================
+
+INSERT IGNORE INTO encaminhamentos (id, aluno_id, turma_id, conselho_id, titulo, categoria, origem, servidor_responsavel_id, descricao_inicial, status, urgente, prazo, data_criacao) VALUES
+  (1, 13, 1, 1, 'Reforço em lógica de programação', 'Dificuldade de aprendizagem', 'Conselho de Classe', 14, 'Não consegue estruturar laços de repetição. Indicar monitoria de Algoritmos.', 'finalizado', FALSE, '2025-11-14', '2025-10-08 15:10:00'),  -- Rafael Augusto Neves
+  (2, 11, 1, 1, 'Faltas recorrentes às sextas-feiras', 'Baixa frequência', 'Conselho de Classe', 16, 'Falta quase todas as sextas-feiras. Verificar a situação com a família.', 'finalizado', FALSE, '2025-11-30', '2025-10-08 15:20:00'),  -- Lucas Mendes Costa
+  (3, 9, 3, 3, 'Plano de estudos em Banco de Dados', 'Desempenho acadêmico', 'Conselho de Classe', 14, 'Não entrega as atividades de modelagem. Montar plano de estudos com o professor.', 'finalizado', FALSE, '2026-05-29', '2026-04-15 15:30:00'),  -- Carlos Henrique Souza
+  (4, 11, 3, 3, 'Infrequência e risco de evasão', 'Baixa frequência', 'Conselho de Classe', 16, 'Infrequência acima de 20% em todas as disciplinas, como no semestre anterior.', 'em-andamento', TRUE, '2026-06-30', '2026-04-15 15:40:00'),  -- Lucas Mendes Costa · aberto desde 2026.1 e com prazo vencido: aparece como turma anterior no conselho de 2026.2
+  (5, 16, 2, NULL, 'Isolamento e queda de rendimento', 'Relacionamento interpessoal', 'Painel de Risco', 15, 'Aluna isolada nas atividades em grupo, com notas em queda.', 'finalizado', FALSE, '2026-06-15', '2026-05-12 10:00:00'),  -- Camila Dias Santos
+  (6, 39, 9, 7, 'Conflito entre o trabalho e o horário das aulas', 'Questões socioeconômicas', 'Conselho de Classe', 16, 'Trabalha em turno que coincide com as últimas aulas. Avaliar o auxílio permanência.', 'em-andamento', FALSE, '2026-12-18', '2026-10-20 16:00:00'),  -- Amanda Martins
+  (7, 37, 8, 7, 'Monitoria de Eletrônica Digital', 'Dificuldade de aprendizagem', 'Conselho de Classe', 9, 'Segue com dificuldade em Eletrônica Digital na dependência.', 'em-andamento', FALSE, '2026-11-30', '2026-10-20 16:10:00'),  -- Beatriz Oliveira
+  (8, 16, 6, 6, 'Queda acentuada de rendimento e faltas', 'Desempenho acadêmico', 'Conselho de Classe', 15, 'Média 3,2 em Banco de Dados e infrequência acima de 20%. Já teve acompanhamento psicológico em 2026.1.', 'pendente', TRUE, '2026-12-11', '2026-11-25 15:20:00'),  -- Camila Dias Santos
+  (9, 26, 5, 6, 'Intérprete de Libras nas aulas práticas', 'Outros', 'Conselho de Classe', 17, 'O aluno acompanha bem as aulas teóricas com a intérprete, mas fica sem apoio nas práticas de laboratório.', 'pendente', FALSE, '2026-12-15', '2026-11-25 15:35:00'),  -- Guilherme Castro
+  (10, 58, 10, 9, 'Busca ativa: ausente desde setembro', 'Baixa frequência', 'Conselho de Classe', 16, 'Não comparece desde o início de setembro e não responde às mensagens da turma.', 'em-andamento', TRUE, '2026-10-30', '2026-10-14 16:30:00'),  -- Laura Cardoso
+  (11, 19, 6, NULL, 'Risco de evasão', 'Baixa frequência', 'Painel de Risco', 16, 'Infrequência acima de 40% desde agosto.', 'finalizado', FALSE, '2026-10-09', '2026-09-15 09:00:00'),  -- Bruna Teixeira
+  (12, 25, 5, NULL, 'Nivelamento em Matemática', 'Dificuldade de aprendizagem', 'Painel de Risco', NULL, 'Média 4,6 em Matemática Aplicada à Computação; as demais notas estão boas.', 'pendente', FALSE, NULL, '2026-11-28 10:20:00'),  -- Leticia Gomes · sem responsável: aguarda triagem
+  (13, 5, 14, 3, 'Plano de recuperação em Engenharia de Software', 'Desempenho acadêmico', 'Conselho de Classe', 14, 'Atrasou três entregas do projeto de Engenharia de Software. Combinar um cronograma de recuperação.', 'finalizado', FALSE, '2026-06-12', '2026-04-15 15:50:00'),  -- Murilo Teles
+  (14, 35, 15, 12, 'Risco de trancamento por questões financeiras', 'Questões socioeconômicas', 'Conselho de Classe', 16, 'Comentou com o professor que pode trancar no próximo semestre para trabalhar.', 'finalizado', FALSE, '2025-11-28', '2025-10-15 15:30:00'),  -- Kauã Ferraz
+  (15, 54, 19, 16, 'Busca ativa: ausente desde abril', 'Baixa frequência', 'Conselho de Classe', 16, 'Não comparece desde o início de abril.', 'finalizado', TRUE, '2026-05-15', '2026-04-22 16:10:00'),  -- Elaine Cordeiro
+  (16, 52, 19, 16, 'Monitoria de matemática financeira', 'Dificuldade de aprendizagem', 'Conselho de Classe', 14, 'Notas baixas em Administração Financeira por dificuldade com juros e porcentagem.', 'finalizado', FALSE, '2026-06-19', '2026-04-22 16:20:00'),  -- Sabrina Lopes
+  (17, 75, 21, 18, 'Acompanhamento de rendimento e frequência', 'Desempenho acadêmico', 'Conselho de Classe', 22, 'Faltas frequentes e notas baixas em Anatomia desde o início do semestre.', 'em-andamento', TRUE, '2026-08-31', '2026-04-28 15:30:00'),  -- Wesley Tavares · aberto desde 2026.1: aparece como turma anterior no conselho de Enfermagem de 2026.2
+  (18, 88, 23, 20, 'Atrasos por conflito com o horário de trabalho', 'Baixa frequência', 'Conselho de Classe', 16, 'Chega depois do início da primeira aula quase todos os dias e perde a chamada.', 'em-andamento', FALSE, '2026-12-18', '2026-10-29 19:40:00'),  -- Fabiana Rocha
+  (19, 32, 17, 22, 'Queda de rendimento na 3ª fase', 'Desempenho acadêmico', 'Conselho de Classe', 23, 'Médias abaixo de 6 em Robótica e Automação, depois de duas fases sem dificuldade.', 'pendente', FALSE, '2026-12-14', '2026-11-27 15:30:00'),  -- Arthur Nascimento
+  (20, 28, 5, 6, 'Reforço em lógica de programação', 'Dificuldade de aprendizagem', 'Conselho de Classe', 14, 'Não acompanha os exercícios de laços e funções.', 'pendente', FALSE, '2026-12-12', '2026-11-25 15:45:00'),  -- Davi Lucca Amaral
+  (21, 49, 8, 7, 'Monitoria de Eletrônica Digital', 'Dificuldade de aprendizagem', 'Conselho de Classe', 9, 'Média abaixo de 5 em Eletrônica Digital no primeiro bimestre.', 'em-andamento', FALSE, '2026-12-04', '2026-10-20 16:20:00'),  -- Bernardo Siqueira
+  (22, 69, 11, 9, 'Faltas frequentes em Gestão de Pessoas', 'Baixa frequência', 'Conselho de Classe', 16, 'Infrequência perto de 20% em Gestão de Pessoas e Administração Financeira.', 'em-andamento', FALSE, '2026-11-27', '2026-10-14 16:40:00'),  -- Viviane Sales
+  (23, 71, 22, NULL, 'Risco em Farmacologia', 'Desempenho acadêmico', 'Painel de Risco', 22, 'Média 5,2 em Farmacologia Aplicada e infrequência em alta.', 'em-andamento', FALSE, '2026-12-16', '2026-11-12 09:30:00'),  -- Samuel Pacheco
+  (24, 79, 12, NULL, 'Infrequência acima de 20% em Biossegurança', 'Baixa frequência', 'Painel de Risco', NULL, 'Infrequência de 22% em Biossegurança e 18% em Anatomia.', 'pendente', TRUE, '2026-12-09', '2026-12-01 08:40:00');  -- Natalia Pires · urgente e sem responsável
+
+INSERT IGNORE INTO encaminhamentos_acompanhamento (id, encaminhamento_id, autor_id, tipo, relato, data_registro) VALUES
+  -- Encaminhamento 1 · Rafael Augusto Neves · finalizado
+  (1, 1, 2, 'criacao', 'Não consegue estruturar laços de repetição. Indicar monitoria de Algoritmos.', '2025-10-08 15:10:00'),
+  (2, 1, 14, 'triagem', 'Encaminhado à monitoria de Algoritmos (quartas, 13h30).', '2025-10-10 09:00:00'),
+  (3, 1, 14, 'relato', 'Frequentou 4 das 5 monitorias; ainda com dificuldade em vetores.', '2025-11-05 16:00:00'),
+  (4, 1, 14, 'conclusao', 'Acompanhamento concluído. Mesmo com a monitoria o aluno não atingiu a média; a decisão fica com o conselho final.', '2025-12-05 11:00:00'),
+
+  -- Encaminhamento 2 · Lucas Mendes Costa · finalizado
+  (5, 2, 12, 'criacao', 'Falta quase todas as sextas-feiras. Verificar a situação com a família.', '2025-10-08 15:20:00'),
+  (6, 2, 16, 'triagem', 'Contato com a família agendado.', '2025-10-13 10:00:00'),
+  (7, 2, 16, 'conclusao', 'A família relatou dificuldade com o transporte às sextas. Aluno incluído no auxílio transporte; frequência normalizada.', '2025-11-28 14:00:00'),
+
+  -- Encaminhamento 3 · Carlos Henrique Souza · finalizado
+  (8, 3, 8, 'criacao', 'Não entrega as atividades de modelagem. Montar plano de estudos com o professor.', '2026-04-15 15:30:00'),
+  (9, 3, 14, 'triagem', 'Plano de estudos combinado com o professor Carlos Silva: uma lista por semana.', '2026-04-17 10:30:00'),
+  (10, 3, 8, 'relato', 'Entregou 2 das 4 listas de modelagem.', '2026-05-15 17:00:00'),
+  (11, 3, 14, 'conclusao', 'Plano cumprido em parte. Reprovado em Banco de Dados; cursará a disciplina em dependência em 2026.2.', '2026-07-01 09:00:00'),
+
+  -- Encaminhamento 4 · Lucas Mendes Costa · em-andamento
+  (12, 4, 2, 'criacao', 'Infrequência acima de 20% em todas as disciplinas, como no semestre anterior.', '2026-04-15 15:40:00'),
+  (13, 4, 16, 'triagem', 'Assistente social assume o caso; visita domiciliar a agendar.', '2026-04-20 09:30:00'),
+  (14, 4, 16, 'relato', 'Atendimento com o aluno: cuida do irmão mais novo no contraturno.', '2026-05-06 11:30:00'),
+  (15, 4, 16, 'relato', 'A família conseguiu vaga na creche para o irmão; o aluno retomou a rotina.', '2026-08-18 10:00:00'),
+  (16, 4, 3, 'relato', 'Relatado no Conselho Intermediário 2026.2: a frequência melhorou, mas segue acima de 15%.', '2026-11-25 15:00:00'),
+
+  -- Encaminhamento 5 · Camila Dias Santos · finalizado
+  (17, 5, 4, 'criacao', 'Aluna isolada nas atividades em grupo, com notas em queda.', '2026-05-12 10:00:00'),
+  (18, 5, 15, 'triagem', 'Atendimentos semanais com a psicóloga a partir de 20/05.', '2026-05-14 14:00:00'),
+  (19, 5, 15, 'relato', 'A aluna relata ansiedade nas apresentações em grupo; trabalhando estratégias.', '2026-06-02 15:00:00'),
+  (20, 5, 15, 'conclusao', 'Atendimentos concluídos; a aluna relata melhor integração com a turma.', '2026-07-01 16:00:00'),
+
+  -- Encaminhamento 6 · Amanda Martins · em-andamento
+  (21, 6, 9, 'criacao', 'Trabalha em turno que coincide com as últimas aulas. Avaliar o auxílio permanência.', '2026-10-20 16:00:00'),
+  (22, 6, 16, 'triagem', 'Orientada a se inscrever no edital do auxílio permanência.', '2026-10-22 09:00:00'),
+  (23, 6, 16, 'relato', 'Documentação entregue; aguarda o resultado do edital.', '2026-10-27 18:45:00'),
+
+  -- Encaminhamento 7 · Beatriz Oliveira · em-andamento
+  (24, 7, 9, 'criacao', 'Segue com dificuldade em Eletrônica Digital na dependência.', '2026-10-20 16:10:00'),
+  (25, 7, 14, 'triagem', 'Inscrita na monitoria de Eletrônica Digital (terças-feiras).', '2026-10-23 11:00:00'),
+  (26, 7, 9, 'relato', 'Frequenta a monitoria e melhorou nas listas de exercícios.', '2026-11-17 17:30:00'),
+
+  -- Encaminhamento 8 · Camila Dias Santos · pendente
+  (27, 8, 8, 'criacao', 'Média 3,2 em Banco de Dados e infrequência acima de 20%. Já teve acompanhamento psicológico em 2026.1.', '2026-11-25 15:20:00'),
+
+  -- Encaminhamento 9 · Guilherme Castro · pendente
+  (28, 9, 2, 'criacao', 'O aluno acompanha bem as aulas teóricas com a intérprete, mas fica sem apoio nas práticas de laboratório.', '2026-11-25 15:35:00'),
+
+  -- Encaminhamento 10 · Laura Cardoso · em-andamento
+  (29, 10, 10, 'criacao', 'Não comparece desde o início de setembro e não responde às mensagens da turma.', '2026-10-14 16:30:00'),
+  (30, 10, 16, 'triagem', 'Busca ativa iniciada pelo NAE.', '2026-10-15 08:30:00'),
+  (31, 10, 16, 'relato', 'Três tentativas de contato por telefone, sem retorno.', '2026-10-21 14:00:00'),
+  (32, 10, 4, 'relato', 'Contato com a mãe: a aluna começou a trabalhar no horário das aulas. Conversa com a aluna agendada.', '2026-11-10 11:30:00'),
+
+  -- Encaminhamento 11 · Bruna Teixeira · finalizado
+  (33, 11, 4, 'criacao', 'Infrequência acima de 40% desde agosto.', '2026-09-15 09:00:00'),
+  (34, 11, 16, 'triagem', 'Contato com a aluna por telefone.', '2026-09-16 10:00:00'),
+  (35, 11, 16, 'conclusao', 'A aluna trancou a matrícula por mudança de cidade. Orientada sobre o retorno em 2027.1.', '2026-10-05 15:00:00'),
+
+  -- Encaminhamento 12 · Leticia Gomes · pendente
+  (36, 12, 4, 'criacao', 'Média 4,6 em Matemática Aplicada à Computação; as demais notas estão boas.', '2026-11-28 10:20:00'),
+
+  -- Encaminhamento 13 · Murilo Teles · finalizado
+  (37, 13, 8, 'criacao', 'Atrasou três entregas do projeto de Engenharia de Software. Combinar um cronograma de recuperação.', '2026-04-15 15:50:00'),
+  (38, 13, 14, 'triagem', 'Cronograma de entregas quinzenais combinado com o aluno e o professor.', '2026-04-20 10:00:00'),
+  (39, 13, 8, 'relato', 'Cumpriu duas das quatro entregas do cronograma.', '2026-05-29 16:00:00'),
+  (40, 13, 14, 'conclusao', 'Não recuperou: reprovado em Engenharia de Software. Cursará a disciplina em dependência em 2026.2 para concluir o curso.', '2026-07-02 09:30:00'),
+
+  -- Encaminhamento 14 · Kauã Ferraz · finalizado
+  (41, 14, 9, 'criacao', 'Comentou com o professor que pode trancar no próximo semestre para trabalhar.', '2025-10-15 15:30:00'),
+  (42, 14, 16, 'triagem', 'Orientado sobre o auxílio permanência; edital abre em fevereiro.', '2025-10-20 14:00:00'),
+  (43, 14, 16, 'relato', 'O aluno conseguiu emprego em turno integral até julho.', '2025-12-03 10:00:00'),
+  (44, 14, 16, 'conclusao', 'Trancou 2026.1 para trabalhar e pretende voltar no 2º semestre. Orientado sobre a rematrícula.', '2026-02-20 11:00:00'),
+
+  -- Encaminhamento 15 · Elaine Cordeiro · finalizado
+  (45, 15, 6, 'criacao', 'Não comparece desde o início de abril.', '2026-04-22 16:10:00'),
+  (46, 15, 16, 'triagem', 'Busca ativa iniciada pelo NAE.', '2026-04-23 09:00:00'),
+  (47, 15, 16, 'conclusao', 'A aluna informou que desistiu do curso (mudou de área). Matrícula encerrada pela secretaria.', '2026-05-20 15:00:00'),
+
+  -- Encaminhamento 16 · Sabrina Lopes · finalizado
+  (48, 16, 10, 'criacao', 'Notas baixas em Administração Financeira por dificuldade com juros e porcentagem.', '2026-04-22 16:20:00'),
+  (49, 16, 14, 'triagem', 'Inscrita na monitoria de matemática financeira (quintas-feiras).', '2026-04-24 10:00:00'),
+  (50, 16, 14, 'conclusao', 'Frequentou a monitoria, mas não atingiu a média em Administração Financeira; cursa a dependência em 2026.2.', '2026-07-03 14:00:00'),
+
+  -- Encaminhamento 17 · Wesley Tavares · em-andamento
+  (51, 17, 11, 'criacao', 'Faltas frequentes e notas baixas em Anatomia desde o início do semestre.', '2026-04-28 15:30:00'),
+  (52, 17, 22, 'triagem', 'Plano de estudos semanal e acompanhamento quinzenal com a técnica em assuntos educacionais.', '2026-05-04 09:00:00'),
+  (53, 17, 22, 'relato', 'Relata cansaço por trabalhar à noite; faltas concentradas nas segundas-feiras.', '2026-05-14 11:00:00'),
+  (54, 17, 22, 'relato', 'No 2º semestre as notas voltaram a cair em Farmacologia.', '2026-09-10 11:00:00'),
+
+  -- Encaminhamento 18 · Fabiana Rocha · em-andamento
+  (55, 18, 20, 'criacao', 'Chega depois do início da primeira aula quase todos os dias e perde a chamada.', '2026-10-29 19:40:00'),
+  (56, 18, 16, 'triagem', 'Conversa com a aluna e pedido de declaração do horário de trabalho.', '2026-11-03 18:30:00'),
+  (57, 18, 16, 'relato', 'Declaração entregue; a coordenação avalia mudar o horário da primeira aula.', '2026-11-05 19:00:00'),
+
+  -- Encaminhamento 19 · Arthur Nascimento · pendente
+  (58, 19, 19, 'criacao', 'Médias abaixo de 6 em Robótica e Automação, depois de duas fases sem dificuldade.', '2026-11-27 15:30:00'),
+
+  -- Encaminhamento 20 · Davi Lucca Amaral · pendente
+  (59, 20, 2, 'criacao', 'Não acompanha os exercícios de laços e funções.', '2026-11-25 15:45:00'),
+
+  -- Encaminhamento 21 · Bernardo Siqueira · em-andamento
+  (60, 21, 9, 'criacao', 'Média abaixo de 5 em Eletrônica Digital no primeiro bimestre.', '2026-10-20 16:20:00'),
+  (61, 21, 14, 'triagem', 'Inscrito na monitoria de Eletrônica Digital (terças-feiras), junto com a dependência.', '2026-10-23 11:10:00'),
+  (62, 21, 14, 'relato', 'Frequentou só uma monitoria; nova conversa com o aluno marcada.', '2026-11-12 14:00:00'),
+
+  -- Encaminhamento 22 · Viviane Sales · em-andamento
+  (63, 22, 6, 'criacao', 'Infrequência perto de 20% em Gestão de Pessoas e Administração Financeira.', '2026-10-14 16:40:00'),
+  (64, 22, 16, 'triagem', 'Atendimento com a aluna agendado.', '2026-10-16 09:00:00'),
+  (65, 22, 16, 'relato', 'A mãe está internada e a aluna acompanha no hospital em parte das noites.', '2026-10-22 18:30:00'),
+
+  -- Encaminhamento 23 · Samuel Pacheco · em-andamento
+  (66, 23, 4, 'criacao', 'Média 5,2 em Farmacologia Aplicada e infrequência em alta.', '2026-11-12 09:30:00'),
+  (67, 23, 22, 'triagem', 'Grupo de estudos de Farmacologia indicado ao aluno.', '2026-11-16 10:00:00'),
+
+  -- Encaminhamento 24 · Natalia Pires · pendente
+  (68, 24, 4, 'criacao', 'Infrequência de 22% em Biossegurança e 18% em Anatomia.', '2026-12-01 08:40:00');
+
+-- =====================================================================
+-- 7. REGISTROS DOCENTES E AVALIAÇÃO DOS CONSELHOS FINAIS
+-- Abonos e retificações não alteram notas_frequencias: a tela e o painel de risco aplicam na exibição.
+-- =====================================================================
+
+INSERT IGNORE INTO registros_docentes (id, conselho_id, aluno_id, docente_id, data_registro, turma_id, titulo, categoria, registro, encaminhamento_id) VALUES
+  (1, 1, 13, 2, '2025-10-08', 1, 'Dificuldade em lógica de programação', 'Dificuldade de aprendizagem', 'Não consegue estruturar laços de repetição e entrega os exercícios incompletos.', 1),  -- Rafael Augusto Neves · por Professor Exemplo
+  (2, 1, 11, 12, '2025-10-08', 1, 'Faltas recorrentes às sextas-feiras', 'Baixa frequência', 'Faltou em 6 das 8 aulas de sexta-feira do bimestre.', 2),  -- Lucas Mendes Costa · por Rafael Moreira
+  (3, 1, 3, 8, '2025-10-08', 13, 'Dificuldade com junções em SQL', 'Desempenho acadêmico', 'Erra as junções entre tabelas nas listas; média parcial 5,5 em Banco de Dados.', NULL),  -- Henrique Bastos · por Carlos Silva
+  (4, 14, 52, 10, '2025-10-09', 18, 'Dificuldade com cálculos percentuais', 'Dificuldade de aprendizagem', 'Erra os cálculos de porcentagem nos lançamentos; média parcial 5,6 em Contabilidade Básica.', NULL),  -- Sabrina Lopes · por Roberto Santos
+  (5, 12, 35, 9, '2025-10-15', 15, 'Pode trancar para trabalhar', 'Questões socioeconômicas', 'Comentou que pode trancar no próximo semestre para ajudar em casa. Rendimento dentro da média.', 14),  -- Kauã Ferraz · por Ana Souza
+  (6, 3, 9, 8, '2026-04-15', 3, 'Não entrega as atividades de modelagem', 'Desempenho acadêmico', 'Entregou 1 de 5 atividades de modelagem de dados; nota da primeira prova 3,0.', 3),  -- Carlos Henrique Souza · por Carlos Silva
+  (7, 3, 11, 2, '2026-04-15', 3, 'Infrequência crescente', 'Baixa frequência', 'Infrequência de 22% em Programação Web até o momento.', 4),  -- Lucas Mendes Costa · por Professor Exemplo
+  (8, 3, 16, 12, '2026-04-15', 2, 'Isolamento durante as atividades em grupo', 'Relacionamento interpessoal', 'Prefere fazer os trabalhos sozinha e evita apresentar. Rendimento ainda dentro da média.', NULL),  -- Camila Dias Santos · por Rafael Moreira
+  (9, 3, 5, 8, '2026-04-15', 14, 'Atraso nas entregas do projeto', 'Desempenho acadêmico', 'Atrasou três entregas do projeto de Engenharia de Software e não apresentou a versão parcial.', 13),  -- Murilo Teles · por Carlos Silva
+  (10, 3, 21, 12, '2026-04-15', 2, 'Dificuldade com funções e gráficos', 'Dificuldade de aprendizagem', 'Nota 4,5 na primeira prova de Matemática; pede ajuda, mas não vai ao atendimento extraclasse.', NULL),  -- Ester Machado · por Rafael Moreira
+  (11, 16, 54, 6, '2026-04-22', 19, 'Ausente desde abril', 'Baixa frequência', 'Última presença em 01/04; não fez a primeira avaliação de Gestão de Pessoas.', 15),  -- Elaine Cordeiro · por Patrícia Nunes
+  (12, 16, 52, 10, '2026-04-22', 19, 'Notas baixas em Administração Financeira', 'Desempenho acadêmico', 'Nota 3,8 na primeira prova; dificuldade com juros compostos.', 16),  -- Sabrina Lopes · por Roberto Santos
+  (13, 16, 67, 10, '2026-04-22', 20, 'Dificuldade em Contabilidade', 'Dificuldade de aprendizagem', 'Confunde débito e crédito nos lançamentos; média parcial 5,0 em Contabilidade Básica.', NULL),  -- Rafaela Machado · por Roberto Santos
+  (14, 18, 75, 11, '2026-04-28', 21, 'Faltas e notas baixas em Anatomia', 'Baixa frequência', 'Faltou a 5 das 12 aulas práticas e tirou 4,0 na primeira avaliação de Anatomia.', 17),  -- Wesley Tavares · por Juliana Lima
+  (15, 9, 58, 10, '2026-10-14', 10, 'Ausente desde setembro', 'Baixa frequência', 'Última presença em 02/09. Não fez a primeira avaliação.', 10),  -- Laura Cardoso · por Roberto Santos
+  (16, 9, 67, 6, '2026-10-14', 11, 'Baixo rendimento nas avaliações', 'Desempenho acadêmico', 'Participa das aulas, mas tem notas baixas nas provas escritas.', NULL),  -- Rafaela Machado · por Patrícia Nunes
+  (17, 9, 69, 6, '2026-10-14', 11, 'Faltas frequentes em Gestão de Pessoas', 'Baixa frequência', 'Infrequência de 18% em Gestão de Pessoas, com faltas concentradas às segundas e terças.', 22),  -- Viviane Sales · por Patrícia Nunes
+  (18, 7, 39, 9, '2026-10-20', 9, 'Faltas por conflito com o horário de trabalho', 'Questões socioeconômicas', 'Sai antes do fim das aulas de Controladores Lógicos duas vezes por semana.', 6),  -- Amanda Martins · por Ana Souza
+  (19, 7, 37, 9, '2026-10-20', 8, 'Dificuldade persistente em Eletrônica Digital', 'Dificuldade de aprendizagem', 'Na dependência, continua com dificuldade em mapas de Karnaugh.', 7),  -- Beatriz Oliveira · por Ana Souza
+  (20, 7, 49, 9, '2026-10-20', 8, 'Média abaixo de 5 em Eletrônica Digital', 'Dificuldade de aprendizagem', 'Média 4,2 no primeiro bimestre de Eletrônica Digital; não faz as listas de exercícios.', 21),  -- Bernardo Siqueira · por Ana Souza
+  (21, 20, 88, 20, '2026-10-29', 23, 'Atrasos na primeira aula', 'Baixa frequência', 'Chega depois das 19h30 quase todos os dias e perde a chamada da primeira aula.', 18),  -- Fabiana Rocha · por Simone Batista
+  (22, 20, 86, 20, '2026-10-29', 23, 'Dificuldade com a terminologia anatômica', 'Dificuldade de aprendizagem', 'Confunde a nomenclatura anatômica nas avaliações; foi indicado o laboratório aberto às sextas.', NULL),  -- Edson Barreto · por Simone Batista
+  (23, 6, 16, 8, '2026-11-25', 6, 'Média muito baixa e faltas', 'Desempenho acadêmico', 'Média 3,2 em Banco de Dados e faltas frequentes desde outubro.', 8),  -- Camila Dias Santos · por Carlos Silva
+  (24, 6, 9, 8, '2026-11-25', 6, 'Bom progresso na dependência de Banco de Dados', 'Desempenho acadêmico', 'Entrega todas as atividades da dependência; média parcial 7,1.', NULL),  -- Carlos Henrique Souza · por Carlos Silva
+  (25, 6, 26, 2, '2026-11-25', 5, 'Intérprete de Libras nas aulas práticas', 'Outros', 'Nas aulas de laboratório o aluno fica sem intérprete e perde as explicações individuais.', 9),  -- Guilherme Castro · por Professor Exemplo
+  (26, 6, 11, 3, '2026-11-25', 7, 'Frequência melhorou após o acompanhamento', 'Baixa frequência', 'Faltas caíram desde agosto, mas a infrequência em Desenvolvimento Mobile ainda é de 19%.', 4),  -- Lucas Mendes Costa · por Coordenador Exemplo
+  (27, 6, 41, 12, '2026-11-25', 5, 'Adaptação após a transferência de curso', 'Outros', 'Veio da Mecatrônica e se adaptou bem; tem base de Matemática acima da turma.', NULL),  -- Matheus Ribeiro · por Rafael Moreira
+  (28, 6, 28, 2, '2026-11-25', 5, 'Dificuldade com laços e funções', 'Dificuldade de aprendizagem', 'Não acompanha os exercícios de laços e funções; média parcial 5,2 em Algoritmos.', 20),  -- Davi Lucca Amaral · por Professor Exemplo
+  (29, 6, 5, 8, '2026-11-25', 7, 'Dependência de Engenharia de Software em dia', 'Desempenho acadêmico', 'Entrega as atividades da dependência no prazo; média parcial 6,8. É a única disciplina que falta para concluir o curso.', NULL),  -- Murilo Teles · por Carlos Silva
+  (30, 22, 32, 19, '2026-11-27', 17, 'Queda de rendimento em Robótica', 'Desempenho acadêmico', 'Média 4,8 em Robótica Industrial; não entregou o relatório da prática de programação do braço robótico.', 19),  -- Arthur Nascimento · por Diego Fontana
+  (31, 22, 34, 19, '2026-11-27', 17, 'Destaque no projeto de automação', 'Outros', 'Liderou o grupo no projeto de automação da esteira e ajuda os colegas nas práticas de CLP.', NULL),  -- João Victor Prado · por Diego Fontana
+  (32, 10, 66, 6, '2026-12-02', 11, 'Afastamento médico comprovado', 'Saúde / Bem-estar', 'Apresentou atestado de 4 dias (cirurgia). As faltas do período foram abonadas no conselho.', NULL);  -- Gustavo Nogueira · por Patrícia Nunes
+
+INSERT IGNORE INTO conselhos_deliberacoes (id, conselho_id, aluno_id, turma_id, alteracoes_realizadas, data_registro) VALUES
+  (1, 15, 51, 18, 'Aprovado. Média de Contabilidade Básica retificada de 5,8 para 6,0.', '2025-12-11 15:20:00'),  -- Fábio Rezende
+  (2, 15, 52, 18, 'Aprovada. Manter o apoio em matemática financeira na 2ª fase.', '2025-12-11 15:35:00'),  -- Sabrina Lopes
+  (3, 2, 13, 1, 'Reprovado na 1ª fase (Algoritmos 3,5 e Matemática 4,8, infrequência acima de 25%). Refará a fase em 2026.1, com monitoria.', '2025-12-12 09:35:00'),  -- Rafael Augusto Neves
+  (4, 2, 12, 1, 'Aprovada. Média de Algoritmos retificada de 5,8 para 6,0, considerando o desempenho no projeto final.', '2025-12-12 09:50:00'),  -- Fernanda Costa Lima
+  (5, 2, 11, 1, 'Aprovado. Manter o acompanhamento de frequência no próximo semestre.', '2025-12-12 10:05:00'),  -- Lucas Mendes Costa
+  (6, 2, 3, 13, 'Aprovado. Recomendado reforço em consultas SQL antes da 3ª fase.', '2025-12-12 10:15:00'),  -- Henrique Bastos
+  (7, 13, 31, 15, 'Aprovada com destaque em todas as disciplinas.', '2025-12-15 14:20:00'),  -- Lívia Monteiro
+  (8, 13, 35, 15, 'Aprovado. Informou que vai trancar 2026.1 para trabalhar; orientado sobre a rematrícula em 2026.2.', '2025-12-15 14:35:00'),  -- Kauã Ferraz
+  (9, 4, 9, 3, 'Reprovado em Banco de Dados (4,2). Promovido à 3ª fase com dependência em Banco de Dados em 2026.2.', '2026-07-08 09:30:00'),  -- Carlos Henrique Souza
+  (10, 4, 10, 3, 'Aprovada. Abonadas 6 horas-aula de Banco de Dados (atestado médico).', '2026-07-08 09:45:00'),  -- Maria Eduarda Oliveira
+  (11, 4, 11, 3, 'Aprovado pelo conselho: média de Banco de Dados retificada para 6,0, considerando a evolução no 2º bimestre. O encaminhamento de frequência continua.', '2026-07-08 10:05:00'),  -- Lucas Mendes Costa
+  (12, 4, 8, 3, 'Aprovado. Média de Programação Web retificada de 5,5 para 6,0.', '2026-07-08 10:12:00'),  -- João Pedro Silva
+  (13, 4, 21, 2, 'Aprovada. Média de Matemática Aplicada à Computação retificada de 5,6 para 6,0, considerando a recuperação paralela.', '2026-07-08 10:20:00'),  -- Ester Machado
+  (14, 4, 16, 2, 'Aprovada. Acompanhamento psicológico concluído com bons resultados.', '2026-07-08 10:30:00'),  -- Camila Dias Santos
+  (15, 4, 1, 14, 'Aprovado. Concluiu o curso.', '2026-07-08 10:40:00'),  -- Otávio Brandão
+  (16, 4, 2, 14, 'Aprovada com destaque. Concluiu o curso; projeto final indicado para a mostra de trabalhos.', '2026-07-08 10:45:00'),  -- Yasmin Carvalho
+  (17, 4, 5, 14, 'Reprovado em Engenharia de Software (4,5). Cursará a disciplina em dependência em 2026.2 para concluir o curso.', '2026-07-08 10:55:00'),  -- Murilo Teles
+  (18, 17, 50, 19, 'Aprovada. Concluiu o curso.', '2026-07-09 15:15:00'),  -- Priscila Duarte
+  (19, 17, 52, 19, 'Reprovada em Administração Financeira (4,1). Cursará a disciplina em dependência em 2026.2 para concluir o curso.', '2026-07-09 15:30:00'),  -- Sabrina Lopes
+  (20, 17, 54, 19, 'Desistente desde abril, com a matrícula encerrada. Sem avaliação final.', '2026-07-09 15:40:00'),  -- Elaine Cordeiro
+  (21, 17, 67, 20, 'Aprovada. Média de Contabilidade Básica retificada de 5,4 para 6,0, considerando a evolução nas listas.', '2026-07-09 15:55:00'),  -- Rafaela Machado
+  (22, 17, 64, 20, 'Aprovado. Abonadas 2 horas-aula de Comunicação Empresarial (luto).', '2026-07-09 16:05:00'),  -- Bruno Marques
+  (23, 5, 37, 4, 'Reprovada em Eletrônica Digital (4,4). Promovida à 2ª fase com dependência em Eletrônica Digital.', '2026-07-10 14:20:00'),  -- Beatriz Oliveira
+  (24, 5, 40, 4, 'Aprovado. Abonadas 4 horas-aula de Matemática Aplicada (serviço militar).', '2026-07-10 14:30:00'),  -- Pedro Henrique Dias
+  (25, 5, 34, 16, 'Aprovado. Abonadas 6 horas-aula de Hidráulica e Pneumática (atestado médico).', '2026-07-10 14:45:00'),  -- João Victor Prado
+  (26, 19, 75, 21, 'Aprovado pelo conselho: média de Anatomia retificada de 5,0 para 6,0. Segue em acompanhamento com o NAE em 2026.2.', '2026-07-13 10:20:00'),  -- Wesley Tavares
+  (27, 19, 71, 21, 'Aprovado. Atenção à frequência em Anatomia na próxima fase.', '2026-07-13 10:35:00'),  -- Samuel Pacheco
+  (28, 19, 73, 21, 'Aprovado. Abonadas 4 horas-aula de Anatomia (representação discente no colegiado).', '2026-07-13 10:45:00'),  -- Rogério Vasconcelos
+  (29, 10, 63, 11, 'Aprovada.', '2026-12-02 14:15:00'),  -- Mariana Freitas
+  (30, 10, 66, 11, 'Aprovado. Abonadas 8 horas-aula de Gestão de Pessoas (atestado médico).', '2026-12-02 14:25:00'),  -- Gustavo Nogueira
+  (31, 10, 65, 11, 'Aprovada. Média de Administração Financeira retificada de 5,7 para 6,0.', '2026-12-02 14:40:00'),  -- Gabriela Fernandes
+  (32, 10, 68, 11, 'Aprovado.', '2026-12-02 14:50:00');  -- Tiago Rangel
+
+INSERT IGNORE INTO conselhos_abonos (id, conselho_id, nota_frequencia_id, horas, tipo, fundamentacao, usuario_id, data_registro) VALUES
+  (1, 4, 73, 6, 'Atestado Médico', 'Atestado de 3 dias (procedimento cirúrgico) entregue à coordenação.', 3, '2026-07-08 09:40:00'),  -- Maria Eduarda Oliveira · Banco de Dados
+  (2, 17, 116, 2, 'Luto', 'Falecimento do avô; certidão de óbito entregue à secretaria.', 6, '2026-07-09 16:02:00'),  -- Bruno Marques · Comunicação Empresarial
+  (3, 5, 100, 4, 'Serviço Militar', 'Convocação para apresentação ao Tiro de Guerra.', 5, '2026-07-10 14:28:00'),  -- Pedro Henrique Dias · Matemática Aplicada
+  (4, 5, 111, 6, 'Atestado Médico', 'Atestado de 3 dias (fratura no punho).', 5, '2026-07-10 14:42:00'),  -- João Victor Prado · Hidráulica e Pneumática
+  (5, 19, 143, 4, 'Representação Discente', 'Reuniões do colegiado do curso como representante discente.', 7, '2026-07-13 10:42:00'),  -- Rogério Vasconcelos · Anatomia e Fisiologia Humana
+  (6, 10, 261, 8, 'Atestado Médico', 'Atestado de 4 dias após cirurgia.', 6, '2026-12-02 14:22:00');  -- Gustavo Nogueira · Gestão de Pessoas
+
+INSERT IGNORE INTO conselhos_retificacoes (id, conselho_id, nota_frequencia_id, media_retificada, usuario_id, data_registro) VALUES
+  (1, 15, 41,  6.00, 6, '2025-12-11 15:18:00'),  -- Fábio Rezende · Contabilidade Básica: 5.8 → 6.0
+  (2, 2,  11,  6.00, 3, '2025-12-12 09:48:00'),  -- Fernanda Costa Lima · Algoritmos e Programação: 5.8 → 6.0
+  (3, 4,  75,  6.00, 3, '2026-07-08 10:03:00'),  -- Lucas Mendes Costa · Banco de Dados: 5.6 → 6.0
+  (4, 4,  70,  6.00, 3, '2026-07-08 10:10:00'),  -- João Pedro Silva · Programação Web: 5.5 → 6.0
+  (5, 4,  66,  6.00, 3, '2026-07-08 10:18:00'),  -- Ester Machado · Matemática Aplicada à Computação: 5.6 → 6.0
+  (6, 17, 121, 6.00, 6, '2026-07-09 15:52:00'),  -- Rafaela Machado · Contabilidade Básica: 5.4 → 6.0
+  (7, 19, 147, 6.00, 7, '2026-07-13 10:17:00'),  -- Wesley Tavares · Anatomia e Fisiologia Humana: 5.0 → 6.0
+  (8, 10, 260, 6.00, 6, '2026-12-02 14:38:00');  -- Gabriela Fernandes · Administração Financeira: 5.7 → 6.0
+
+-- =====================================================================
+-- 8. ATENDIMENTOS (NAE)
+-- =====================================================================
+
+INSERT IGNORE INTO atendimentos (id, aluno_id, turma_id, servidor_id, data_atendimento, motivo, forma_contato, relato) VALUES
+  (1, 35, 15, 16, '2025-11-04 10:30:00', 'Fatores Familiares', 'Encaminhado pelo Conselho de Classe', 'O pai está desempregado e o aluno pensa em trabalhar em turno integral. Apresentadas as regras do trancamento e do auxílio permanência.'),  -- Kauã Ferraz
+  (2, 11, 3, 16, '2026-05-06 11:00:00', 'Fatores Familiares', 'Encaminhado pelo Conselho de Classe', 'Relata que cuida do irmão mais novo no contraturno e chega atrasado ou falta quando a mãe trabalha. Orientado sobre a creche municipal.'),  -- Lucas Mendes Costa
+  (3, 54, 19, 16, '2026-05-08 14:00:00', 'Outro', 'Busca Ativa pelo NAE', 'Contato por telefone: a aluna começou um curso de outra área e não pretende voltar. Orientada a formalizar a desistência na secretaria.'),  -- Elaine Cordeiro
+  (4, 75, 21, 22, '2026-05-14 10:00:00', 'Dificuldade de Aprendizagem', 'Encaminhado pelo Conselho de Classe', 'Trabalha à noite e chega cansado às aulas da manhã. Montado um plano de estudos semanal para Anatomia.'),  -- Wesley Tavares
+  (5, 16, 2, 15, '2026-05-20 09:00:00', 'Questões Emocionais', 'Encaminhado pelo Professor', 'Ansiedade em apresentações e trabalhos em grupo. Combinados atendimentos semanais até o fim do semestre.'),  -- Camila Dias Santos
+  (6, 21, 2, 14, '2026-05-27 13:30:00', 'Dificuldade de Aprendizagem', 'Encaminhado pelo Professor', 'Dificuldade com funções e gráficos. Encaminhada à recuperação paralela de Matemática às quintas-feiras.'),  -- Ester Machado
+  (7, 26, 5, 17, '2026-08-12 10:00:00', 'Outro', 'Demanda Espontânea', 'Pediu apoio de intérprete também nas aulas de laboratório. Levado à coordenação do curso.'),  -- Guilherme Castro
+  (8, 11, 7, 16, '2026-09-02 14:00:00', 'Fatores Familiares', 'Busca Ativa pelo NAE', 'Retorno do acompanhamento: o irmão está na creche e o aluno voltou a frequentar todos os dias.'),  -- Lucas Mendes Costa
+  (9, 75, 22, 22, '2026-09-10 10:00:00', 'Dificuldade de Aprendizagem', 'Busca Ativa pelo NAE', 'Retorno do acompanhamento: as notas voltaram a cair em Farmacologia. Combinados encontros quinzenais até o fim do semestre.'),  -- Wesley Tavares
+  (10, 45, 8, 14, '2026-09-16 13:30:00', 'Indisciplina', 'Encaminhado pelo Professor', 'Discussão com um colega durante a aula prática de Eletrônica. Conversa de mediação com os dois alunos.'),  -- Enzo Gabriel Ramos
+  (11, 19, 6, 16, '2026-09-22 16:00:00', 'Fatores Familiares', 'Busca Ativa pelo NAE', 'A família vai se mudar de cidade em outubro. A aluna pretende trancar a matrícula e voltar em 2027.'),  -- Bruna Teixeira
+  (12, 85, 23, 23, '2026-09-24 18:40:00', 'Outro', 'Demanda Espontânea', 'Como representante da turma, relatou que metade dos colegas chega atrasada à primeira aula por causa do trabalho.'),  -- Rosana Figueiredo
+  (13, 18, 6, 15, '2026-10-08 15:30:00', 'Questões Emocionais', 'Demanda Espontânea', 'Crises de ansiedade na semana de provas. Orientada sobre técnicas de respiração e organização dos estudos.'),  -- Larissa Fernandes
+  (14, 69, 11, 16, '2026-10-22 18:00:00', 'Fatores Familiares', 'Encaminhado pelo Conselho de Classe', 'A mãe está internada e a aluna passa parte das noites no hospital. Orientada sobre a justificativa de faltas por acompanhamento familiar.'),  -- Viviane Sales
+  (15, 39, 9, 16, '2026-10-27 18:30:00', 'Outro', 'Encaminhado pelo Conselho de Classe', 'Conflito entre o trabalho e o horário das aulas. Documentação do auxílio permanência conferida.'),  -- Amanda Martins
+  (16, 67, 11, 14, '2026-10-29 10:00:00', 'Dificuldade de Aprendizagem', 'Encaminhado pela Coordenação', 'Dificuldade em interpretar os enunciados das provas. Sugerido acompanhamento com a pedagoga até o fim do semestre.'),  -- Rafaela Machado
+  (17, 49, 8, 14, '2026-10-30 15:00:00', 'Dificuldade de Aprendizagem', 'Encaminhado pelo Conselho de Classe', 'Diz que não entende as listas de Eletrônica Digital e tem vergonha de perguntar. Reforçada a importância da monitoria.'),  -- Bernardo Siqueira
+  (18, 45, 8, 14, '2026-11-04 13:30:00', 'Indisciplina', 'Encaminhado pela Coordenação', 'Segunda ocorrência no semestre: saiu da aula sem autorização após discussão com o professor. Família comunicada.'),  -- Enzo Gabriel Ramos
+  (19, 88, 23, 16, '2026-11-05 18:30:00', 'Fatores Familiares', 'Encaminhado pelo Conselho de Classe', 'Trabalha até as 18h30 em outro bairro e depende de dois ônibus. Entregou a declaração do horário de trabalho.'),  -- Fabiana Rocha
+  (20, 58, 10, 4, '2026-11-10 11:00:00', 'Fatores Familiares', 'Busca Ativa pelo NAE', 'Contato com a mãe: a aluna começou a trabalhar no horário das aulas. Conversa com a aluna agendada para a próxima semana.'),  -- Laura Cardoso
+  (21, 71, 22, 22, '2026-11-18 09:00:00', 'Dificuldade de Aprendizagem', 'Encaminhado pela Coordenação', 'Dificuldade em memorizar as classes de medicamentos. Indicado o grupo de estudos de Farmacologia às quartas.');  -- Samuel Pacheco
+
+-- =====================================================================
+-- 9. AUDITORIA
+-- Registros de exemplo para a tela de logs: login e logout, logins recusados,
+-- importações (concluídas e recusadas), criação e início de conselho.
+-- =====================================================================
+
+INSERT IGNORE INTO logs_auditoria (id_log, usuario_id, acao, tabela_afetada, registro_id, dados_anteriores, dados_novos, data_hora, endereco_ip, user_agent) VALUES
+  (1, 3, 'IMPORTAR_RECUSA', 'importacoes', 'conselho', NULL, '{"arquivo":"notas-tds-2026-2.xlsx","etapa":"previa","motivo":"Formato inválido","detalhes":["Envie a planilha em .csv (no Excel: Salvar como > CSV)"]}', '2026-11-20 10:12:31', '10.0.12.34', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (2, 3, 'IMPORTAR', 'importacoes', 'conselho', NULL, '{"arquivo":"mapa-conselho-tds-2026-2.csv","contexto":{"curso":"Técnico em Desenvolvimento de Sistemas","ano":"2026","semestre":"2"},"linhas":{"total":39,"importadas":39,"ignoradas":0},"resumo":{"periodos":{"novos":0,"atualizados":0,"inalterados":1},"cursos":{"novos":0,"atualizados":0,"inalterados":1},"alunos":{"novos":5,"atualizados":1,"inalterados":13},"turmas":{"novos":3,"atualizados":0,"inalterados":0},"matriculas":{"novos":20,"atualizados":0,"inalterados":0},"disciplinas":{"novos":0,"atualizados":0,"inalterados":6},"diarios":{"novos":6,"atualizados":0,"inalterados":0},"notas":{"novos":39,"atualizados":0,"inalterados":0}}}', '2026-11-20 10:16:45', '10.0.12.34', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (3, 5, 'LOGIN', 'usuarios', '5', NULL, NULL, '2026-11-21 08:35:02', '10.0.13.18', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (4, 5, 'IMPORTAR', 'importacoes', 'conselho', NULL, '{"arquivo":"mapa-conselho-mec-2026-2.csv","contexto":{"curso":"Técnico em Mecatrônica","ano":"2026","semestre":"2"},"linhas":{"total":41,"importadas":39,"ignoradas":2},"resumo":{"periodos":{"novos":0,"atualizados":0,"inalterados":1},"cursos":{"novos":0,"atualizados":0,"inalterados":1},"alunos":{"novos":8,"atualizados":2,"inalterados":10},"turmas":{"novos":3,"atualizados":0,"inalterados":0},"matriculas":{"novos":21,"atualizados":0,"inalterados":0},"disciplinas":{"novos":0,"atualizados":0,"inalterados":6},"diarios":{"novos":6,"atualizados":0,"inalterados":0},"notas":{"novos":39,"atualizados":0,"inalterados":0}}}', '2026-11-21 08:41:37', '10.0.13.18', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (5, 7, 'LOGIN', 'usuarios', '7', NULL, NULL, '2026-11-24 16:00:44', '10.0.16.9', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (6, 7, 'IMPORTAR_RECUSA', 'importacoes', 'conselho', NULL, '{"arquivo":"notas-enfermagem-2026-2.csv","etapa":"previa","motivo":"Planilha fora do modelo esperado","detalhes":["Coluna \\"Matrícula\\" não encontrada. Colunas esperadas: Período, Matrícula, Nome discente, Situação, Código, Nome, Nota, Frequência Consolidada, Percentual de Infrequência (parcial), ANP - Não participação"]}', '2026-11-24 16:05:12', '10.0.16.9', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (7, NULL, 'LOGIN_FALHA', 'usuarios', NULL, NULL, '{"email":"aluno.teste@gmail.com","motivo":"E-mail não cadastrado"}', '2026-11-26 07:58:20', '10.0.20.45', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (8, 5, 'INSERT', 'conselhos_lista', '22', NULL, '{"id":22,"nome":"Conselho Intermediário — Mecatrônica 3ª Fase 2026.2","tipo":1,"status":"em_andamento","conselho_origem_id":null,"data_criacao":"2026-11-27T13:30:00.000Z","data_realizacao":null,"turmaIds":[17],"servidores":[{"usuarioId":5,"presente":null},{"usuarioId":19,"presente":null},{"usuarioId":23,"presente":null},{"usuarioId":14,"presente":null}]}', '2026-11-27 13:30:00', '10.0.13.18', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (9, 3, 'LOGIN', 'usuarios', '3', NULL, NULL, '2026-12-02 08:55:12', '10.0.12.34', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (10, 2, 'LOGIN_FALHA', 'usuarios', '2', NULL, '{"email":"professor@ifsc.edu.br","motivo":"Senha incorreta"}', '2026-12-02 09:02:40', '10.0.15.7', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (11, 18, 'LOGIN_FALHA', 'usuarios', '18', NULL, '{"email":"ricardo.alves@ifsc.edu.br","motivo":"Usuário sem senha cadastrada"}', '2026-12-02 11:20:05', '10.0.9.21', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (12, 3, 'LOGOUT', 'usuarios', '3', NULL, NULL, '2026-12-02 12:10:05', '10.0.12.34', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (13, 6, 'LOGIN', 'usuarios', '6', NULL, NULL, '2026-12-02 13:52:18', '10.0.14.3', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'),
+  (14, 6, 'UPDATE', 'conselhos_lista', '10', '{"id":10,"nome":"Conselho Final — Administração 2026.2","tipo":2,"status":"agendado","conselho_origem_id":9,"data_criacao":"2026-10-22T09:30:00.000Z","data_realizacao":"2026-12-02T14:00:00.000Z","turmaIds":[10,11],"servidores":[{"usuarioId":6,"presente":null},{"usuarioId":10,"presente":null},{"usuarioId":13,"presente":null},{"usuarioId":4,"presente":null},{"usuarioId":16,"presente":null}]}', '{"id":10,"nome":"Conselho Final — Administração 2026.2","tipo":2,"status":"em_andamento","conselho_origem_id":9,"data_criacao":"2026-10-22T09:30:00.000Z","data_realizacao":"2026-12-02T14:00:00.000Z","turmaIds":[10,11],"servidores":[{"usuarioId":6,"presente":null},{"usuarioId":10,"presente":null},{"usuarioId":13,"presente":null},{"usuarioId":4,"presente":null},{"usuarioId":16,"presente":null}]}', '2026-12-02 14:01:10', '10.0.14.3', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36');

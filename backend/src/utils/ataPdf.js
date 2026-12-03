@@ -1,11 +1,5 @@
 const PDFDocument = require('pdfkit');
 
-// Layout das atas oficiais do IFSC (ex.: Ata da 3ª Reunião Ordinária do Colegiado do Câmpus Lages):
-// cabeçalho com Data/Horário/Local e paginação em todas as páginas, título centralizado, quadro de
-// participantes, "Definições" com a frase de abertura, pauta numerada, seções numeradas com
-// subseções em romanos, encerramento padrão e assinaturas.
-
-// Nome da instituição no cabeçalho das atas (troque aqui se o sistema for usado em outra instituição).
 const INSTITUICAO = 'INSTITUTO FEDERAL DE SANTA CATARINA';
 const TIPOS = { 1: 'Intermediário', 2: 'Final' };
 const GRAVIDADES = { 'nao-urgente': 'não urgente', urgente: 'urgente', critica: 'crítica' };

@@ -4,10 +4,12 @@ import { getToken, clearSession, SESSION_EXPIRED_EVENT } from "./session";
 // Erro de requisição com o status HTTP, para quem precisa tratar casos específicos (ex.: 403).
 export class HttpError extends Error {
   status: number;
+  details: string[];
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, details: string[] = []) {
     super(message);
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -24,7 +26,8 @@ export async function request<T>(baseUrl: string, path: string, config?: Request
     const details = Array.isArray(body?.details) ? `: ${body.details.join("; ")}` : "";
     throw new HttpError(
       `${body?.message || `Erro na requisição ${path}: ${response.statusText}`}${details}`,
-      response.status
+      response.status,
+      Array.isArray(body?.details) ? body.details : []
     );
   }
 
