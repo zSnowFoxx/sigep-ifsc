@@ -15,7 +15,7 @@ export const navItems: NavItem[] = [
   { icon: ClipboardList, label: "Conselhos de Classe", active: false },
   { icon: Users, label: "Atendimentos (NAE)", active: false },
   { icon: Send, label: "Encaminhamentos", active: false },
-  { icon: Upload, label: "Importar Dados (SIGAA/Planilha)", active: false },
+  { icon: Upload, label: "Importar Dados", active: false },
   { icon: Database, label: "Cadastros", active: false },
   { icon: ShieldCheck, label: "Logs de Auditoria", active: false, auditoria: true },
 ];

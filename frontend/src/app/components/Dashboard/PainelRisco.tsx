@@ -107,6 +107,9 @@ export default function PainelRisco({
                 } else if (mediaVal < 7) {
                   mediaColorClass = "text-amber-500";
                   mediaIcon = <span className="ml-1.5 text-xs text-amber-500" title="Abaixo ou igual a 7 (Atenção)">▼</span>;
+                } else if (mediaVal >= 7) {
+                  mediaColorClass = "text-green-500";
+                  mediaIcon = <span className="ml-1.5 text-xs text-green-500" title="Acima de 7 (Normal)">▲</span>;
                 }
               }
 
@@ -116,12 +119,15 @@ export default function PainelRisco({
               let freqIcon = null;
 
               if (typeof freqVal === "number") {
-                if (freqVal > 15 && freqVal < 20) {
+                if (freqVal <= 15) {
+                  freqColorClass = "text-green-500";
+                  freqIcon = <span className="ml-1.5 text-xs text-green-500" title="Abaixo de 15%">▼</span>;
+                } else if (freqVal > 15 && freqVal < 20) {
                   freqColorClass = "text-amber-500";
-                  freqIcon = <span className="ml-1.5 text-xs text-amber-500" title="Abaixo de 15%">▼</span>;
+                  freqIcon = <span className="ml-1.5 text-xs text-amber-500" title="Acima de 15%">▲</span>;
                 } else if (freqVal >= 20) {
                   freqColorClass = "text-red-600";
-                  freqIcon = <span className="ml-1.5 text-xs text-red-500" title="Abaixo de 20%">▼</span>;
+                  freqIcon = <span className="ml-1.5 text-xs text-red-500" title="Acima de 20%">▲</span>;
                 }
               }
 

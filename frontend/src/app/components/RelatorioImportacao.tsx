@@ -89,7 +89,7 @@ export default function RelatorioImportacao({ relatorio, recusa, onConfirmar, on
         {recusa.detalhes.length > 0 && (
           <ul className="list-disc pl-5 space-y-0.5">
             {recusa.detalhes.map((d, i) => (
-              <li key={i} className="text-xs text-red-700 break-words">{d}</li>
+              <li key={i} className="text-xs text-red-700 wrap-break-word">{d}</li>
             ))}
           </ul>
         )}
@@ -216,7 +216,7 @@ export default function RelatorioImportacao({ relatorio, recusa, onConfirmar, on
                 return (
                   <li key={i} className="px-3 py-1.5 flex items-start gap-2 text-xs" style={{ background: estilo.fundo }}>
                     <Icone size={12} className="shrink-0 mt-0.5" style={{ color: estilo.cor }} />
-                    <span className="min-w-0 break-words" style={{ color: estilo.cor }}>
+                    <span className="min-w-0 wrap-break-word" style={{ color: estilo.cor }}>
                       {o.linha ? <strong className="font-mono">L{o.linha}: </strong> : null}
                       {o.mensagem}
                     </span>
