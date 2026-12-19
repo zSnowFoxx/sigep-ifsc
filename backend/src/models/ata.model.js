@@ -1,7 +1,34 @@
+const crypto = require('crypto');
+
 const pool = require('../config/database');
 const demandaModel = require('./conselhoDemanda.model');
 const deliberacaoModel = require('./deliberacao.model');
 const dashboardModel = require('./dashboard.model');
+const ataAssinaturaModel = require('./ataAssinatura.model');
+
+// A tabela também está em tests/database/schema.sql; é criada na primeira chamada para o deploy
+// não depender de rodar o script antes.
+let tabelaPronta = null;
+function garantirTabela() {
+  tabelaPronta ??= pool
+    .query(
+      `CREATE TABLE IF NOT EXISTS conselhos_atas (
+         conselho_id    INT UNSIGNED NOT NULL,
+         dados_snapshot JSON         NOT NULL,
+         hash_sha256    CHAR(64)     NOT NULL,
+         gerada_em      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         gerada_por     INT UNSIGNED NULL,
+         PRIMARY KEY (conselho_id),
+         CONSTRAINT fk_conselhos_atas_conselho FOREIGN KEY (conselho_id) REFERENCES conselhos_lista (id) ON DELETE CASCADE,
+         CONSTRAINT fk_conselhos_atas_usuario  FOREIGN KEY (gerada_por)  REFERENCES usuarios (id) ON DELETE SET NULL
+       )`
+    )
+    .catch((error) => {
+      tabelaPronta = null;
+      throw error;
+    });
+  return tabelaPronta;
+}
 
 // Busca com lista de ids; lista vazia não vai ao banco (IN () é inválido).
 async function consultaPorIds(sql, ids) {
@@ -14,15 +41,23 @@ async function consultaPorIds(sql, ids) {
 
 const indexarPorId = (rows) => new Map(rows.map((row) => [row.id, row]));
 
-// Dados da ata de um conselho. Registros docentes e atendimentos do NAE ficam de fora:
-// são registros individuais e sigilosos.
-async function findDadosAta(conselho) {
+// Normaliza coluna DATE para "YYYY-MM-DD" antes de congelar no JSON, evitando deslocamento de fuso.
+function normalizarDataPura(valor) {
+  if (!valor) return null;
+  if (typeof valor === 'string') return valor.slice(0, 10);
+  const d = new Date(valor);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Dados da ata de um conselho a partir das tabelas atuais. Registros docentes e atendimentos do NAE
+// ficam de fora: são registros individuais e sigilosos.
+async function findDadosAta(conselho, { responsavelId = null, encerramento = null } = {}) {
   const conselhoId = conselho.id;
 
   const [turmas, servidores, demandas, deliberacoes, retificacoes, abonos] = await Promise.all([
     consultaPorIds('SELECT id, nome FROM turmas WHERE id IN (?)', conselho.turmaIds),
     consultaPorIds(
-      `SELECT u.id, u.nome, p.nome AS cargo
+      `SELECT u.id, u.siape, u.nome, p.nome AS cargo
        FROM usuarios u
        LEFT JOIN perfis p ON p.id = u.perfil_id
        WHERE u.id IN (?)`,
@@ -116,6 +151,18 @@ async function findDadosAta(conselho) {
     findNumeroAta(conselho)
   ]);
 
+  // No momento do encerramento o middleware de auditoria ainda não gravou o log de status "encerrado":
+  // preenchemos o encerramento e o responsável diretamente para ficarem congelados na ata.
+  if (!registro.encerramento && encerramento) {
+    registro.encerramento = encerramento;
+  }
+  if (!registro.responsavel && responsavelId) {
+    const [rows] = await pool.query('SELECT id, nome FROM usuarios WHERE id = ?', [responsavelId]);
+    if (rows[0]) {
+      registro.responsavel = { id: rows[0].id, nome: rows[0].nome };
+    }
+  }
+
   return {
     conselho,
     registro,
@@ -133,6 +180,93 @@ async function findDadosAta(conselho) {
     matriculados: new Map(matriculados.map((m) => [m.turma_id, m.total])),
     riscosPorTurma
   };
+}
+
+// Converte os Maps de findDadosAta em estruturas serializáveis para gravação em JSON.
+// assinaturas nunca entram no snapshot: elas são anexadas depois, sem alterar o hash da ata.
+function serializarSnapshot(dados) {
+  const { assinaturas: _omit, ...conselhoSemAssinaturas } = dados.conselho;
+  return {
+    conselho: conselhoSemAssinaturas,
+    registro: dados.registro,
+    encaminhamentos: dados.encaminhamentos.map((e) => ({ ...e, prazo: normalizarDataPura(e.prazo) })),
+    numeroAta: dados.numeroAta,
+    campus: dados.campus,
+    turmas: [...dados.turmas.values()],
+    servidores: [...dados.servidores.values()],
+    alunos: [...dados.alunos.values()],
+    demandas: dados.demandas,
+    deliberacoes: dados.deliberacoes,
+    retificacoes: dados.retificacoes,
+    abonos: dados.abonos,
+    coordenacao: dados.coordenacao,
+    matriculados: [...dados.matriculados.entries()],
+    riscosPorTurma: [...dados.riscosPorTurma.entries()]
+  };
+}
+
+function hidratarSnapshot(row) {
+  const bruto = typeof row.dados_snapshot === 'string' ? JSON.parse(row.dados_snapshot) : row.dados_snapshot;
+  return {
+    conselho: bruto.conselho,
+    registro: bruto.registro ?? {},
+    encaminhamentos: bruto.encaminhamentos ?? [],
+    numeroAta: bruto.numeroAta ?? null,
+    campus: bruto.campus ?? null,
+    turmas: indexarPorId(bruto.turmas ?? []),
+    servidores: indexarPorId(bruto.servidores ?? []),
+    alunos: indexarPorId(bruto.alunos ?? []),
+    demandas: bruto.demandas ?? [],
+    deliberacoes: bruto.deliberacoes ?? [],
+    retificacoes: bruto.retificacoes ?? [],
+    abonos: bruto.abonos ?? [],
+    coordenacao: bruto.coordenacao ?? [],
+    matriculados: new Map(bruto.matriculados ?? []),
+    riscosPorTurma: new Map(bruto.riscosPorTurma ?? []),
+    hashDocumento: row.hash_sha256,
+    geradaEm: row.gerada_em
+  };
+}
+
+async function findSnapshotByConselho(conselhoId) {
+  await garantirTabela();
+  const [rows] = await pool.query(
+    'SELECT conselho_id, dados_snapshot, hash_sha256, gerada_em, gerada_por FROM conselhos_atas WHERE conselho_id = ?',
+    [conselhoId]
+  );
+  return rows[0] ? hidratarSnapshot(rows[0]) : null;
+}
+
+// Congela os dados da ata em JSON e calcula o hash SHA-256. Idempotente: se já existir snapshot
+// para o conselho, devolve o existente sem sobrescrever.
+async function congelarAta(conselho, { responsavelId = null } = {}) {
+  const existente = await findSnapshotByConselho(conselho.id);
+  if (existente) {
+    return existente;
+  }
+
+  const dados = await findDadosAta(conselho, { responsavelId, encerramento: new Date().toISOString() });
+  const json = JSON.stringify(serializarSnapshot(dados));
+  const hashSha256 = crypto.createHash('sha256').update(json).digest('hex');
+
+  await garantirTabela();
+  await pool.query(
+    `INSERT IGNORE INTO conselhos_atas (conselho_id, dados_snapshot, hash_sha256, gerada_por)
+     VALUES (?, ?, ?, ?)`,
+    [conselho.id, json, hashSha256, responsavelId]
+  );
+
+  return findSnapshotByConselho(conselho.id);
+}
+
+// Dados completos para emissão do PDF e tela de assinaturas: snapshot congelado + assinaturas atuais.
+// Conselhos encerrados antes do recurso de snapshot são congelados na primeira consulta.
+async function obterDadosAtaParaEmissao(conselho) {
+  const [snapshot, assinaturas] = await Promise.all([
+    congelarAta(conselho),
+    ataAssinaturaModel.findByConselho(conselho.id)
+  ]);
+  return { ...snapshot, assinaturas };
 }
 
 // Início e encerramento da reunião, pelo log de auditoria: o primeiro registro com status
@@ -186,4 +320,11 @@ async function findNumeroAta(conselho) {
   return posicao === -1 ? null : posicao + 1;
 }
 
-module.exports = { findDadosAta };
+module.exports = {
+  findDadosAta,
+  serializarSnapshot,
+  hidratarSnapshot,
+  findSnapshotByConselho,
+  congelarAta,
+  obterDadosAtaParaEmissao
+};

@@ -7,6 +7,8 @@ import type {
   AbonoApi,
   AcompanhamentoApi,
   Aluno,
+  AssinaturaAtaCriada,
+  AtaAssinaturasStatus,
   Conselho,
   ConselhoDemanda,
   ConselhoPayload,
@@ -44,6 +46,7 @@ export interface CursoRef {
 export interface ServidorRef {
   id: number;
   nome: string;
+  siape?: string;
 }
 
 export interface ConselhoRefs {
@@ -116,10 +119,20 @@ export function toReuniaoAberta(conselho: Conselho, refs: ConselhoRefs): Reuniao
     docentes: conselho.servidores.length,
     rascunho: conselho.status === "em_andamento",
     turmas: nomesTurmas(conselho, refs),
+    modalidade: conselho.modalidade ?? null,
+    local: conselho.local ?? null,
+    linkReuniao: conselho.link_reuniao ?? null,
   };
 }
 
-export function toReuniaoRealizada(conselho: Conselho): ReuniaoRealizada {
+export function toReuniaoRealizada(
+  conselho: Conselho,
+  usuarioLogadoId: number | null = null
+): ReuniaoRealizada {
+  const presentes = conselho.servidores.filter((s) => s.presente === true);
+  const assinaturas = conselho.assinaturas ?? [];
+  const presentesIds = new Set(presentes.map((s) => s.usuarioId));
+  const assinadasPresentes = assinaturas.filter((a) => presentesIds.has(a.usuarioId));
   return {
     id: conselho.id,
     titulo: conselho.nome,
@@ -127,6 +140,11 @@ export function toReuniaoRealizada(conselho: Conselho): ReuniaoRealizada {
     curso: "",
     data: formatData(conselho.data_realizacao ?? conselho.data_criacao),
     docentes: conselho.servidores.length,
+    presentesCount: presentes.length,
+    assinaturasCount: assinadasPresentes.length,
+    usuarioPodeAssinar: usuarioLogadoId !== null && presentesIds.has(usuarioLogadoId),
+    usuarioJaAssinou:
+      usuarioLogadoId !== null && assinaturas.some((a) => a.usuarioId === usuarioLogadoId),
   };
 }
 
@@ -135,7 +153,7 @@ export function toReuniaoRealizada(conselho: Conselho): ReuniaoRealizada {
 // ==========================================
 
 export interface UsuarioApi { id: number; siape: string; nome: string; perfil_id: number }
-export interface AlunoApi { id: number; matricula: string; nome: string; turmaIds: number[] }
+export interface AlunoApi { id: number; matricula: string; nome: string; email?: string | null; turmaIds: number[] }
 interface MatriculaApi { id: number; aluno_id: number; turma_id: number }
 interface DiarioApi { id: number; disciplina_id: number; turma_id: number; professor_id: number | null; cargaHoraria: string | null }
 interface DisciplinaApi { id: number; nome: string; cargaHoraria: string | null }
@@ -313,6 +331,7 @@ export async function carregarConselho(conselhoId: number, referencias?: Referen
         id: a.id,
         matricula: a.matricula,
         nome: a.nome,
+        email: a.email ?? null,
         atencao: riscosDoAluno.length > 0,
         risco: riscosDoAluno.some((r) => r.fatores.includes("Risco alto de evasão")),
         turma: (turmasDoAluno.get(a.id) ?? []).map((id) => turmasPorId.get(id)?.nome).join(", "),
@@ -492,15 +511,21 @@ export const salvarPresencas = (conselhoId: number, participantes: Professor[]) 
     servidores: participantes.map((p) => ({ usuarioId: p.usuarioId, presente: p.presente })),
   });
 
-export const salvarDeliberacao = (conselhoId: number, alunoId: number, texto: string, existenteId?: number) =>
+export const salvarDeliberacao = (
+  conselhoId: number,
+  alunoId: number,
+  texto: string,
+  riscoEvasao: boolean,
+  existenteId?: number
+) =>
   existenteId
     ? backend<DeliberacaoApi>(`/conselhos/${conselhoId}/deliberacoes/${existenteId}`, {
         method: "PUT",
-        body: JSON.stringify({ alteracoesRealizadas: texto }),
+        body: JSON.stringify({ alteracoesRealizadas: texto, riscoEvasao }),
       })
     : backend<DeliberacaoApi>(`/conselhos/${conselhoId}/deliberacoes`, {
         method: "POST",
-        body: JSON.stringify({ alunoId, alteracoesRealizadas: texto }),
+        body: JSON.stringify({ alunoId, alteracoesRealizadas: texto, riscoEvasao }),
       });
 
 // ── Abono de faltas (por disciplina do aluno) ──
@@ -624,14 +649,22 @@ export async function finalizarEncaminhamento(encaminhamentoId: number, parecer:
   });
 }
 
+// ── Assinatura eletrônica da ata (após encerramento, apenas membros presentes) ──
+
+export const buscarAssinaturasAta = (conselhoId: number) =>
+  backend<AtaAssinaturasStatus>(`/conselhos/${conselhoId}/assinaturas`);
+
+export const assinarAta = (conselhoId: number, senha: string) =>
+  backend<AssinaturaAtaCriada>(`/conselhos/${conselhoId}/assinaturas`, {
+    method: "POST",
+    body: JSON.stringify({ senha }),
+  });
+
 // ── Ata em PDF (o backend só emite depois do encerramento) ──
 
-// "institucional": formato tradicional das atas do IFSC; "moderno": layout em cartões e tabelas.
-export type ModeloAta = "institucional" | "moderno";
-
-export async function baixarAta(conselhoId: number, modelo: ModeloAta = "institucional"): Promise<void> {
+export async function baixarAta(conselhoId: number): Promise<void> {
   const token = getToken();
-  const response = await fetch(`${BACKEND_URL}/conselhos/${conselhoId}/ata?modelo=${modelo}`, {
+  const response = await fetch(`${BACKEND_URL}/conselhos/${conselhoId}/ata`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
 
@@ -648,7 +681,7 @@ export async function baixarAta(conselhoId: number, modelo: ModeloAta = "institu
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
-  link.download = modelo === "moderno" ? `ata-conselho-${conselhoId}-moderna.pdf` : `ata-conselho-${conselhoId}.pdf`;
+  link.download = `ata-conselho-${conselhoId}.pdf`;
   document.body.appendChild(link);
   link.click();
   link.remove();

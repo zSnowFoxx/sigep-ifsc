@@ -1,4 +1,4 @@
-// Constantes e formatação compartilhadas pelos modelos de ata (ataPdf.js e ataPdfModerno.js).
+// Constantes e formatação da ata (ataPdfModerno.js) e do e-mail de convocação (emailConvocacao.js).
 
 const INSTITUICAO = 'INSTITUTO FEDERAL DE SANTA CATARINA';
 const TIPOS = { 1: 'Intermediário', 2: 'Final' };
@@ -56,6 +56,22 @@ const formatarHora = (valor) => {
   return `${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`;
 };
 
+// Trecho da ata sobre onde a reunião aconteceu (o link da sala virtual não entra na ata).
+// Conselhos anteriores ao cadastro do local devolvem null.
+function localDaReuniao(conselho) {
+  const local = conselho?.local?.trim();
+  switch (conselho?.modalidade) {
+    case 'presencial':
+      return local ? `tendo como local ${local}` : null;
+    case 'remoto':
+      return 'em reunião por sala virtual';
+    case 'hibrido':
+      return local ? `tendo como local ${local}, com participação também por sala virtual` : 'com participação por sala virtual';
+    default:
+      return null;
+  }
+}
+
 const formatarMedia = (valor) => (valor === null || valor === undefined ? '—' : Number(valor).toFixed(1).replace('.', ','));
 
 const unicos = (valores) => [...new Set(valores.filter(Boolean))];
@@ -77,6 +93,7 @@ module.exports = {
   formatarData,
   formatarHora,
   formatarMedia,
+  localDaReuniao,
   unicos,
   juntar
 };

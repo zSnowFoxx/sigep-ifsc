@@ -12,14 +12,17 @@ const {
   formatarHora,
   formatarMedia,
   unicos,
-  juntar
+  juntar,
+  localDaReuniao
 } = require('./ataFormatacao');
 
-// Modelo moderno da ata: layout em cartões, tabelas com cabeçalho colorido, selos de presença e
+// Ata do conselho de classe em PDF (modelo único): layout em cartões, tabelas com cabeçalho colorido, selos de presença e
 // risco e assinaturas em grade. Tudo sai preenchido com os dados do sistema; o que o sistema não
 // guarda é omitido ou aparece como "não registrado", sem campos em branco para preencher à mão.
 
-// Ver o comentário em ataPdf.js: cada fonte usada precisa do require para entrar no deploy da Vercel.
+// O pdfkit carrega as fontes padrão sob demanda (createRequire), o que o rastreador de arquivos da
+// Vercel não enxerga: sem estes requires as fontes ficam fora do deploy e nenhuma ata é gerada.
+// Ao trocar uma fonte abaixo, adicione o require correspondente.
 require('pdfkit/standard-fonts/Helvetica');
 require('pdfkit/standard-fonts/HelveticaBold');
 require('pdfkit/standard-fonts/HelveticaOblique');
@@ -352,31 +355,55 @@ function blocoDemanda(doc, demanda, nomeTurma, alunos) {
   }
 }
 
-// Assinaturas em duas colunas: linha para assinar, nome e função.
+// Assinaturas em duas colunas: selo eletrônico para quem já assinou e estado pendente para os demais.
 function assinaturas(doc, pessoas) {
-  const gap = 30;
+  const gap = 16;
   const w = (largura(doc) - gap) / 2;
-  const h = 58;
+  const h = 68;
   for (let i = 0; i < pessoas.length; i += 2) {
-    garantirEspaco(doc, h);
+    garantirEspaco(doc, h + 10);
     const y = doc.y;
     pessoas.slice(i, i + 2).forEach((p, j) => {
       const x = x0() + j * (w + gap);
-      doc.moveTo(x, y + 30).lineTo(x + w, y + 30).lineWidth(0.8).stroke(COR.texto);
-      doc.font(FONTE_NEGRITO).fontSize(9).fillColor(COR.texto);
-      doc.text(p.nome, x, y + 35, { width: w, lineBreak: false });
-      doc.font(FONTE).fontSize(8).fillColor(COR.suave);
-      doc.text(p.funcao ?? '', x, y + 47, { width: w, lineBreak: false });
+      if (p.assinatura) {
+        const dataHora = `${formatarData(p.assinatura.assinado_em)} às ${formatarHora(p.assinatura.assinado_em)}`;
+        doc.roundedRect(x, y, w, h, 5).fill(COR.primariaClara);
+        doc.rect(x, y + 6, 3, h - 12).fill(COR.primaria);
+        doc.font(FONTE_NEGRITO).fontSize(7).fillColor(COR.primariaEscura);
+        doc.text('ASSINADO ELETRONICAMENTE', x + 11, y + 8, { width: w - 18, characterSpacing: 0.4, lineBreak: false });
+        doc.font(FONTE_NEGRITO).fontSize(9).fillColor(COR.texto);
+        doc.text(p.nome, x + 11, y + 20, { width: w - 18, lineBreak: false });
+        doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
+        const subtituloPessoa = [p.siape ? `SIAPE ${p.siape}` : null, p.funcao].filter(Boolean).join(' · ');
+        doc.text(subtituloPessoa, x + 11, y + 33, { width: w - 18, lineBreak: false });
+        doc.font(FONTE).fontSize(7.5).fillColor(COR.primariaEscura);
+        doc.text(`${dataHora} · Cód. ${p.assinatura.codigo_verificacao}`, x + 11, y + 48, {
+          width: w - 18,
+          lineBreak: false
+        });
+      } else {
+        doc.roundedRect(x, y, w, h, 5).fill(COR.zebra);
+        doc.roundedRect(x, y, w, h, 5).lineWidth(0.6).stroke(COR.borda);
+        doc.font(FONTE_ITALICO).fontSize(7.5).fillColor(COR.suave);
+        doc.text('Aguardando assinatura eletrônica', x + 11, y + 9, { width: w - 18, lineBreak: false });
+        doc.moveTo(x + 11, y + 32).lineTo(x + w - 11, y + 32).lineWidth(0.6).stroke(COR.borda);
+        doc.font(FONTE_NEGRITO).fontSize(9).fillColor(COR.texto);
+        doc.text(p.nome, x + 11, y + 38, { width: w - 18, lineBreak: false });
+        doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
+        const subtituloPessoa = [p.siape ? `SIAPE ${p.siape}` : null, p.funcao].filter(Boolean).join(' · ');
+        doc.text(subtituloPessoa, x + 11, y + 51, { width: w - 18, lineBreak: false });
+      }
     });
-    doc.y = y + h;
+    doc.y = y + h + 10;
   }
   doc.x = x0();
 }
 
 // Cabeçalho e rodapé em todas as páginas, depois do conteúdo (para saber o total de páginas).
-function cabecalhoERodape(doc, { conselho, tipo, numero, dataReuniao, emissao }) {
+function cabecalhoERodape(doc, { conselho, tipo, numero, dataReuniao, emissao, hashDocumento }) {
   const range = doc.bufferedPageRange();
   const total = range.count;
+  const sufixoHash = hashDocumento ? ` · SHA-256: ${hashDocumento.slice(0, 16)}` : '';
   for (let i = range.start; i < range.start + total; i++) {
     doc.switchToPage(i);
     const margens = { ...doc.page.margins };
@@ -405,8 +432,8 @@ function cabecalhoERodape(doc, { conselho, tipo, numero, dataReuniao, emissao })
     const yRodape = doc.page.height - 40;
     doc.moveTo(x0(), yRodape - 8).lineTo(direita, yRodape - 8).lineWidth(0.5).stroke(COR.borda);
     doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
-    doc.text(`Gerada pelo SIGEP-IFSC em ${emissao}, a partir dos registros do conselho`, x0(), yRodape, {
-      width: w * 0.75,
+    doc.text(`Gerada pelo SIGEP-IFSC em ${emissao}${sufixoHash}`, x0(), yRodape, {
+      width: w * 0.78,
       lineBreak: false
     });
     doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.primariaEscura);
@@ -420,7 +447,7 @@ function cabecalhoERodape(doc, { conselho, tipo, numero, dataReuniao, emissao })
   }
 }
 
-// Monta a ata em PDF no modelo moderno, com os dados de ataModel.findDadosAta.
+// Monta a ata em PDF, com os dados de ataModel.obterDadosAtaParaEmissao.
 // O chamador faz pipe() e depois doc.end().
 function gerarAtaPdfModerno({
   conselho,
@@ -437,7 +464,9 @@ function gerarAtaPdfModerno({
   abonos,
   coordenacao,
   matriculados,
-  riscosPorTurma
+  riscosPorTurma,
+  assinaturas: assinaturasRegistradas = [],
+  hashDocumento = null
 }) {
   const tipo = TIPOS[conselho.tipo] ?? '';
   const doc = new PDFDocument({
@@ -499,6 +528,7 @@ function gerarAtaPdfModerno({
       : 'Em data não registrada no sistema',
     horaInicio ? `, às ${horaTexto(horaInicio)}` : '',
     campus ? `, no Câmpus ${campus} do Instituto Federal de Santa Catarina` : '',
+    localDaReuniao(conselho) ? `, ${localDaReuniao(conselho)}` : '',
     `, realizou-se o Conselho de Classe ${tipo.toLowerCase()} "${conselho.nome}"`,
     cursos.length > 0 ? `, do${cursos.length > 1 ? 's cursos' : ' curso'} ${juntar(cursos)}` : '',
     periodos.length > 0 ? `, referente ao período letivo ${juntar(periodos)}` : '',
@@ -698,34 +728,52 @@ function gerarAtaPdfModerno({
       'será disponibilizada para apreciação e aprovação dos membros presentes na reunião.'
   );
 
-  // Assinaturas: presidência (coordenação do curso), quem registrou a ata e os demais membros
-  // que não faltaram, sem repetir ninguém. O título vai junto da primeira linha.
-  const assinantes = [];
-  const incluidos = new Set();
-  const incluir = (id, nome, funcao) => {
-    const chave = id ?? nome;
-    if (!nome || incluidos.has(chave)) return;
-    incluidos.add(chave);
-    assinantes.push({ nome, funcao });
-  };
-  presidentes.forEach((c) => incluir(c.coordenador_id, c.coordenador, 'Presidente · Coordenação do curso'));
-  if (responsavel) incluir(responsavel.id, responsavel.nome, 'Secretário(a) · Registro da ata');
-  conselho.servidores
-    .filter((s) => s.presente !== false)
-    .forEach((s) => {
+  // Assinaturas: apenas os membros registrados como presentes (inclusive coordenador e responsável
+  // somente se estiverem com presença confirmada em conselhos_servidores).
+  const assinaturasPorUsuario = new Map(assinaturasRegistradas.map((a) => [a.usuario_id, a]));
+  const coordenadorIds = new Set(coordenacao.map((c) => c.coordenador_id).filter(Boolean));
+  const assinantes = conselho.servidores
+    .filter((s) => s.presente === true)
+    .map((s) => {
       const usuario = servidores.get(s.usuarioId);
-      incluir(s.usuarioId, usuario?.nome ?? `Servidor ${s.usuarioId}`, usuario?.cargo ?? 'Membro do conselho');
+      const registroAssinatura = assinaturasPorUsuario.get(s.usuarioId) ?? null;
+      const papel = coordenadorIds.has(s.usuarioId)
+        ? 'Presidente · Coordenação do curso'
+        : responsavel?.id === s.usuarioId
+          ? 'Secretário(a) · Registro da ata'
+          : usuario?.cargo ?? registroAssinatura?.cargo ?? 'Membro do conselho';
+      return {
+        nome: usuario?.nome ?? registroAssinatura?.nome ?? `Servidor ${s.usuarioId}`,
+        siape: usuario?.siape ?? registroAssinatura?.siape ?? null,
+        funcao: papel,
+        assinatura: registroAssinatura
+      };
     });
 
+  doc.moveDown(0.8);
+  garantirEspaco(doc, 30 + 78);
+  const totalAssinadas = assinantes.filter((a) => a.assinatura).length;
+  rotulo(
+    doc,
+    assinantes.length > 0
+      ? `Assinaturas dos membros presentes (${totalAssinadas} de ${assinantes.length})`
+      : 'Assinaturas dos membros presentes'
+  );
   if (assinantes.length > 0) {
-    doc.moveDown(0.8);
-    garantirEspaco(doc, 30 + 58);
-    rotulo(doc, 'Assinaturas');
     assinaturas(doc, assinantes);
+  } else {
+    aviso(doc, 'Nenhum membro foi registrado como presente neste conselho.');
   }
 
   const agora = new Date();
-  cabecalhoERodape(doc, { conselho, tipo, numero, dataReuniao, emissao: `${formatarData(agora)} às ${formatarHora(agora)}` });
+  cabecalhoERodape(doc, {
+    conselho,
+    tipo,
+    numero,
+    dataReuniao,
+    emissao: `${formatarData(agora)} às ${formatarHora(agora)}`,
+    hashDocumento
+  });
   return doc;
 }
 

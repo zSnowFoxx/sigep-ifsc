@@ -20,6 +20,7 @@ export interface Aluno {
   id: number;
   matricula: string;
   nome: string;
+  email?: string | null;
   // Calculados a partir das notas e frequências (mesmo critério do painel de risco); não são gravados.
   atencao: boolean;
   risco?: boolean;
@@ -123,6 +124,8 @@ export interface ConselhoDeClasseProps {
   podeGerenciar?: boolean;
   // encaminhamentos.registrar: abrir encaminhamentos e registrar relatos.
   podeEncaminhar?: boolean;
+  // importacao.executar: abrir o modal de importação de planilha.
+  onImportar?: () => void;
 }
 
 export interface ReuniaoAberta {
@@ -137,6 +140,9 @@ export interface ReuniaoAberta {
   docentes: number;
   rascunho: boolean;
   turmas: string[];
+  modalidade?: ModalidadeConselho | null;
+  local?: string | null;
+  linkReuniao?: string | null;
 }
 
 export interface ReuniaoRealizada {
@@ -147,6 +153,10 @@ export interface ReuniaoRealizada {
   data: string;
   docentes: number;
   ata?: string;
+  presentesCount: number;
+  assinaturasCount: number;
+  usuarioPodeAssinar: boolean;
+  usuarioJaAssinou: boolean;
 }
 
 export interface Participante {
@@ -181,6 +191,49 @@ export interface ConselhoServidor {
   presente: boolean | null;
 }
 
+export interface ConselhoAssinaturaResumo {
+  usuarioId: number;
+  assinadoEm: string;
+  codigoVerificacao: string;
+}
+
+export interface MembroAssinaturaAta {
+  usuarioId: number;
+  nome: string;
+  siape: string | null;
+  cargo: string | null;
+  coordenador: boolean;
+  assinado: boolean;
+  assinadoEm: string | null;
+  codigoVerificacao: string | null;
+}
+
+export interface AtaAssinaturasStatus {
+  conselhoId: number;
+  hashDocumento: string | null;
+  geradaEm: string | null;
+  totalPresentes: number;
+  totalAssinadas: number;
+  usuarioPodeAssinar: boolean;
+  usuarioJaAssinou: boolean;
+  membros: MembroAssinaturaAta[];
+}
+
+export interface AssinaturaAtaCriada {
+  id: number;
+  conselhoId: number;
+  usuarioId: number;
+  nome: string;
+  siape: string | null;
+  cargo: string | null;
+  assinadoEm: string;
+  hashDocumento: string;
+  codigoVerificacao: string;
+}
+
+// Local da reunião: presencial (sala), remoto (sala virtual) ou híbrido (os dois).
+export type ModalidadeConselho = "presencial" | "remoto" | "hibrido";
+
 export interface Conselho {
   id: number;
   nome: string;
@@ -189,8 +242,12 @@ export interface Conselho {
   conselho_origem_id: number | null;
   data_criacao: string;
   data_realizacao: string | null;
+  modalidade?: ModalidadeConselho | null;
+  local?: string | null;
+  link_reuniao?: string | null;
   turmaIds: number[];
   servidores: ConselhoServidor[];
+  assinaturas?: ConselhoAssinaturaResumo[];
 }
 
 export interface ConselhoPayload {
@@ -199,6 +256,9 @@ export interface ConselhoPayload {
   status?: StatusConselho;
   conselhoOrigemId?: number | null;
   dataRealizacao?: string | null;
+  modalidade?: ModalidadeConselho | null;
+  local?: string | null;
+  linkReuniao?: string | null;
   turmaIds?: number[];
   servidores?: { usuarioId: number; presente?: boolean | null }[];
 }
@@ -253,6 +313,7 @@ export interface DeliberacaoApi {
   aluno_id: number;
   turma_id: number;
   alteracoes_realizadas: string;
+  risco_evasao?: boolean;
   data_registro: string;
 }
 
@@ -281,11 +342,12 @@ export interface AcompanhamentoApi {
   data_registro: string;
 }
 
-export interface VizAlunoDetail { 
-  matricula: string; 
-  nome: string; 
-  turma: string; 
-  atencao: boolean; 
-  risco: boolean 
+export interface VizAlunoDetail {
+  matricula: string;
+  nome: string;
+  email?: string | null;
+  turma: string;
+  atencao: boolean;
+  risco: boolean;
 }
 

@@ -27,6 +27,9 @@ router.use('/:conselhoId/retificacoes', registro, bloquearConselhoEncerrado, req
 
 const ver = exigir('conselhos.ver');
 const gerenciar = exigir('conselhos.gerenciar');
+// Assinaturas acontecem depois do encerramento (sem bloquearConselhoEncerrado); o controller
+// exige que o usuário autenticado esteja registrado como presente neste conselho.
+router.use('/:conselhoId/assinaturas', ver, require('./ataAssinatura.routes'));
 router.get('/', ver, controller.getAll);
 router.get('/:id', ver, controller.getById);
 router.get('/:id/ata', ver, controller.ata);
