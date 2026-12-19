@@ -1,4 +1,5 @@
 const notaFrequenciaModel = require('../models/notaFrequencia.model');
+const { resolverEscopoAcademico } = require('../middlewares/acessoAluno');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation, isDuplicateEntry } = require('../utils/dbErrors');
@@ -22,15 +23,21 @@ async function saveOrBadRequest(work) {
 }
 
 const getAll = asyncHandler(async (req, res) => {
-  const notas = await notaFrequenciaModel.findAll();
+  const escopo = await resolverEscopoAcademico(req);
+  const notas = await notaFrequenciaModel.findAll(escopo);
   res.json({ success: true, data: notas });
 });
 
 const getById = asyncHandler(async (req, res) => {
+  const escopo = await resolverEscopoAcademico(req);
   const nota = await notaFrequenciaModel.findById(req.params.id);
 
   if (!nota) {
     throw new ApiError(404, 'Registro de nota/frequência não encontrado');
+  }
+
+  if (!(await notaFrequenciaModel.usuarioPodeVer(nota.id, escopo))) {
+    throw new ApiError(403, 'Você só tem acesso às notas e frequências do seu curso ou das suas disciplinas');
   }
 
   res.json({ success: true, data: nota });

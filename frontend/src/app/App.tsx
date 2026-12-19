@@ -14,24 +14,40 @@ import ImportarDados from "./pages/ImportarDados";
 import Encaminhamentos from "./pages/Encaminhamentos";
 import Logs from "./pages/Logs";
 import ManualInterativo from "./pages/ManualInterativo";
+import PreConselhoPublico from "./pages/PreConselhoPublico";
+import PreConselhoWorkspace from "./pages/PreConselhoWorkspace";
 
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import { DialogProvider } from "./components/ui/DialogProvider";
 
 import type { UserSession } from "./types/auth";
+import type { ConselhoMode } from "./types/conselho";
 import type { StudentRisk } from "./types/dashboard";
 import { fetchRiskStudents } from "./services/dashService";
 import { fetchSessionUser, logoutUser } from "./services/authService";
 import { SESSION_EXPIRED_EVENT } from "./services/session";
 
 export default function App() {
+  // Link externo anônimo de Pré-Conselho (?pre-conselho=<token>) — acessível sem login.
+  const preConselhoToken = new URLSearchParams(window.location.search).get("pre-conselho")?.trim() || null;
+  if (preConselhoToken) {
+    return (
+      <DialogProvider>
+        <PreConselhoPublico token={preConselhoToken} />
+      </DialogProvider>
+    );
+  }
+  return <AuthenticatedApp />;
+}
+
+function AuthenticatedApp() {
   const [authenticated, setAuthenticated] = useState(false);
   const [userProfile, setUserProfile] = useState<UserSession | null>(null);
   // const [loading, setLoading] = useState(true);
   const [activeNav, setActiveNav] = useState(0);
   const [conselhoMode, setConselhoMode] = useState<"list" | "workspace">("list");
-  const [conselhoTipo, setConselhoTipo] = useState<"intermediario" | "final">("intermediario");
+  const [conselhoTipo, setConselhoTipo] = useState<ConselhoMode>("intermediario");
   const [conselhoId, setConselhoId] = useState<number | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
@@ -169,6 +185,7 @@ export default function App() {
           setImportarOpen={setImportarOpen}
           setShowPerfil={setShowPerfil}
           permissoes={userProfile?.permissoes ?? []}
+          showPeriodSelector={activeNav === 0 || activeNav === 1 || activeNav === 5}
           hidden={showPerfil || (activeNav === 1 && conselhoMode === "workspace")}
         />
 
@@ -212,23 +229,38 @@ export default function App() {
                 <ConselhosLista
                   podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
                   veTodos={pode(userProfile, "conselhos.ver_todos")}
+                  selectedPeriod={selectedPeriod}
                   onEnterConselho={(tipo, id) => { setConselhoTipo(tipo); setConselhoId(id); setConselhoMode("workspace"); }}
                 />
               ) : (
                 conselhoId !== null && (
-                  <ConselhoDeClasse
-                    key={conselhoId}
-                    conselhoId={conselhoId}
-                    onBack={() => setConselhoMode("list")}
-                    mode={conselhoTipo}
-                    podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
-                    podeEncaminhar={pode(userProfile, "encaminhamentos.registrar")}
-                    onImportar={
-                      pode(userProfile, "importacao.executar")
-                        ? () => setImportarOpen(true)
-                        : undefined
-                    }
-                  />
+                  conselhoTipo === "pre_conselho" ? (
+                    <PreConselhoWorkspace
+                      key={conselhoId}
+                      conselhoId={conselhoId}
+                      onBack={() => setConselhoMode("list")}
+                      podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
+                      onAbrirConselho={(mode, id) => {
+                        setConselhoTipo(mode);
+                        setConselhoId(id);
+                        setConselhoMode("workspace");
+                      }}
+                    />
+                  ) : (
+                    <ConselhoDeClasse
+                      key={conselhoId}
+                      conselhoId={conselhoId}
+                      onBack={() => setConselhoMode("list")}
+                      mode={conselhoTipo}
+                      podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
+                      podeEncaminhar={pode(userProfile, "encaminhamentos.registrar")}
+                      onImportar={
+                        pode(userProfile, "importacao.executar")
+                          ? () => setImportarOpen(true)
+                          : undefined
+                      }
+                    />
+                  )
                 )
               )
             )}
@@ -257,6 +289,8 @@ export default function App() {
               <Cadastros
                 podeEditarCadastros={pode(userProfile, "cadastros.gerenciar")}
                 podeEditarUsuarios={pode(userProfile, "usuarios.gerenciar")}
+                podeVerTodosCursos={pode(userProfile, "alunos.ver_todos")}
+                selectedPeriod={selectedPeriod}
               />
             )}
 

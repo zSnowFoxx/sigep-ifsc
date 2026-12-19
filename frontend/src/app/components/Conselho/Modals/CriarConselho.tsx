@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarDays, ClipboardList, Clock, Flag, Layers, Play, X, Tag, UserCheck } from "lucide-react";
+import { CalendarDays, ClipboardList, Clock, Flag, Layers, Link2, Play, X, Tag, UserCheck } from "lucide-react";
 import {
   coordenadoresDasTurmas,
   pedagogicosDasTurmas,
@@ -26,9 +26,9 @@ interface CriarConselhoProps {
     nome: string;
     turmaIds: number[];
     servidorIds: number[];
-    local: ReturnType<typeof localParaPayload>;
-    // 1 = intermediário; 2 = final (cursos que fazem só o conselho final).
-    tipo: 1 | 2;
+    local: ReturnType<typeof localParaPayload> | null;
+    // 1 = intermediário; 2 = final; 3 = pré-conselho (formulário anônimo para alunos).
+    tipo: 1 | 2 | 3;
     // Só no final agendado; sem data, o conselho começa em andamento.
     dataRealizacao?: string;
   }) => Promise<void>;
@@ -49,7 +49,7 @@ export function CriarConselho({
   const [fPartOpen, setFPartOpen] = useState(false);
   const [fParticipantesExtras, setFParticipantesExtras] = useState<ServidorRef[]>([]);
   const [fLocal, setFLocal] = useState<LocalConselho>(localVazio);
-  const [fTipo, setFTipo] = useState<1 | 2>(1);
+  const [fTipo, setFTipo] = useState<1 | 2 | 3>(1);
   const [fQuando, setFQuando] = useState<"agora" | "agendar">("agora");
   const [fData, setFData] = useState("");
   const [fHora, setFHora] = useState("");
@@ -103,9 +103,10 @@ export function CriarConselho({
   const removeParticipante = (id: number) =>
     setFParticipantesExtras((prev) => prev.filter((p) => p.id !== id));
 
-  // O conselho final pode começar agora ou ser agendado; o intermediário começa ao ser criado.
+  // O conselho final pode começar agora ou ser agendado; intermediário e pré-conselho começam ao ser criados.
   const agendando = fTipo === 2 && fQuando === "agendar";
   const faltaData = agendando && (!fData || !fHora);
+  const erroLocalAtual = fTipo === 3 ? null : erroDoLocal(fLocal);
 
   const handleConfirm = async () => {
     setSaving(true);
@@ -115,7 +116,7 @@ export function CriarConselho({
         nome: fNome.trim(),
         turmaIds,
         servidorIds: participantes.map((p) => p.id),
-        local: localParaPayload(fLocal),
+        local: fTipo === 3 ? null : localParaPayload(fLocal),
         tipo: fTipo,
         dataRealizacao: agendando ? toDataRealizacao(fData, fHora) : undefined,
       });
@@ -183,8 +184,9 @@ export function CriarConselho({
             <label className="block text-xs font-semibold text-foreground mb-1.5">
               Etapa do conselho <span className="text-red-500">*</span>
             </label>
-            <div role="radiogroup" aria-label="Etapa do conselho" className="grid grid-cols-2 gap-2">
+            <div role="radiogroup" aria-label="Etapa do conselho" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {([
+                { valor: 3, rotulo: "Pré-Conselho", descricao: "Gera link externo anônimo para os estudantes responderem antes da reunião.", Icone: Link2 },
                 { valor: 1, rotulo: "Intermediário", descricao: "Acompanhamento no meio do período; o final é agendado depois.", Icone: Layers },
                 { valor: 2, rotulo: "Somente Final", descricao: "Para cursos que fazem apenas o conselho final.", Icone: Flag },
               ] as const).map(({ valor, rotulo, descricao, Icone }) => {
@@ -279,13 +281,23 @@ export function CriarConselho({
             </label>
             <p className="text-xs text-muted-foreground mb-1.5">
               Use um nome fácil para identificar este conselho depois, ex:{" "}
-              {fTipo === 2 ? '"Final TDS 2026.1"' : '"Intermediário TDS 2026.1"'}
+              {fTipo === 3
+                ? '"Pré-Conselho TDS 2026.2"'
+                : fTipo === 2
+                  ? '"Final TDS 2026.2"'
+                  : '"Intermediário TDS 2026.2"'}
             </p>
             <input
               type="text"
               value={fNome}
               onChange={(e) => setFNome(e.target.value)}
-              placeholder={fTipo === 2 ? "Ex: Conselho Final — TDS 2026.1" : "Ex: Conselho Intermediário — TDS 2026.1"}
+              placeholder={
+                fTipo === 3
+                  ? "Ex: Pré-Conselho — TDS 2026.2"
+                  : fTipo === 2
+                    ? "Ex: Conselho Final — TDS 2026.2"
+                    : "Ex: Conselho Intermediário — TDS 2026.2"
+              }
               className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
             />
           </div>
@@ -362,8 +374,8 @@ export function CriarConselho({
             )}
           </div>
 
-          {/* Local da Reunião */}
-          <LocalConselhoCampos valor={fLocal} onChange={setFLocal} />
+          {/* Local da Reunião (não se aplica ao Pré-Conselho online) */}
+          {fTipo !== 3 && <LocalConselhoCampos valor={fLocal} onChange={setFLocal} />}
 
           {/* Participantes Convocados */}
           <div className="rounded-xl border border-border overflow-hidden">
@@ -507,10 +519,10 @@ export function CriarConselho({
               fTurmas.length === 0 ||
               pendenciasPedagogicas.length > 0 ||
               faltaData ||
-              erroDoLocal(fLocal) !== null ||
+              erroLocalAtual !== null ||
               saving
             }
-            title={erroDoLocal(fLocal) ?? undefined}
+            title={erroLocalAtual ?? undefined}
             onClick={handleConfirm}
             className="flex-1 py-2.5 text-sm font-bold rounded-xl text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
             style={{

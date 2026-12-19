@@ -52,7 +52,7 @@ export function ListaFiltros({
             label: "Etapa Regulamentar",
             value: filterEtapa,
             set: onFilterEtapaChange,
-            opts: ["Intermediário", "Final"],
+            opts: ["Pré-Conselho", "Intermediário", "Final"],
           },
         ].map((f) => (
           <CustomSelect

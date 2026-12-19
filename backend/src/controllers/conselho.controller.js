@@ -1,6 +1,7 @@
 const conselhoModel = require('../models/conselho.model');
 const ataModel = require('../models/ata.model');
 const cursoPedagogicoModel = require('../models/cursoPedagogico.model');
+const preConselhoModel = require('../models/preConselho.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const gerarAtaPdf = require('../utils/ataPdfModerno');
@@ -110,8 +111,24 @@ const create = asyncHandler(async (req, res) => {
   campos.servidores = [...servidoresPorId.values()];
 
   const conselho = await saveOrBadRequest(() => conselhoModel.create(campos));
-  // Aviso no sistema (convocados e coordenação) e o e-mail de convocação de cada servidor.
-  await Promise.all([notificarConselhoCriado(conselho), enviarConvocacoes(conselho, { autorId: req.user?.id ?? null })]);
+
+  // Pré-Conselho (tipo 3): gera automaticamente o link anônimo para os estudantes responderem.
+  if (conselho.tipo === 3) {
+    await preConselhoModel.garantirLink(conselho.id);
+  } else if (campos.conselhoOrigemId) {
+    // Se este Intermediário/Final foi criado a partir de um Pré-Conselho, transfere as respostas consolidadas.
+    const origem = await conselhoModel.findById(campos.conselhoOrigemId);
+    if (origem?.tipo === 3) {
+      await preConselhoModel.transferirParaConselho(origem.id, conselho.id);
+    }
+  }
+
+  // Aviso no sistema (convocados e coordenação) e e-mail de convocação (apenas reuniões Intermediário/Final).
+  if (conselho.tipo === 3) {
+    await notificarConselhoCriado(conselho);
+  } else {
+    await Promise.all([notificarConselhoCriado(conselho), enviarConvocacoes(conselho, { autorId: req.user?.id ?? null })]);
+  }
   res.status(201).json({ success: true, data: conselho });
 });
 
@@ -141,13 +158,14 @@ const update = asyncHandler(async (req, res) => {
     ...s,
     presente: s.presente ?? presencaGravada.get(s.usuarioId) ?? null
   }));
-  if (encerrando && !servidoresFinais.some((s) => s.presente === true)) {
+  const tipoEfetivo = req.body.tipo ?? existing.tipo;
+  if (encerrando && tipoEfetivo !== 3 && !servidoresFinais.some((s) => s.presente === true)) {
     throw new ApiError(
       409,
       'Registre a presença dos participantes antes de encerrar: só os membros presentes podem assinar a ata'
     );
   }
-  if (encerrando && (req.body.tipo ?? existing.tipo) === 2) {
+  if (encerrando && tipoEfetivo === 2) {
     const pendentes = await conselhoModel.countAlunosSemParecer(existing.id);
     if (pendentes > 0) {
       throw new ApiError(
@@ -159,12 +177,16 @@ const update = asyncHandler(async (req, res) => {
 
   const conselho = await saveOrBadRequest(() => conselhoModel.update(req.params.id, pickFields(req.body)));
 
-  // Congela o snapshot JSON da ata no momento do encerramento para que alterações posteriores
-  // em notas, cadastros ou painel de risco não alterem o documento oficial nem seu hash.
+  // Pré-Conselho encerrado apenas fecha o link público de respostas.
+  // Intermediário/Final encerrado congela o snapshot JSON da ata.
   if (encerrando) {
-    await ataModel.congelarAta(conselho, { responsavelId: req.user?.id ?? null });
-    await notificarConselhoEncerrado(conselho);
-  } else {
+    if (tipoEfetivo === 3) {
+      await preConselhoModel.setLinkAtivo(conselho.id, false);
+    } else {
+      await ataModel.congelarAta(conselho, { responsavelId: req.user?.id ?? null });
+      await notificarConselhoEncerrado(conselho);
+    }
+  } else if (tipoEfetivo !== 3) {
     // Novos convocados recebem a convocação; com a data alterada, os demais recebem a nova data.
     await enviarConvocacoesDaAlteracao(existing, conselho, { autorId: req.user?.id ?? null });
   }
@@ -194,6 +216,9 @@ const ata = asyncHandler(async (req, res) => {
 
   if (!conselho) {
     throw new ApiError(404, 'Conselho não encontrado');
+  }
+  if (conselho.tipo === 3) {
+    throw new ApiError(400, 'Pré-Conselho não gera ata de reunião; utilize o relatório em PDF do Pré-Conselho');
   }
   if (conselho.status !== 'encerrado') {
     throw new ApiError(409, 'A ata só pode ser emitida depois que o conselho for encerrado');

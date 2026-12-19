@@ -6,7 +6,7 @@ const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation, isRowReferenced } = require('../utils/dbErrors');
 
 const SALT_ROUNDS = 10;
-const FK_MESSAGE = 'perfilId ou funcaoIds inválido';
+const FK_MESSAGE = 'perfilId, funcaoIds, disciplinaIds ou cursoIds inválido';
 
 const getAll = asyncHandler(async (req, res) => {
   const users = await userModel.findAll();
@@ -34,7 +34,7 @@ const getProfile = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const { siape, nome, email, senha, perfilId, funcaoIds } = req.body;
+  const { siape, nome, email, senha, perfilId, funcaoIds, disciplinaIds, cursoIds } = req.body;
 
   const existing = await userModel.findBySiape(siape);
   if (existing) {
@@ -55,7 +55,9 @@ const create = asyncHandler(async (req, res) => {
       email,
       passwordHash,
       perfilId,
-      funcaoIds
+      funcaoIds,
+      disciplinaIds,
+      cursoIds
     });
     res.status(201).json({ success: true, data: user });
   } catch (error) {
@@ -67,7 +69,7 @@ const create = asyncHandler(async (req, res) => {
 });
 
 const update = asyncHandler(async (req, res) => {
-  const { nome, email, senha, perfilId, funcaoIds } = req.body;
+  const { nome, email, senha, perfilId, funcaoIds, disciplinaIds, cursoIds } = req.body;
 
   const existing = await userModel.findBySiape(req.params.siape);
   if (!existing) {
@@ -89,7 +91,9 @@ const update = asyncHandler(async (req, res) => {
       email,
       passwordHash,
       perfilId,
-      funcaoIds
+      funcaoIds,
+      disciplinaIds,
+      cursoIds
     });
     res.json({ success: true, data: user });
   } catch (error) {

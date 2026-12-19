@@ -9,6 +9,11 @@
 const EQUIPE_PEDAGOGICA = 'Equipe Pedagógica/NAE';
 const PERMISSOES = [
   { chave: 'dashboard.ver', modulo: 'Dashboard', descricao: 'Ver o painel de risco acadêmico' },
+  {
+    chave: 'alunos.ver_todos',
+    modulo: 'Dashboard',
+    descricao: 'Ver todos os alunos, notas e indicadores do dashboard, mesmo sem coordenar o curso ou lecionar a disciplina'
+  },
 
   {
     chave: 'conselhos.ver',
@@ -121,6 +126,7 @@ const PADRAO = {
   ],
   'Equipe Pedagógica/NAE': [
     ...BASE,
+    'alunos.ver_todos',
     'conselhos.gerenciar',
     'conselhos.ver_todos',
     'encaminhamentos.ver_todos',
@@ -145,6 +151,7 @@ const PADRAO = {
 const TABELAS_SIGILOSAS = { atendimentos: 'atendimentos.ver' };
 
 const CONCESSOES = [
+  { id: 'alunos.ver_todos', chave: 'alunos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
   { id: 'conselhos.ver_todos', chave: 'conselhos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
   { id: 'encaminhamentos.ver_todos', chave: 'encaminhamentos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
   { id: 'permissoes.gerenciar:equipe', chave: 'permissoes.gerenciar', perfis: ['Equipe Pedagógica/NAE'] }

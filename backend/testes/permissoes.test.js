@@ -104,7 +104,7 @@ test('concessões batem com o PADRAO; só a Equipe Pedagógica/NAE vê todos os 
     assert.ok(CHAVES.has(c.chave), c.id);
     for (const perfil of c.perfis) assert.ok(PADRAO[perfil].includes(c.chave), `${c.id} em ${perfil}`);
   }
-  for (const chave of ['conselhos.ver_todos', 'encaminhamentos.ver_todos']) {
+  for (const chave of ['alunos.ver_todos', 'conselhos.ver_todos', 'encaminhamentos.ver_todos']) {
     const com = Object.entries(PADRAO).filter(([, chaves]) => chaves.includes(chave));
     assert.deepEqual(com.map(([perfil]) => perfil), ['Equipe Pedagógica/NAE'], chave);
   }

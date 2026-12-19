@@ -64,7 +64,7 @@ async function notificarEvento({
 }
 
 async function notificarConselhoCriado(conselho) {
-  const etapa = conselho.tipo === 2 ? 'Final' : 'Intermediário';
+  const etapa = conselho.tipo === 3 ? 'Pré-Conselho' : conselho.tipo === 2 ? 'Final' : 'Intermediário';
   const acao = conselho.status === 'agendado' ? 'agendado' : 'criado';
   const convocados = (conselho.servidores ?? []).map((s) => s.usuarioId);
   await notificarEvento({

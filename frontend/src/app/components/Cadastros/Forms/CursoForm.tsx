@@ -15,6 +15,7 @@ interface FormProps {
   servidoresOptions: string[];
   pedagogicosOptions?: string[];
   periodosList?: PeriodoOption[];
+  initialPeriodoId?: number | null;
 }
 
 export const CursoForm: React.FC<FormProps> = ({
@@ -23,9 +24,10 @@ export const CursoForm: React.FC<FormProps> = ({
   servidoresOptions,
   pedagogicosOptions = [],
   periodosList = [],
+  initialPeriodoId = null,
 }) => {
   const defaultPeriodoId =
-    periodosList.find((p) => p.ativo)?.id ?? periodosList[0]?.id ?? 0;
+    initialPeriodoId ?? periodosList.find((p) => p.ativo)?.id ?? periodosList[0]?.id ?? 0;
   const [selectedPeriodoId, setSelectedPeriodoId] = useState<number>(defaultPeriodoId);
 
   const activePeriodoId =

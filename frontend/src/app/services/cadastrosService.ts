@@ -30,14 +30,32 @@ export async function resolveFuncaoIds(nomes: string[] = [], funcoes?: Lookup[])
   );
 }
 
-// Converte o formulário (cargo e funções por nome) no payload do backend (perfilId e funcaoIds).
+// Converte o formulário (cargo, funções, disciplinas e curso por nome) no payload do backend.
 async function toUsuarioPayload(data: any, isCreate: boolean) {
-  const [perfis, funcoes] = await Promise.all([perfisService.getAll(), funcoesService.getAll()]);
+  const [perfis, funcoes, disciplinas, cursos] = await Promise.all([
+    perfisService.getAll(),
+    funcoesService.getAll(),
+    lookup("/disciplinas"),
+    lookup("/cursos"),
+  ]);
 
   const perfil = perfis.find((p) => p.nome === data.cargo);
   if (!perfil) throw new Error("Selecione um cargo/perfil válido.");
 
   const funcaoIds = await resolveFuncaoIds(data.funcoes, funcoes);
+
+  const disciplinaIds =
+    data.cargo === "Professor"
+      ? (data.disciplinas ?? [])
+          .map((nome: string) => disciplinas.find((d) => d.nome === nome)?.id)
+          .filter((id: number | undefined): id is number => Boolean(id))
+      : [];
+
+  const cursoSelecionado =
+    data.cargo === "Coordenador de Curso" && data.cursoCoord
+      ? cursos.find((c) => c.nome === data.cursoCoord)?.id
+      : undefined;
+  const cursoIds = cursoSelecionado ? [cursoSelecionado] : [];
 
   return {
     ...(isCreate && { siape: data.siape?.trim() }),
@@ -45,6 +63,8 @@ async function toUsuarioPayload(data: any, isCreate: boolean) {
     email: data.email?.trim().toLowerCase(),
     perfilId: perfil.id,
     funcaoIds,
+    disciplinaIds,
+    cursoIds,
     ...(data.password && { senha: data.password }),
   };
 }

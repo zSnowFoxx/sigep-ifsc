@@ -32,6 +32,7 @@ interface PropsConselhosLista {
   podeGerenciar: boolean;
   // conselhos.ver_todos: sem ela, a API devolve só os conselhos a que o usuário está vinculado.
   veTodos: boolean;
+  selectedPeriod?: string;
 }
 
 const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [], periodos: [], pedagogicos: [] };
@@ -41,6 +42,7 @@ export default function ConselhosLista({
   onEnterConselho,
   podeGerenciar,
   veTodos,
+  selectedPeriod,
 }: PropsConselhosLista) {
   const [activeTab, setActiveTab] = useState<"abertas" | "historico">("abertas");
   const [search, setSearch] = useState("");
@@ -81,8 +83,8 @@ export default function ConselhosLista({
     nome: string;
     turmaIds: number[];
     servidorIds: number[];
-    local: LocalPayload;
-    tipo: 1 | 2;
+    local: LocalPayload | null;
+    tipo: 1 | 2 | 3;
     dataRealizacao?: string;
   }) => {
     const agendado = Boolean(dados.dataRealizacao);
@@ -92,7 +94,7 @@ export default function ConselhosLista({
       status: agendado ? "agendado" : "em_andamento",
       // Final iniciado agora: a data de realização é o momento da criação.
       dataRealizacao: dados.dataRealizacao ?? (dados.tipo === 2 ? new Date().toISOString() : null),
-      ...dados.local,
+      ...(dados.local ?? {}),
       turmaIds: dados.turmaIds,
       servidores: dados.servidorIds.map((usuarioId) => ({ usuarioId })),
     });
@@ -101,7 +103,9 @@ export default function ConselhosLista({
       await load();
       return;
     }
-    onEnterConselho(dados.tipo === 2 ? "final" : "intermediario", novo.id);
+    const mode: ConselhoMode =
+      dados.tipo === 3 ? "pre_conselho" : dados.tipo === 2 ? "final" : "intermediario";
+    onEnterConselho(mode, novo.id);
   };
 
   // "Iniciar Conselho" de um final agendado passa a realização para em andamento.
@@ -139,29 +143,44 @@ export default function ConselhosLista({
     await load();
   };
 
+  const turmasPorId = useMemo(() => new Map(refs.turmas.map((t) => [t.id, t])), [refs.turmas]);
+
+  const periodoSelecionadoId = useMemo(() => {
+    if (!selectedPeriod) return null;
+    return refs.periodos.find((p) => `${p.ano}.${p.semestre}` === selectedPeriod)?.id ?? null;
+  }, [refs.periodos, selectedPeriod]);
+
+  // Filtra os conselhos pelo período letivo selecionado no cabeçalho.
+  const conselhosDoPeriodo = useMemo(() => {
+    if (periodoSelecionadoId === null) return conselhos;
+    return conselhos.filter(
+      (c) =>
+        c.turmaIds.length === 0 ||
+        c.turmaIds.some((tid) => turmasPorId.get(tid)?.periodo_id === periodoSelecionadoId)
+    );
+  }, [conselhos, periodoSelecionadoId, turmasPorId]);
+
   // Um intermediário que já originou um conselho final deixa de aparecer como aberto.
   const origemIds = useMemo(
     () =>
       new Set(
-        conselhos.flatMap((c) => (c.conselho_origem_id !== null ? [c.conselho_origem_id] : []))
+        conselhosDoPeriodo.flatMap((c) => (c.conselho_origem_id !== null ? [c.conselho_origem_id] : []))
       ),
-    [conselhos]
+    [conselhosDoPeriodo]
   );
 
   // Conselhos visíveis em cada aba, antes dos filtros (base dos contadores das abas).
   const conselhosAbertos = useMemo(
     () =>
-      conselhos.filter(
+      conselhosDoPeriodo.filter(
         (c) => c.status !== "encerrado" && !(c.tipo === 1 && origemIds.has(c.id))
       ),
-    [conselhos, origemIds]
+    [conselhosDoPeriodo, origemIds]
   );
   const conselhosRealizados = useMemo(
-    () => conselhos.filter((c) => c.status === "encerrado"),
-    [conselhos]
+    () => conselhosDoPeriodo.filter((c) => c.status === "encerrado"),
+    [conselhosDoPeriodo]
   );
-
-  const turmasPorId = useMemo(() => new Map(refs.turmas.map((t) => [t.id, t])), [refs.turmas]);
 
   // Cursos das turmas que têm conselho, para as opções do filtro.
   const cursosOpcoes = useMemo(() => {
@@ -186,13 +205,16 @@ export default function ConselhosLista({
     )
       return false;
     if (filterCurso && !turmas.some((t) => t?.curso_id === cursoId)) return false;
-    if (filterEtapa && (c.tipo === 1 ? "Intermediário" : "Final") !== filterEtapa) return false;
+    const etapaNome = c.tipo === 3 ? "Pré-Conselho" : c.tipo === 1 ? "Intermediário" : "Final";
+    if (filterEtapa && etapaNome !== filterEtapa) return false;
     return true;
   };
 
   const filteredAbertas = conselhosAbertos
     .filter(matchesFilter)
     .map((c) => toReuniaoAberta(c, refs));
+
+  const filteredPreConselhos = filteredAbertas.filter((r) => r.etapa === "Pré-Conselho");
 
   const filteredInter = filteredAbertas.filter((r) => r.etapa === "Intermediário");
 
@@ -275,6 +297,7 @@ export default function ConselhosLista({
             {activeTab === "abertas" && (
               <ListaAtivos
                 filterEtapa={filterEtapa}
+                filteredPreConselhos={filteredPreConselhos}
                 filteredInter={filteredInter}
                 filteredFinais={filteredFinais}
                 onAgendarFinal={podeCriarOuAgendar ? handleOpenAgendar : undefined}
@@ -297,6 +320,7 @@ export default function ConselhosLista({
                     : undefined
                 }
                 onAbrirAssinaturas={(reuniao) => setAssinarAtaFor(reuniao)}
+                onAbrirPreConselho={(id) => onEnterConselho("pre_conselho", id)}
               />
             )}
           </>

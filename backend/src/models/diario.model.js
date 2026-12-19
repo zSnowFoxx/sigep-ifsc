@@ -1,11 +1,62 @@
 const pool = require('../config/database');
+const { cursosDoUsuarioSubquery } = require('../utils/escopoCurso');
 
 const COLUMNS =
   'id, codigo, disciplina_id, turma_id, professor_id, carga_horaria AS cargaHoraria, aulas_previstas AS aulasPrevistas';
+const ALIASED_COLUMNS =
+  'di.id, di.codigo, di.disciplina_id, di.turma_id, di.professor_id, di.carga_horaria AS cargaHoraria, di.aulas_previstas AS aulasPrevistas';
 
-async function findAll() {
-  const [rows] = await pool.query(`SELECT ${COLUMNS} FROM diarios ORDER BY codigo`);
+async function findAll(escopo = {}) {
+  const restrito = Boolean(escopo && !escopo.verTodos && (escopo.conselhoId || escopo.usuarioId));
+  if (!restrito) {
+    const [rows] = await pool.query(`SELECT ${COLUMNS} FROM diarios ORDER BY codigo`);
+    return rows;
+  }
+  if (escopo.conselhoId) {
+    const [rows] = await pool.query(
+      `SELECT ${ALIASED_COLUMNS}
+       FROM diarios di
+       JOIN conselhos_turmas ct ON ct.turma_id = di.turma_id
+       WHERE ct.conselho_id = ?
+       ORDER BY di.codigo`,
+      [escopo.conselhoId]
+    );
+    return rows;
+  }
+  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const [rows] = await pool.query(
+    `SELECT ${ALIASED_COLUMNS}
+     FROM diarios di
+     JOIN turmas t ON t.id = di.turma_id
+     WHERE t.curso_id IN (${cursos.sql})
+     ORDER BY di.codigo`,
+    cursos.params
+  );
   return rows;
+}
+
+async function usuarioPodeVer(diarioId, escopo = {}) {
+  if (!escopo || escopo.verTodos) return true;
+  if (escopo.conselhoId) {
+    const [rows] = await pool.query(
+      `SELECT 1 FROM diarios di
+       JOIN conselhos_turmas ct ON ct.turma_id = di.turma_id
+       WHERE di.id = ? AND ct.conselho_id = ?
+       LIMIT 1`,
+      [diarioId, escopo.conselhoId]
+    );
+    return rows.length > 0;
+  }
+  if (!escopo.usuarioId) return false;
+  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const [rows] = await pool.query(
+    `SELECT 1 FROM diarios di
+     JOIN turmas t ON t.id = di.turma_id
+     WHERE di.id = ? AND t.curso_id IN (${cursos.sql})
+     LIMIT 1`,
+    [diarioId, ...cursos.params]
+  );
+  return rows.length > 0;
 }
 
 async function findById(id) {
@@ -64,6 +115,7 @@ module.exports = {
   findAll,
   findById,
   findByCodigo,
+  usuarioPodeVer,
   create,
   update,
   remove

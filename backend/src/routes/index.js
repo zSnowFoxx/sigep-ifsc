@@ -12,6 +12,8 @@ router.get('/health', (req, res) => {
 });
 
 router.use('/auth', require('./auth.routes'));
+// Formulário anônimo de Pré-Conselho de Classe respondido pelos estudantes em aba externa.
+router.use('/pre-conselho', require('./preConselhoPublico.routes'));
 
 // Listas lidas pelo formulário de autocadastro, antes do login: leitura pública, escrita autenticada
 // e autorizada pelo perfil (RBAC, ver utils/rbac.js).

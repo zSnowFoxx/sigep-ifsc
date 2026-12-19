@@ -5,6 +5,7 @@ import type { UserSession } from "../types/auth";
 // confere as mesmas permissões em cada rota.
 export type Permissao =
   | "dashboard.ver"
+  | "alunos.ver_todos"
   | "conselhos.ver"
   | "conselhos.ver_todos"
   | "conselhos.registrar"

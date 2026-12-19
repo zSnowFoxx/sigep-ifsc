@@ -11,7 +11,7 @@ const getAll = asyncHandler(async (req, res) => {
     console.error('Falha ao sincronizar alertas automáticos:', error);
   }
 
-  const dados = await notificacaoModel.findByUsuario(req.user.id);
+  const dados = await notificacaoModel.findByUsuario(req.user.id, { permissoes });
   res.json({ success: true, data: dados });
 });
 

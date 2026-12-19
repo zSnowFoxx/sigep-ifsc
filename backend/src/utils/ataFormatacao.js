@@ -1,7 +1,7 @@
 // Constantes e formatação da ata (ataPdfModerno.js) e do e-mail de convocação (emailConvocacao.js).
 
 const INSTITUICAO = 'INSTITUTO FEDERAL DE SANTA CATARINA';
-const TIPOS = { 1: 'Intermediário', 2: 'Final' };
+const TIPOS = { 1: 'Intermediário', 2: 'Final', 3: 'Pré-Conselho' };
 const GRAVIDADES = { 'nao-urgente': 'não urgente', urgente: 'urgente', critica: 'crítica' };
 const RISCOS = { baixo: 'baixo', medio: 'médio', alto: 'alto', critico: 'crítico' };
 const FUSO = 'America/Sao_Paulo';

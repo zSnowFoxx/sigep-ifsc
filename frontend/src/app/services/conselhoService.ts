@@ -172,11 +172,14 @@ export const formatHora = (iso: string) => {
 const nomesTurmas = (conselho: Conselho, refs: ConselhoRefs) =>
   conselho.turmaIds.map((id) => refs.turmas.find((t) => t.id === id)?.nome ?? `Turma ${id}`);
 
+const etapaDeTipo = (tipo: 1 | 2 | 3): "Pré-Conselho" | "Intermediário" | "Final" =>
+  tipo === 3 ? "Pré-Conselho" : tipo === 1 ? "Intermediário" : "Final";
+
 export function toReuniaoAberta(conselho: Conselho, refs: ConselhoRefs): ReuniaoAberta {
   return {
     id: conselho.id,
     titulo: conselho.nome,
-    etapa: conselho.tipo === 1 ? "Intermediário" : "Final",
+    etapa: etapaDeTipo(conselho.tipo),
     curso: "",
     status: conselho.status === "em_andamento" ? "em_andamento" : "agendado",
     criadoEm: formatCriadoEm(conselho.data_criacao),
@@ -188,6 +191,7 @@ export function toReuniaoAberta(conselho: Conselho, refs: ConselhoRefs): Reuniao
     modalidade: conselho.modalidade ?? null,
     local: conselho.local ?? null,
     linkReuniao: conselho.link_reuniao ?? null,
+    preConselhoLinkAtivo: conselho.preConselhoLinkAtivo ?? null,
   };
 }
 
@@ -202,7 +206,7 @@ export function toReuniaoRealizada(
   return {
     id: conselho.id,
     titulo: conselho.nome,
-    etapa: conselho.tipo === 1 ? "Intermediário" : "Final",
+    etapa: etapaDeTipo(conselho.tipo),
     curso: "",
     data: formatData(conselho.data_realizacao ?? conselho.data_criacao),
     docentes: conselho.servidores.length,
@@ -334,20 +338,21 @@ export function toEncaminhamento(
   };
 }
 
-async function carregarReferencias(): Promise<ReferenciasConselho> {
+async function carregarReferencias(conselhoId: number): Promise<ReferenciasConselho> {
+  const qs = `?conselhoId=${conselhoId}`;
   const [turmas, cursos, usuarios, perfis, periodos, alunos, matriculas, diarios, disciplinas, notas, riscos] =
     await Promise.all([
-      backend<TurmaRef[]>("/turmas"),
-      backend<CursoRef[]>("/cursos"),
+      backend<TurmaRef[]>(`/turmas${qs}`),
+      backend<CursoRef[]>(`/cursos${qs}`),
       backend<UsuarioApi[]>("/users"),
       backend<Lookup[]>("/perfis"),
       backend<Periodo[]>("/periodos"),
-      backend<AlunoApi[]>("/alunos"),
-      backend<MatriculaApi[]>("/matriculas"),
-      backend<DiarioApi[]>("/diarios"),
-      backend<DisciplinaApi[]>("/disciplinas"),
-      backend<NotaApi[]>("/notas-frequencias"),
-      backend<StudentRisk[]>("/dashboard/risk-students"),
+      backend<AlunoApi[]>(`/alunos${qs}`),
+      backend<MatriculaApi[]>(`/matriculas${qs}`),
+      backend<DiarioApi[]>(`/diarios${qs}`),
+      backend<DisciplinaApi[]>(`/disciplinas${qs}`),
+      backend<NotaApi[]>(`/notas-frequencias${qs}`),
+      backend<StudentRisk[]>(`/dashboard/risk-students${qs}`),
     ]);
   return { turmas, cursos, usuarios, perfis, periodos, alunos, matriculas, diarios, disciplinas, notas, riscos };
 }
@@ -358,7 +363,7 @@ export async function carregarConselho(conselhoId: number, referencias?: Referen
   const [
     refs, conselho, demandas, registrosApi, deliberacoes, encaminhamentosApi, acompanhamentosApi, abonos, retificacoes,
   ] = await Promise.all([
-    referencias ?? carregarReferencias(),
+    referencias ?? carregarReferencias(conselhoId),
     backend<Conselho>(base),
     backend<ConselhoDemanda[]>(`${base}/demandas`),
     backend<RegistroDocenteApi[]>(`${base}/registros-docentes`),

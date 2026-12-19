@@ -40,6 +40,20 @@ function garantirColunasLocal() {
         await pool.query(`ALTER TABLE conselhos_lista ADD COLUMN ${nome} ${definicao}`);
       }
     }
+
+    // Bancos criados antes do Pré-Conselho (tipo = 3) tinham CHECK (tipo IN (1, 2)).
+    try {
+      const [checks] = await pool.query(
+        `SELECT CHECK_CLAUSE AS clausula FROM information_schema.CHECK_CONSTRAINTS
+         WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'ck_conselhos_tipo'`
+      );
+      if (checks[0] && !String(checks[0].clausula ?? '').includes('3')) {
+        await pool.query('ALTER TABLE conselhos_lista DROP CHECK ck_conselhos_tipo');
+        await pool.query('ALTER TABLE conselhos_lista ADD CONSTRAINT ck_conselhos_tipo CHECK (tipo IN (1, 2, 3))');
+      }
+    } catch {
+      // Alguns servidores (ex.: TiDB sem CHECK ativo) ignoram CHECK_CONSTRAINTS.
+    }
   })().catch((error) => {
     colunasProntas = null;
     throw error;
@@ -53,17 +67,27 @@ async function attachRelacoes(conselhos) {
   }
 
   const ids = conselhos.map((c) => c.id);
-  const [[turmas], [servidores], assinaturas] = await Promise.all([
+  const preIds = conselhos.filter((c) => c.tipo === 3).map((c) => c.id);
+  const [[turmas], [servidores], assinaturas, linksPre] = await Promise.all([
     pool.query('SELECT conselho_id, turma_id FROM conselhos_turmas WHERE conselho_id IN (?) ORDER BY turma_id', [ids]),
     pool.query(
       'SELECT conselho_id, usuario_id, presente FROM conselhos_servidores WHERE conselho_id IN (?) ORDER BY usuario_id',
       [ids]
     ),
-    ataAssinaturaModel.findByConselhoIds(ids)
+    ataAssinaturaModel.findByConselhoIds(ids),
+    preIds.length > 0
+      ? pool
+          .query('SELECT conselho_id, ativo FROM pre_conselhos_links WHERE conselho_id IN (?)', [preIds])
+          .then(([rows]) => rows)
+          .catch(() => [])
+      : Promise.resolve([])
   ]);
+
+  const linkPorConselho = new Map(linksPre.map((l) => [l.conselho_id, Boolean(l.ativo)]));
 
   return conselhos.map((conselho) => ({
     ...conselho,
+    preConselhoLinkAtivo: conselho.tipo === 3 ? (linkPorConselho.get(conselho.id) ?? true) : null,
     turmaIds: turmas.filter((row) => row.conselho_id === conselho.id).map((row) => row.turma_id),
     servidores: servidores
       .filter((row) => row.conselho_id === conselho.id)

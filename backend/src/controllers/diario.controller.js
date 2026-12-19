@@ -1,4 +1,5 @@
 const diarioModel = require('../models/diario.model');
+const { resolverEscopoAcademico } = require('../middlewares/acessoAluno');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation } = require('../utils/dbErrors');
@@ -6,15 +7,21 @@ const { isForeignKeyViolation } = require('../utils/dbErrors');
 const FK_MESSAGE = 'disciplinaId, turmaId ou professorId inválido';
 
 const getAll = asyncHandler(async (req, res) => {
-  const diarios = await diarioModel.findAll();
+  const escopo = await resolverEscopoAcademico(req);
+  const diarios = await diarioModel.findAll(escopo);
   res.json({ success: true, data: diarios });
 });
 
 const getById = asyncHandler(async (req, res) => {
+  const escopo = await resolverEscopoAcademico(req);
   const diario = await diarioModel.findById(req.params.id);
 
   if (!diario) {
     throw new ApiError(404, 'Diário não encontrado');
+  }
+
+  if (!(await diarioModel.usuarioPodeVer(diario.id, escopo))) {
+    throw new ApiError(403, 'Você só tem acesso aos diários do curso ao qual faz parte');
   }
 
   res.json({ success: true, data: diario });

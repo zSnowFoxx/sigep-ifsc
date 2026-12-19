@@ -23,9 +23,17 @@ function authenticate(req, res, next) {
   }
 }
 
-// Leitura pública, escrita autenticada.
+// Leitura pública (mas identifica req.user se o token vier no header), escrita autenticada.
 function authenticateWrites(req, res, next) {
   if (req.method === 'GET') {
+    const [scheme, token] = (req.headers.authorization ?? '').split(' ');
+    if (scheme === 'Bearer' && token) {
+      try {
+        req.user = verifyToken(token);
+      } catch {
+        // Token expirado/inválido em rota pública de leitura não bloqueia o autocadastro.
+      }
+    }
     return next();
   }
   authenticate(req, res, next);

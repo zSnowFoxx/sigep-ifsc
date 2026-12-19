@@ -24,7 +24,11 @@ export interface Servidor {
   funcoes_ids?: number[];
   funcoes?: string[];
   curso_id?: number | null;
+  cursoIds?: number[];
+  cursoCoord?: string;
   disciplinas_ids?: number[];
+  disciplinaIds?: number[];
+  disciplinas?: string[];
 }
 
 export interface CursoPedagogicoVinculo {

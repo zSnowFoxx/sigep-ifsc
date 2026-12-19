@@ -37,7 +37,9 @@ function classificarRisco(media, infrequencia) {
 
 // Filtros do painel de risco (todos opcionais). Com disciplina, o risco é calculado só com
 // as notas dessa disciplina. A fase chega como "2ª Fase" ou "2" e é comparada com turmas.fase.
-function buildRiskFilters({ periodo, curso, fase, turma, disciplina } = {}) {
+// Com escopo restrito (sem alunos.ver_todos), limita ao coordenador do curso, professor do diário
+// ou às turmas do conselho convocado.
+function buildRiskFilters({ periodo, curso, fase, turma, disciplina } = {}, escopo = {}) {
   const conditions = [];
   const params = [];
 
@@ -61,6 +63,15 @@ function buildRiskFilters({ periodo, curso, fase, turma, disciplina } = {}) {
     conditions.push('d.nome = ?');
     params.push(disciplina);
   }
+  if (escopo && !escopo.verTodos) {
+    if (escopo.conselhoId) {
+      conditions.push('t.id IN (SELECT ct.turma_id FROM conselhos_turmas ct WHERE ct.conselho_id = ?)');
+      params.push(escopo.conselhoId);
+    } else if (escopo.usuarioId) {
+      conditions.push('(c.coordenador_id = ? OR di.professor_id = ?)');
+      params.push(escopo.usuarioId, escopo.usuarioId);
+    }
+  }
 
   return { where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
@@ -75,8 +86,8 @@ const INFREQUENCIA_EFETIVA = `GREATEST(nf.infrequencia - COALESCE(ab.horas, 0) *
     1), 0)`;
 
 // Um item por aluno e turma: média abaixo de 6 ou infrequência acima de 15%.
-async function findRiskStudents(filters) {
-  const { where, params } = buildRiskFilters(filters);
+async function findRiskStudents(filters, escopo = {}) {
+  const { where, params } = buildRiskFilters(filters, escopo);
   const [rows] = await pool.query(
     `SELECT a.id, a.matricula, a.nome, t.nome AS turma,
        AVG(nf.media) AS media,
@@ -118,35 +129,47 @@ async function findRiskStudents(filters) {
   });
 }
 
-// Turmas de um período ("2026.1"); sem período, todas.
-function turmasDoPeriodo(periodo) {
-  return periodo
-    ? {
-        sql: `SELECT t.id FROM turmas t JOIN periodos p ON p.id = t.periodo_id
-              WHERE CONCAT(p.ano, '.', p.semestre) = ?`,
-        params: [periodo]
-      }
-    : { sql: 'SELECT id FROM turmas', params: [] };
+// Turmas de um período ("2026.1") dentro do escopo do usuário; sem período, todas do escopo.
+function turmasDoPeriodo(periodo, escopo = {}) {
+  const conditions = [];
+  const params = [];
+
+  if (periodo) {
+    conditions.push("CONCAT(p.ano, '.', p.semestre) = ?");
+    params.push(periodo);
+  }
+  if (escopo && !escopo.verTodos && escopo.usuarioId) {
+    conditions.push(
+      '(c.coordenador_id = ? OR EXISTS (SELECT 1 FROM diarios di WHERE di.turma_id = t.id AND di.professor_id = ?))'
+    );
+    params.push(escopo.usuarioId, escopo.usuarioId);
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  return {
+    sql: `SELECT t.id FROM turmas t JOIN periodos p ON p.id = t.periodo_id JOIN cursos c ON c.id = t.curso_id ${where}`,
+    params
+  };
 }
 
-// Com período, as contagens se restringem às turmas dele (alunos matriculados nelas e
-// encaminhamentos abertos nelas); sem período, contam tudo.
-async function getStats(periodo) {
-  const turmas = turmasDoPeriodo(periodo);
+// Com período ou escopo restrito, as contagens se restringem às turmas visíveis.
+async function getStats(periodo, escopo = {}) {
+  const turmas = turmasDoPeriodo(periodo, escopo);
+  const restrito = Boolean(periodo || (escopo && !escopo.verTodos && escopo.usuarioId));
   const [[[contagens]], alunosEmRisco] = await Promise.all([
     pool.query(
       `SELECT
          (SELECT COUNT(*) FROM (${turmas.sql}) tp) AS totalTurmas,
          ${
-           periodo
+           restrito
              ? `(SELECT COUNT(DISTINCT m.aluno_id) FROM matriculas m WHERE m.turma_id IN (${turmas.sql}))`
              : '(SELECT COUNT(*) FROM alunos)'
          } AS totalAlunos,
          (SELECT COUNT(*) FROM encaminhamentos
           WHERE status <> 'finalizado' AND turma_id IN (${turmas.sql})) AS encaminhamentosAtivos`,
-      [...turmas.params, ...(periodo ? turmas.params : []), ...turmas.params]
+      [...turmas.params, ...(restrito ? turmas.params : []), ...turmas.params]
     ),
-    findRiskStudents({ periodo })
+    findRiskStudents({ periodo }, escopo)
   ]);
 
   const { totalTurmas, totalAlunos, encaminhamentosAtivos } = contagens;
@@ -163,25 +186,65 @@ async function getStats(periodo) {
   };
 }
 
-// Com período, turmas e disciplinas se restringem às do período (disciplinas pelos diários das turmas).
-async function getFilterOptions(periodo) {
-  const turmasPeriodo = turmasDoPeriodo(periodo);
-  const [[cursos], [turmas], [disciplinas]] = await Promise.all([
-    pool.query('SELECT nome, fases FROM cursos ORDER BY nome'),
-    // O mesmo nome de turma se repete em períodos diferentes.
-    pool.query(
-      `SELECT DISTINCT nome FROM turmas WHERE id IN (${turmasPeriodo.sql}) ORDER BY nome`,
-      turmasPeriodo.params
-    ),
-    periodo
+// Com período, turmas e disciplinas se restringem às do período (e ao escopo do coordenador/professor).
+async function getFilterOptions(periodo, escopo = {}) {
+  const turmasPeriodo = turmasDoPeriodo(periodo, escopo);
+  const restrito = Boolean(escopo && !escopo.verTodos && escopo.usuarioId);
+
+  const cursosQuery = restrito
+    ? pool.query(
+        `SELECT DISTINCT c.nome, c.fases
+         FROM cursos c
+         WHERE c.coordenador_id = ?
+            OR EXISTS (
+              SELECT 1 FROM diarios di
+              JOIN turmas t ON t.id = di.turma_id
+              WHERE t.curso_id = c.id AND di.professor_id = ?
+            )
+         ORDER BY c.nome`,
+        [escopo.usuarioId, escopo.usuarioId]
+      )
+    : pool.query('SELECT nome, fases FROM cursos ORDER BY nome');
+
+  const disciplinasQuery = periodo
+    ? restrito
       ? pool.query(
+          `SELECT DISTINCT d.nome
+           FROM disciplinas d
+           JOIN cursos c ON c.id = d.curso_id
+           JOIN diarios di ON di.disciplina_id = d.id
+           WHERE di.turma_id IN (${turmasPeriodo.sql})
+             AND (c.coordenador_id = ? OR di.professor_id = ?)
+           ORDER BY d.nome`,
+          [...turmasPeriodo.params, escopo.usuarioId, escopo.usuarioId]
+        )
+      : pool.query(
           `SELECT DISTINCT d.nome FROM disciplinas d
            JOIN diarios di ON di.disciplina_id = d.id
            WHERE di.turma_id IN (${turmasPeriodo.sql})
            ORDER BY d.nome`,
           turmasPeriodo.params
         )
-      : pool.query('SELECT nome FROM disciplinas ORDER BY nome')
+    : restrito
+      ? pool.query(
+          `SELECT DISTINCT d.nome
+           FROM disciplinas d
+           JOIN cursos c ON c.id = d.curso_id
+           LEFT JOIN diarios di ON di.disciplina_id = d.id
+           WHERE c.coordenador_id = ? OR di.professor_id = ?
+           ORDER BY d.nome`,
+          [escopo.usuarioId, escopo.usuarioId]
+        )
+      : pool.query('SELECT nome FROM disciplinas ORDER BY nome');
+
+  const [[cursos], [turmas], [disciplinas]] = await Promise.all([
+    cursosQuery,
+    // O mesmo nome de turma se repete em períodos diferentes.
+    pool.query(
+      `SELECT DISTINCT nome FROM turmas WHERE id IN (${turmasPeriodo.sql}) ORDER BY nome`,
+      turmasPeriodo.params
+    ),
+    disciplinasQuery
   ]);
 
   return {
@@ -295,9 +358,9 @@ const normalizar = (rows) =>
 
 // Filtros iguais aos do painel de risco. A evolução por período ignora período, turma e
 // disciplina (compara os semestres do mesmo curso e fase).
-async function getEstatisticas(filtros = {}) {
-  const atual = buildRiskFilters(filtros);
-  const historico = buildRiskFilters({ curso: filtros.curso, fase: filtros.fase });
+async function getEstatisticas(filtros = {}, escopo = {}) {
+  const atual = buildRiskFilters(filtros, escopo);
+  const historico = buildRiskFilters({ curso: filtros.curso, fase: filtros.fase }, escopo);
 
   const [[linhas], [linhasHistorico], [disciplinas]] = await Promise.all([
     pool.query(SQL_LINHAS(atual.where), atual.params),

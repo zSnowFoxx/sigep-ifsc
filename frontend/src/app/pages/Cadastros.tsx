@@ -14,6 +14,7 @@ import { unique, stripPrefix } from "../utils/cadastrosUtils";
 import { normalizar } from "../utils/busca";
 import { CATEGORIES, fetchAllInitialData } from "../data/cadastrosData";
 import { entityServices, cursoPedagogicoService } from "../services/cadastrosService";
+import { getSessionSiape } from "../services/authService";
 
 // Componentes da Página
 import { CadastrosHeader } from "../components/Cadastros/CadastrosHeader";
@@ -45,9 +46,16 @@ import { DiarioForm } from "../components/Cadastros/Forms/DiarioForm";
 interface CadastrosPageProps {
   podeEditarCadastros?: boolean;
   podeEditarUsuarios?: boolean;
+  podeVerTodosCursos?: boolean;
+  selectedPeriod?: string;
 }
 
-export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastros = false, podeEditarUsuarios = false }) => {
+export const CadastrosPage: React.FC<CadastrosPageProps> = ({
+  podeEditarCadastros = false,
+  podeEditarUsuarios = false,
+  podeVerTodosCursos = false,
+  selectedPeriod,
+}) => {
   // Estados de Dados
   const [alunos, setAlunos] = useState<Aluno[]>([]);
   const [servidores, setServidores] = useState<Servidor[]>([]);
@@ -117,8 +125,22 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
   const currentCategory = useMemo(() => CATEGORIES.find((c) => c.key === activeTab)!, [activeTab]);
 
   // Listas para Selects
+  const usuarioLogadoId = useMemo(() => {
+    const siape = getSessionSiape();
+    if (!siape) return null;
+    return servidores.find((s) => s.siape === siape)?.id ?? null;
+  }, [servidores]);
+
   const turmasList = useMemo(() => turmas.map((t) => t.nome), [turmas]);
   const cursosList = useMemo(() => cursos.map((c) => c.nome), [cursos]);
+  // Ao cadastrar/editar turma (e disciplina), o coordenador só escolhe cursos que ele coordena.
+  const cursosCoordenadosList = useMemo(() => {
+    if (podeVerTodosCursos) return cursosList;
+    if (usuarioLogadoId === null) return [];
+    return cursos
+      .filter((c) => Number(c.coordenador_id) === Number(usuarioLogadoId))
+      .map((c) => c.nome);
+  }, [cursos, cursosList, podeVerTodosCursos, usuarioLogadoId]);
   const fasesPorCurso = useMemo(() => Object.fromEntries(cursos.map((c) => [c.nome, c.fases ?? null])), [cursos]);
   const disciplinasList = useMemo(() => disciplinas.map((d) => d.nome), [disciplinas]);
   const professoresList = useMemo(() => servidores.filter((s) => s.cargo === "Professor").map((s) => s.nome), [servidores]);
@@ -171,9 +193,39 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
     [servidores, matchQ, fCargo, fFuncao]
   );
 
+  const selectedPeriodoId = useMemo(
+    () =>
+      (selectedPeriod
+        ? periodosList.find((p) => p.label === selectedPeriod)?.id
+        : periodosList.find((p) => p.ativo)?.id) ??
+      periodosList[0]?.id ??
+      null,
+    [periodosList, selectedPeriod]
+  );
+
+  // Na aba Cursos, a coluna "Equipe Pedagógica" acompanha o período selecionado no cabeçalho.
+  const cursosNoPeriodo = useMemo(
+    () =>
+      cursos.map((c) => ({
+        ...c,
+        equipePedagogica:
+          selectedPeriodoId !== null
+            ? (c.pedagogicoPorPeriodo?.[selectedPeriodoId] ?? [])
+            : (c.equipePedagogica ?? []),
+      })),
+    [cursos, selectedPeriodoId]
+  );
+
   const filteredCursos = useMemo(
-    () => cursos.filter((c) => matchQ(c.nome, c.tipo, c.grau, c.coordenador) && (!fTipo || c.tipo === fTipo) && (!fGrau || c.grau === fGrau) && (!fModalidade || c.modalidade === fModalidade)),
-    [cursos, matchQ, fTipo, fGrau, fModalidade]
+    () =>
+      cursosNoPeriodo.filter(
+        (c) =>
+          matchQ(c.nome, c.tipo, c.grau, c.coordenador) &&
+          (!fTipo || c.tipo === fTipo) &&
+          (!fGrau || c.grau === fGrau) &&
+          (!fModalidade || c.modalidade === fModalidade)
+      ),
+    [cursosNoPeriodo, matchQ, fTipo, fGrau, fModalidade]
   );
 
   const filteredDisciplinas = useMemo(
@@ -181,14 +233,34 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
     [disciplinas, matchQ, fDiscCurso, fFase]
   );
 
+  const periodoEfetivoTurma = fTurmaPer || selectedPeriod || "";
+
   const filteredTurmas = useMemo(
-    () => turmas.filter((t) => matchQ(t.nome, t.curso) && (!fTurmaPer || t.periodo === fTurmaPer) && (!fTurmaCurso || t.curso === fTurmaCurso)),
-    [turmas, matchQ, fTurmaPer, fTurmaCurso]
+    () =>
+      turmas.filter(
+        (t) =>
+          matchQ(t.nome, t.curso) &&
+          (!periodoEfetivoTurma || t.periodo === periodoEfetivoTurma) &&
+          (!fTurmaCurso || t.curso === fTurmaCurso)
+      ),
+    [turmas, matchQ, periodoEfetivoTurma, fTurmaCurso]
   );
 
+  const turmasDoPeriodoIds = useMemo(() => {
+    if (!selectedPeriod) return null;
+    return new Set(turmas.filter((t) => t.periodo === selectedPeriod).map((t) => t.id));
+  }, [turmas, selectedPeriod]);
+
   const filteredDiarios = useMemo(
-    () => diarios.filter((d) => matchQ(d.codigo, d.disciplina, d.turma, d.professor) && (!fDiarioTurma || d.turma === fDiarioTurma) && (!fDiarioProf || d.professor === fDiarioProf)),
-    [diarios, matchQ, fDiarioTurma, fDiarioProf]
+    () =>
+      diarios.filter(
+        (d) =>
+          (!turmasDoPeriodoIds || (d.turma_id !== undefined && turmasDoPeriodoIds.has(d.turma_id))) &&
+          matchQ(d.codigo, d.disciplina, d.turma, d.professor) &&
+          (!fDiarioTurma || d.turma === fDiarioTurma) &&
+          (!fDiarioProf || d.professor === fDiarioProf)
+      ),
+    [diarios, turmasDoPeriodoIds, matchQ, fDiarioTurma, fDiarioProf]
   );
 
   const rowCount = {
@@ -369,6 +441,8 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
             onChange={setFormData}
             isEdit={modalMode === "edit"}
             cargosOptions={perfisOptions}
+            cursosOptions={cursosList}
+            disciplinasOptions={disciplinasList}
             allFuncoesOptions={funcoesOptions}
           />
         )}
@@ -379,10 +453,11 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
             servidoresOptions={servidoresList}
             pedagogicosOptions={pedagogicosList}
             periodosList={periodosList}
+            initialPeriodoId={selectedPeriodoId}
           />
         )}
-        {activeTab === "disciplinas" && <DisciplinaForm formData={formData} onChange={setFormData} cursosOptions={cursosList} />}
-        {activeTab === "turmas" && <TurmaForm formData={formData} onChange={setFormData} cursosOptions={cursosList} periodosOptions={periodosOptions} fasesPorCurso={fasesPorCurso} />}
+        {activeTab === "disciplinas" && <DisciplinaForm formData={formData} onChange={setFormData} cursosOptions={cursosCoordenadosList} />}
+        {activeTab === "turmas" && <TurmaForm formData={formData} onChange={setFormData} cursosOptions={cursosCoordenadosList} periodosOptions={periodosOptions} fasesPorCurso={fasesPorCurso} />}
         {activeTab === "diarios" && <DiarioForm formData={formData} onChange={setFormData} disciplinasOptions={disciplinasList} turmasOptions={turmasList} professoresOptions={professoresList} />}
       </ModalShell>
     </div>

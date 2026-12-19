@@ -79,14 +79,21 @@ export async function fetchAllInitialData() {
   const funcoesMap = new Map(rawFuncoes.map((f) => [String(f.id), f.nome]));
   const periodosMap = new Map(rawPeriodos.map((p) => [String(p.id), periodoLabel(p)]));
 
-  // 1. Servidores / Usuários (backend retorna perfil_id e funcaoIds)
-  const servidores: Servidor[] = rawUsuarios.map((u: any) => ({
-    ...u,
-    cargo: perfisMap.get(String(u.perfil_id)) || "Não especificado",
-    funcoes: (u.funcaoIds || [])
-      .map((fid: number) => funcoesMap.get(String(fid)))
-      .filter(Boolean),
-  }));
+  // 1. Servidores / Usuários (backend retorna perfil_id, funcaoIds, disciplinaIds e cursoIds)
+  const servidores: Servidor[] = rawUsuarios.map((u: any) => {
+    const cursoCoordenadoId = u.cursoIds?.[0] ?? u.curso_id ?? null;
+    return {
+      ...u,
+      cargo: perfisMap.get(String(u.perfil_id)) || "Não especificado",
+      funcoes: (u.funcaoIds || [])
+        .map((fid: number) => funcoesMap.get(String(fid)))
+        .filter(Boolean),
+      disciplinas: (u.disciplinaIds || [])
+        .map((did: number) => disciplinasMap.get(String(did)))
+        .filter(Boolean),
+      cursoCoord: cursoCoordenadoId ? (cursosMap.get(String(cursoCoordenadoId)) || "") : "",
+    };
+  });
 
   // 2. Alunos (backend retorna turmaIds, vindos das matrículas)
   const alunos: Aluno[] = rawAlunos.map((a: any) => ({

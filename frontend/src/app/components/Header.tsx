@@ -34,6 +34,7 @@ interface HeaderProps {
   setImportarOpen: (open: boolean) => void;
   setShowPerfil: (show: boolean) => void;
   permissoes: string[];
+  showPeriodSelector?: boolean;
   hidden?: boolean;
 }
 
@@ -67,6 +68,7 @@ export default function Header({
   setImportarOpen,
   setShowPerfil,
   permissoes,
+  showPeriodSelector = true,
   hidden = false,
 }: HeaderProps) {
   const [cmdQuery, setCmdQuery] = useState("");
@@ -462,21 +464,23 @@ export default function Header({
           )}
         </div>
 
-        <CustomSelect
-          value={selectedPeriod}
-          onChange={setSelectedPeriod}
-          placeholder="Carregando..."
-          disabled={periodos.length === 0}
-          align="right"
-          searchable={false}
-          className="min-w-36"
-          triggerClassName="px-3 py-1.5 text-sm font-semibold rounded-lg bg-card"
-          triggerStyle={{ color: "var(--primary)" }}
-          options={periodos.map((p) => {
-            const valor = `${p.ano}.${p.semestre}`;
-            return { value: valor, label: `Período: ${valor}` };
-          })}
-        />
+        {showPeriodSelector && (
+          <CustomSelect
+            value={selectedPeriod}
+            onChange={setSelectedPeriod}
+            placeholder="Carregando..."
+            disabled={periodos.length === 0}
+            align="right"
+            searchable={false}
+            className="min-w-36"
+            triggerClassName="px-3 py-1.5 text-sm font-semibold rounded-lg bg-card"
+            triggerStyle={{ color: "var(--primary)" }}
+            options={periodos.map((p) => {
+              const valor = `${p.ano}.${p.semestre}`;
+              return { value: valor, label: `Período: ${valor}` };
+            })}
+          />
+        )}
       </div>
     </header>
   );

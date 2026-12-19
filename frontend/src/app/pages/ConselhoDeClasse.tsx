@@ -1,5 +1,8 @@
+import { useEffect, useMemo, useState } from "react";
+import { FileDown, PieChart, ShieldCheck } from "lucide-react";
 import type { ConselhoDeClasseProps } from "../types/conselho";
 import { useConselhoData } from "../data/conselhoData";
+import { preConselhoService, type DadosPreConselho } from "../services/preConselhoService";
 
 // Importação de componentes
 import ConselhoVisualizacao from "../components/Conselho/Abas/ConselhoVisualizacao";
@@ -8,6 +11,7 @@ import ConselhoDemandas from "../components/Conselho/Abas/ConselhoDemandas";
 import ConselhosRegistros from "../components/Conselho/Abas/ConselhoRegistros";
 import ConselhoAvaliacao from "../components/Conselho/Abas/ConselhoAvaliacao";
 import ConselhoHeader from "../components/Conselho/Abas/ConselhoHeader";
+import PreConselhoPainelAnalitico from "../components/Conselho/Abas/PreConselhoPainelAnalitico";
 
 // Importação de Modals
 import ModalRegistro from "../components/Conselho/Modals/ModalRegistro";
@@ -59,6 +63,37 @@ export default function ConselhoDeClasse({
   salvarEVoltar, encerrar, totalAlunos, savedCount, presentCount, tab2HasContent, visibleTabs,
 } = useConselhoData({ conselhoId, mode, onBack });
 
+  const [preConselhoDados, setPreConselhoDados] = useState<DadosPreConselho | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+    preConselhoService
+      .obterResumoVinculado(conselhoId)
+      .then((res) => {
+        if (ativo) setPreConselhoDados(res);
+      })
+      .catch(() => {
+        if (ativo) setPreConselhoDados(null);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [conselhoId]);
+
+  const tabsExibidas = useMemo(() => {
+    if (!preConselhoDados) return visibleTabs;
+    return [
+      ...visibleTabs,
+      {
+        id: 5 as const,
+        label: "Pré-Conselho",
+        icon: PieChart,
+        short: "Pré-Conselho",
+        displayNum: visibleTabs.length + 1,
+      },
+    ];
+  }, [visibleTabs, preConselhoDados]);
+
   if (loading || !dados) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3">
@@ -96,7 +131,7 @@ export default function ConselhoDeClasse({
         totalAlunos={totalAlunos}
         presentCount={presentCount}
         totalParticipantes={participantes.length}
-        visibleTabs={visibleTabs}
+        visibleTabs={tabsExibidas}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         tab2HasContent={tab2HasContent}
@@ -221,6 +256,50 @@ export default function ConselhoDeClasse({
             saveEval={saveEval}
             salvando={salvando}
           />
+        )}
+
+        {/* TAB 5: Pré-Conselho Vinculado (Gráficos e Tabulação) */}
+        {activeTab === 5 && preConselhoDados && (
+          <div className="h-full overflow-y-auto px-6 py-6">
+            <div className="max-w-7xl mx-auto space-y-5">
+              <div className="bg-teal-50/70 border border-teal-200 rounded-2xl px-5 py-3.5 flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ShieldCheck size={17} className="text-teal-700 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-teal-900">
+                      {preConselhoDados.preConselhoNome ?? "Pré-Conselho Vinculado"}
+                    </p>
+                    <p className="text-[11px] text-teal-800/80">
+                      Respostas anônimas coletadas dos estudantes e transferidas para as demandas deste conselho.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white text-teal-800 border border-teal-200 tabular-nums">
+                    {preConselhoDados.geral.totalRespostas} resposta(s)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      preConselhoService.baixarPdf(conselhoId).catch((err) =>
+                        setErro(err instanceof Error ? err.message : "Erro ao gerar o PDF do Pré-Conselho.")
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border-2 bg-white transition-colors hover:bg-[#e8f0eb]"
+                    style={{ borderColor: "var(--primary)", color: "var(--primary)" }}
+                  >
+                    <FileDown size={13} />
+                    Baixar Relatório (PDF)
+                  </button>
+                </div>
+              </div>
+
+              <PreConselhoPainelAnalitico
+                dados={preConselhoDados}
+                mensagemVazia="O Pré-Conselho vinculado ainda não possui respostas registradas."
+              />
+            </div>
+          </div>
         )}
       </div>
 

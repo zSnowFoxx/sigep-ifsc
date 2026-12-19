@@ -9,19 +9,27 @@ async function attachFuncoes(user) {
     return user;
   }
 
-  const [rows] = await pool.query(
-    'SELECT funcao_id FROM usuarios_funcoes WHERE usuario_id = ?',
-    [user.id]
-  );
+  const [[funcoes], [disciplinas], [cursos]] = await Promise.all([
+    pool.query('SELECT funcao_id FROM usuarios_funcoes WHERE usuario_id = ?', [user.id]),
+    pool.query('SELECT disciplina_id FROM usuarios_disciplinas WHERE usuario_id = ?', [user.id]),
+    pool.query('SELECT id FROM cursos WHERE coordenador_id = ? ORDER BY id', [user.id])
+  ]);
 
-  return { ...user, funcaoIds: rows.map((row) => row.funcao_id) };
+  return {
+    ...user,
+    funcaoIds: funcoes.map((row) => row.funcao_id),
+    disciplinaIds: disciplinas.map((row) => row.disciplina_id),
+    cursoIds: cursos.map((row) => row.id)
+  };
 }
 
-// Duas consultas no total (em vez de uma por usuário): as funções vêm de uma vez.
+// Consultas em lote (em vez de uma por usuário): funções, disciplinas e cursos coordenados vêm de uma vez.
 async function findAll() {
-  const [[rows], [funcoes]] = await Promise.all([
+  const [[rows], [funcoes], [disciplinas], [cursos]] = await Promise.all([
     pool.query(`SELECT ${PUBLIC_COLUMNS.join(', ')} FROM usuarios ORDER BY nome`),
-    pool.query('SELECT usuario_id, funcao_id FROM usuarios_funcoes ORDER BY usuario_id, funcao_id')
+    pool.query('SELECT usuario_id, funcao_id FROM usuarios_funcoes ORDER BY usuario_id, funcao_id'),
+    pool.query('SELECT usuario_id, disciplina_id FROM usuarios_disciplinas ORDER BY usuario_id, disciplina_id'),
+    pool.query('SELECT id, coordenador_id FROM cursos WHERE coordenador_id IS NOT NULL ORDER BY id')
   ]);
 
   const funcoesPorUsuario = new Map();
@@ -30,7 +38,24 @@ async function findAll() {
     funcoesPorUsuario.get(usuarioId).push(funcaoId);
   }
 
-  return rows.map((user) => ({ ...user, funcaoIds: funcoesPorUsuario.get(user.id) ?? [] }));
+  const disciplinasPorUsuario = new Map();
+  for (const { usuario_id: usuarioId, disciplina_id: disciplinaId } of disciplinas) {
+    if (!disciplinasPorUsuario.has(usuarioId)) disciplinasPorUsuario.set(usuarioId, []);
+    disciplinasPorUsuario.get(usuarioId).push(disciplinaId);
+  }
+
+  const cursosPorUsuario = new Map();
+  for (const { id: cursoId, coordenador_id: coordId } of cursos) {
+    if (!cursosPorUsuario.has(coordId)) cursosPorUsuario.set(coordId, []);
+    cursosPorUsuario.get(coordId).push(cursoId);
+  }
+
+  return rows.map((user) => ({
+    ...user,
+    funcaoIds: funcoesPorUsuario.get(user.id) ?? [],
+    disciplinaIds: disciplinasPorUsuario.get(user.id) ?? [],
+    cursoIds: cursosPorUsuario.get(user.id) ?? []
+  }));
 }
 
 async function findBySiape(siape) {
@@ -119,7 +144,41 @@ async function addDisciplinas(connection, usuarioId, disciplinaIds) {
   await connection.query('INSERT INTO usuarios_disciplinas (usuario_id, disciplina_id) VALUES ?', [values]);
 }
 
-// disciplinaIds (disciplinas lecionadas) e cursoIds (cursos coordenados) são usados no autocadastro.
+async function setDisciplinas(connection, usuarioId, disciplinaIds) {
+  await connection.query('DELETE FROM usuarios_disciplinas WHERE usuario_id = ?', [usuarioId]);
+
+  if (!disciplinaIds || disciplinaIds.length === 0) {
+    return;
+  }
+
+  const values = [...new Set(disciplinaIds)].map((disciplinaId) => [usuarioId, disciplinaId]);
+  await connection.query('INSERT INTO usuarios_disciplinas (usuario_id, disciplina_id) VALUES ?', [values]);
+}
+
+async function setCursosCoordenados(connection, usuarioId, cursoIds) {
+  const novosIds = [...new Set(cursoIds ?? [])];
+
+  // Remove coordenação de cursos que não estão mais na lista.
+  const [atuais] = await connection.query('SELECT id FROM cursos WHERE coordenador_id = ? FOR UPDATE', [usuarioId]);
+  for (const c of atuais) {
+    if (!novosIds.includes(c.id)) {
+      await connection.query('UPDATE cursos SET coordenador_id = NULL WHERE id = ?', [c.id]);
+      await sincronizarCoordenador(connection, c.id, usuarioId, null);
+    }
+  }
+
+  if (novosIds.length > 0) {
+    const [anteriores] = await connection.query('SELECT id, coordenador_id FROM cursos WHERE id IN (?) FOR UPDATE', [
+      novosIds
+    ]);
+    await connection.query('UPDATE cursos SET coordenador_id = ? WHERE id IN (?)', [usuarioId, novosIds]);
+    for (const curso of anteriores) {
+      await sincronizarCoordenador(connection, curso.id, curso.coordenador_id, usuarioId);
+    }
+  }
+}
+
+// disciplinaIds (disciplinas lecionadas) e cursoIds (cursos coordenados) são usados no autocadastro e em Cadastros.
 async function create(data) {
   const { siape, nome, email, passwordHash, perfilId, funcaoIds, disciplinaIds, cursoIds } = data;
 
@@ -134,16 +193,7 @@ async function create(data) {
     await addDisciplinas(connection, result.insertId, disciplinaIds);
 
     if (cursoIds && cursoIds.length > 0) {
-      const [anteriores] = await connection.query('SELECT id, coordenador_id FROM cursos WHERE id IN (?) FOR UPDATE', [
-        cursoIds
-      ]);
-      await connection.query('UPDATE cursos SET coordenador_id = ? WHERE id IN (?)', [
-        result.insertId,
-        cursoIds
-      ]);
-      for (const curso of anteriores) {
-        await sincronizarCoordenador(connection, curso.id, curso.coordenador_id, result.insertId);
-      }
+      await setCursosCoordenados(connection, result.insertId, cursoIds);
     }
   });
 
@@ -181,6 +231,12 @@ async function update(siape, data) {
 
     if (data.funcaoIds !== undefined) {
       await setFuncoes(connection, existing.id, data.funcaoIds);
+    }
+    if (data.disciplinaIds !== undefined) {
+      await setDisciplinas(connection, existing.id, data.disciplinaIds);
+    }
+    if (data.cursoIds !== undefined) {
+      await setCursosCoordenados(connection, existing.id, data.cursoIds);
     }
   });
 

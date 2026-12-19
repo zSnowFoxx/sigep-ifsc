@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const withTransaction = require('../utils/transaction');
+const { cursosDoUsuarioSubquery } = require('../utils/escopoCurso');
 
 const PUBLIC_COLUMNS = [
   'id', 'sigla', 'codigo', 'nome', 'carga_horaria AS cargaHoraria', 'fase_oferta AS faseOferta', 'curso_id'
@@ -19,9 +20,39 @@ async function attachUsuarios(disciplina) {
 }
 
 // Duas consultas no total (em vez de uma por disciplina): os professores vêm de uma vez.
-async function findAll() {
+// Com escopo restrito (sem alunos.ver_todos), limita às disciplinas dos cursos do usuário
+// ou dos cursos do conselho convocado.
+async function findAll(escopo = {}) {
+  const restrito = Boolean(escopo && !escopo.verTodos && (escopo.conselhoId || escopo.usuarioId));
+  let discQuery;
+  if (!restrito) {
+    discQuery = pool.query(`SELECT ${PUBLIC_COLUMNS.join(', ')} FROM disciplinas ORDER BY nome`);
+  } else if (escopo.conselhoId) {
+    discQuery = pool.query(
+      `SELECT ${PUBLIC_COLUMNS.join(', ')}
+       FROM disciplinas
+       WHERE curso_id IN (
+         SELECT DISTINCT t.curso_id
+         FROM conselhos_turmas ct
+         JOIN turmas t ON t.id = ct.turma_id
+         WHERE ct.conselho_id = ?
+       )
+       ORDER BY nome`,
+      [escopo.conselhoId]
+    );
+  } else {
+    const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+    discQuery = pool.query(
+      `SELECT ${PUBLIC_COLUMNS.join(', ')}
+       FROM disciplinas
+       WHERE curso_id IN (${cursos.sql})
+       ORDER BY nome`,
+      cursos.params
+    );
+  }
+
   const [[rows], [vinculos]] = await Promise.all([
-    pool.query(`SELECT ${PUBLIC_COLUMNS.join(', ')} FROM disciplinas ORDER BY nome`),
+    discQuery,
     pool.query('SELECT disciplina_id, usuario_id FROM usuarios_disciplinas ORDER BY disciplina_id, usuario_id')
   ]);
 
@@ -32,6 +63,30 @@ async function findAll() {
   }
 
   return rows.map((disciplina) => ({ ...disciplina, usuarioIds: usuariosPorDisciplina.get(disciplina.id) ?? [] }));
+}
+
+async function usuarioPodeVer(disciplinaId, escopo = {}) {
+  if (!escopo || escopo.verTodos) return true;
+  if (escopo.conselhoId) {
+    const [rows] = await pool.query(
+      `SELECT 1 FROM disciplinas d
+       WHERE d.id = ? AND d.curso_id IN (
+         SELECT t.curso_id FROM conselhos_turmas ct
+         JOIN turmas t ON t.id = ct.turma_id
+         WHERE ct.conselho_id = ?
+       )
+       LIMIT 1`,
+      [disciplinaId, escopo.conselhoId]
+    );
+    return rows.length > 0;
+  }
+  if (!escopo.usuarioId) return false;
+  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const [rows] = await pool.query(
+    `SELECT 1 FROM disciplinas WHERE id = ? AND curso_id IN (${cursos.sql}) LIMIT 1`,
+    [disciplinaId, ...cursos.params]
+  );
+  return rows.length > 0;
 }
 
 async function findById(id) {
@@ -121,6 +176,7 @@ module.exports = {
   findAll,
   findById,
   findByCodigo,
+  usuarioPodeVer,
   create,
   update,
   remove

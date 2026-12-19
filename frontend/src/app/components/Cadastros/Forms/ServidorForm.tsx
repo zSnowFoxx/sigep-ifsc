@@ -10,7 +10,7 @@ import {
 } from "../../ui/FormPrimitives";
 
 export interface ServidorFormData extends Partial<Servidor> {
-  turmasLecionadas?: string[];
+  disciplinas?: string[];
   cursoCoord?: string;
 }
 
@@ -19,7 +19,7 @@ interface FormProps {
   onChange: (data: ServidorFormData) => void;
   isEdit?: boolean;
   cargosOptions?: string[];
-  turmasOptions?: string[];
+  disciplinasOptions?: string[];
   cursosOptions?: string[];
   allFuncoesOptions?: string[];
 }
@@ -29,7 +29,7 @@ export const ServidorForm: React.FC<FormProps> = ({
   onChange,
   isEdit = false,
   cargosOptions = [],
-  turmasOptions = [],
+  disciplinasOptions = [],
   cursosOptions = [],
   allFuncoesOptions = [],
 }) => {
@@ -37,7 +37,7 @@ export const ServidorForm: React.FC<FormProps> = ({
     onChange({
       ...formData,
       cargo,
-      turmasLecionadas: [],
+      disciplinas: [],
       cursoCoord: "",
       funcoes: [],
     });
@@ -98,12 +98,13 @@ export const ServidorForm: React.FC<FormProps> = ({
 
       {formData.cargo === "Professor" && (
         <div>
-          <FLabel>Turmas / Disciplinas Lecionadas</FLabel>
+          <FLabel>Disciplinas Lecionadas</FLabel>
           <MultiSelectPills
-            value={formData.turmasLecionadas || []}
-            onChange={(v) => onChange({ ...formData, turmasLecionadas: v })}
-            options={turmasOptions}
-            placeholder="Selecionar turmas..."
+            value={formData.disciplinas || []}
+            onChange={(v) => onChange({ ...formData, disciplinas: v })}
+            options={disciplinasOptions}
+            placeholder="Selecionar disciplinas..."
+            selectedLabel={(n) => `${n} disciplina(s) selecionada(s)`}
           />
         </div>
       )}

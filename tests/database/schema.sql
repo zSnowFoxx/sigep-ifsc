@@ -238,10 +238,10 @@ CREATE TABLE IF NOT EXISTS usuarios_disciplinas (
 CREATE TABLE IF NOT EXISTS conselhos_lista (
   id                 INT UNSIGNED     NOT NULL AUTO_INCREMENT,
   nome               VARCHAR(255)     NOT NULL,
-  -- 1 = Intermediário, 2 = Final
+  -- 1 = Intermediário, 2 = Final, 3 = Pré-Conselho (formulário anônimo dos estudantes)
   tipo               TINYINT UNSIGNED NOT NULL,
   status             ENUM('agendado', 'em_andamento', 'encerrado') NOT NULL DEFAULT 'agendado',
-  -- Conselho intermediário a partir do qual este conselho final foi agendado
+  -- Conselho de origem (ex.: Pré-Conselho ou Intermediário que originou este conselho)
   conselho_origem_id INT UNSIGNED     NULL,
   data_criacao       TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   data_realizacao    DATETIME         NULL,
@@ -251,7 +251,7 @@ CREATE TABLE IF NOT EXISTS conselhos_lista (
   link_reuniao       VARCHAR(500)     NULL,
   PRIMARY KEY (id),
   KEY idx_conselhos_tipo_status (tipo, status),
-  CONSTRAINT ck_conselhos_tipo CHECK (tipo IN (1, 2)),
+  CONSTRAINT ck_conselhos_tipo CHECK (tipo IN (1, 2, 3)),
   CONSTRAINT fk_conselhos_origem FOREIGN KEY (conselho_origem_id) REFERENCES conselhos_lista (id) ON DELETE SET NULL
 );
 
@@ -304,6 +304,47 @@ CREATE TABLE IF NOT EXISTS conselhos_servidores (
   PRIMARY KEY (conselho_id, usuario_id),
   CONSTRAINT fk_conselhos_servidores_conselho FOREIGN KEY (conselho_id) REFERENCES conselhos_lista (id) ON DELETE CASCADE,
   CONSTRAINT fk_conselhos_servidores_usuario  FOREIGN KEY (usuario_id)  REFERENCES usuarios (id)
+);
+
+-- Link público anônimo do Pré-Conselho de Classe (tipo = 3).
+-- O backend também cria as tabelas na primeira chamada (models/preConselho.model.js).
+CREATE TABLE IF NOT EXISTS pre_conselhos_links (
+  conselho_id INT UNSIGNED NOT NULL,
+  token       VARCHAR(64)  NOT NULL,
+  ativo       BOOLEAN      NOT NULL DEFAULT TRUE,
+  criado_em   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (conselho_id),
+  UNIQUE KEY uq_pre_conselho_token (token),
+  CONSTRAINT fk_pcl_conselho FOREIGN KEY (conselho_id) REFERENCES conselhos_lista (id) ON DELETE CASCADE
+);
+
+-- Respostas 100% anônimas enviadas pelos estudantes no Pré-Conselho (sem aluno_id, IP ou user-agent).
+CREATE TABLE IF NOT EXISTS pre_conselhos_respostas (
+  id                      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  conselho_id             INT UNSIGNED NOT NULL,
+  turma_id                INT UNSIGNED NOT NULL,
+  ano_ingresso            VARCHAR(10)  NULL,
+  fase_atual              VARCHAR(30)  NULL,
+  dificuldade_ir_aulas    VARCHAR(80)  NOT NULL,
+  dificuldades_semestre   JSON         NOT NULL,
+  dificuldades_outro      TEXT         NULL,
+  dedicacao               VARCHAR(160) NOT NULL,
+  resolucao_duvidas       JSON         NOT NULL,
+  resolucao_duvidas_outro TEXT         NULL,
+  avaliacoes_refletem     VARCHAR(180) NOT NULL,
+  fatores_positivos       JSON         NOT NULL,
+  destaque_positivo       TEXT         NULL,
+  participacao_turma      VARCHAR(160) NOT NULL,
+  infraestrutura_nota     VARCHAR(180) NOT NULL,
+  infraestrutura_detalhes TEXT         NULL,
+  atendimento_nota        VARCHAR(180) NOT NULL,
+  atendimento_detalhes    TEXT         NULL,
+  observacoes_finais      TEXT         NULL,
+  respondido_em           TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_pcr_conselho_turma (conselho_id, turma_id),
+  CONSTRAINT fk_pcr_conselho FOREIGN KEY (conselho_id) REFERENCES conselhos_lista (id) ON DELETE CASCADE,
+  CONSTRAINT fk_pcr_turma    FOREIGN KEY (turma_id)    REFERENCES turmas (id) ON DELETE CASCADE
 );
 
 -- Snapshot congelado dos dados da ata no momento do encerramento do conselho.

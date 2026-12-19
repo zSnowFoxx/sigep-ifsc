@@ -104,9 +104,19 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
       },
       {
         id: "coord-conselho",
-        titulo: "3. Condução do Conselho de Classe e Ata",
-        subtitulo: "Fluxo completo desde a criação do Conselho Intermediário até a assinatura da Ata Final.",
+        titulo: "3. Pré-Conselho, Conselho de Classe e Ata",
+        subtitulo: "Fluxo completo desde a coleta anônima do Pré-Conselho até a assinatura da Ata Final.",
         passos: [
+          {
+            id: "coord-5b",
+            titulo: "Criar o Pré-Conselho e divulgar o link anônimo aos estudantes",
+            descricao:
+              "Em Conselhos de Classe, clique em 'Criar Conselho', selecione 'Pré-Conselho', escolha as turmas e copie o link público na aba 'Formulário Público'. Acompanhe os gráficos, emita o Relatório (PDF) e transfira os dados para o Intermediário ou Final.",
+            dica: "O formulário é 100% anônimo (sem login) e os dados transferidos ficam disponíveis também na aba Pré-Conselho dentro do Intermediário/Final.",
+            destinoNav: 1,
+            destinoLabel: "Abrir Conselhos",
+            permissaoNecessaria: "conselhos.ver",
+          },
           {
             id: "coord-6",
             titulo: "Criar o Conselho Intermediário (ou Final direto)",
@@ -199,9 +209,9 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
           },
           {
             id: "ped-2",
-            titulo: "Monitorar o Dashboard e o sino de notificações",
+            titulo: "Monitorar o Dashboard, o Pré-Conselho e o sino de notificações",
             descricao:
-              "Use o Painel de Risco Acadêmico para priorizar discentes com risco crítico/alto e acompanhe alertas de novos encaminhamentos e conselhos no sino do topo.",
+              "Use o Painel de Risco Acadêmico para priorizar discentes com risco crítico/alto, consulte os resultados tabulados e o Relatório (PDF) dos Pré-Conselhos dos seus cursos e acompanhe alertas no sino do topo.",
             destinoNav: 0,
             destinoLabel: "Ir para o Dashboard",
             permissaoNecessaria: "dashboard.ver",

@@ -58,6 +58,11 @@ stub('models/conselho.model.js', {
   }
 });
 stub('models/ata.model.js', {});
+stub('models/preConselho.model.js', {
+  garantirLink: async () => ({ token: 'tok', ativo: true }),
+  setLinkAtivo: async () => ({ token: 'tok', ativo: false }),
+  transferirParaConselho: async () => ({ turmasTransferidas: 0 })
+});
 stub('utils/notificacoes.js', {
   notificarConselhoCriado: async () => {},
   notificarConselhoEncerrado: async () => {}

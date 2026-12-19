@@ -51,20 +51,40 @@ async function criarEmLote(itens) {
   );
 }
 
-async function findByUsuario(usuarioId, { limite = 30 } = {}) {
+// Tipos de notificação visíveis conforme as permissões (RBAC) do perfil do usuário.
+function tiposPermitidosPara(permissoes) {
+  if (!permissoes) return null;
+  const tipos = [];
+  if (permissoes.has('dashboard.ver')) tipos.push('risco');
+  if (permissoes.has('conselhos.ver')) tipos.push('conselho', 'assinatura');
+  if (permissoes.has('encaminhamentos.ver')) tipos.push('encaminhamento');
+  if (permissoes.has('importacao.executar')) tipos.push('importacao');
+  return tipos;
+}
+
+async function findByUsuario(usuarioId, { limite = 30, permissoes = null } = {}) {
   await garantirTabela();
+  const tipos = tiposPermitidosPara(permissoes);
+  if (tipos && tipos.length === 0) {
+    return { naoLidas: 0, itens: [] };
+  }
+
+  const filtroTipo = tipos ? ' AND tipo IN (?)' : '';
+  const paramsLista = tipos ? [usuarioId, tipos, limite] : [usuarioId, limite];
+  const paramsContagem = tipos ? [usuarioId, tipos] : [usuarioId];
+
   const [[rows], [[contagem]]] = await Promise.all([
     pool.query(
       `SELECT id, tipo, titulo, mensagem, referencia_modulo, referencia_id, lida, criada_em
        FROM notificacoes
-       WHERE usuario_id = ?
+       WHERE usuario_id = ?${filtroTipo}
        ORDER BY lida ASC, criada_em DESC, id DESC
        LIMIT ?`,
-      [usuarioId, limite]
+      paramsLista
     ),
     pool.query(
-      'SELECT COUNT(*) AS total FROM notificacoes WHERE usuario_id = ? AND lida = FALSE',
-      [usuarioId]
+      `SELECT COUNT(*) AS total FROM notificacoes WHERE usuario_id = ? AND lida = FALSE${filtroTipo}`,
+      paramsContagem
     )
   ]);
 
@@ -116,25 +136,29 @@ async function findCoordenacaoPedagogica() {
   return rows;
 }
 
-// Total de alunos em risco crítico no período ativo. É o mesmo para todos os usuários e caro de
-// calcular (painel de risco inteiro), então fica guardado por alguns minutos em vez de ser
-// recalculado a cada consulta do sino.
+// Total de alunos em risco crítico no período ativo, respeitando o escopo de acesso do usuário:
+// - com alunos.ver_todos (Equipe Pedagógica/NAE): total institucional (com cache curto)
+// - sem alunos.ver_todos (Coordenador/Professor): apenas alunos do curso coordenado ou disciplinas lecionadas.
 const RISCO_TTL_MS = 10 * 60 * 1000;
-let riscoEmCache = null;
+const riscoCachePorEscopo = new Map();
 
-async function contarRiscoCritico() {
-  if (riscoEmCache && Date.now() - riscoEmCache.em < RISCO_TTL_MS) {
-    return riscoEmCache;
+async function contarRiscoCritico(usuarioId, verTodos) {
+  const chaveCache = verTodos ? 'todos' : `u:${usuarioId}`;
+  const cached = riscoCachePorEscopo.get(chaveCache);
+  if (cached && Date.now() - cached.em < RISCO_TTL_MS) {
+    return cached;
   }
   const [periodosAtivos] = await pool.query('SELECT ano, semestre FROM periodos WHERE ativo = TRUE LIMIT 1');
   const periodoAtivo = periodosAtivos[0] ? `${periodosAtivos[0].ano}.${periodosAtivos[0].semestre}` : undefined;
-  const riscos = await dashboardModel.findRiskStudents({ periodo: periodoAtivo });
-  riscoEmCache = { periodoAtivo, criticos: riscos.filter((r) => r.risco === 'critico').length, em: Date.now() };
-  return riscoEmCache;
+  const escopo = verTodos ? { verTodos: true } : { verTodos: false, usuarioId };
+  const riscos = await dashboardModel.findRiskStudents({ periodo: periodoAtivo }, escopo);
+  const entrada = { periodoAtivo, criticos: riscos.filter((r) => r.risco === 'critico').length, em: Date.now() };
+  riscoCachePorEscopo.set(chaveCache, entrada);
+  return entrada;
 }
 
 // Gera alertas automáticos deduplicados para o usuário ao consultar o sino (atas pendentes de
-// assinatura, conselhos agendados próximos e alunos em risco crítico no período ativo).
+// assinatura, conselhos agendados próximos e alunos em risco crítico no escopo do usuário).
 async function sincronizarAlertasDoUsuario(usuarioId, permissoes) {
   const pendentes = [];
 
@@ -145,6 +169,7 @@ async function sincronizarAlertasDoUsuario(usuarioId, permissoes) {
        JOIN conselhos_servidores cs ON cs.conselho_id = cl.id
        LEFT JOIN conselhos_assinaturas ca ON ca.conselho_id = cl.id AND ca.usuario_id = cs.usuario_id
        WHERE cl.status = 'encerrado'
+         AND cl.tipo IN (1, 2)
          AND cs.usuario_id = ?
          AND cs.presente = TRUE
          AND ca.id IS NULL`,
@@ -186,17 +211,27 @@ async function sincronizarAlertasDoUsuario(usuarioId, permissoes) {
   }
 
   if (permissoes.has('dashboard.ver')) {
-    const { periodoAtivo, criticos } = await contarRiscoCritico();
+    const verTodos = permissoes.has('alunos.ver_todos');
+    const { periodoAtivo, criticos } = await contarRiscoCritico(usuarioId, verTodos);
+    const chaveAtual = `risco-critico:${periodoAtivo ?? 'geral'}:${verTodos ? 'todos' : 'escopo'}:${criticos}`;
+
+    // Remove alertas antigos de risco crítico fora do escopo atual do usuário.
+    await garantirTabela();
+    await pool.query(
+      `DELETE FROM notificacoes
+       WHERE usuario_id = ? AND tipo = 'risco' AND chave_dedup LIKE 'risco-critico:%' AND chave_dedup <> ?`,
+      [usuarioId, chaveAtual]
+    );
+
     if (criticos > 0) {
       pendentes.push({
         usuarioId,
         tipo: 'risco',
         titulo: `${criticos} aluno${criticos > 1 ? 's' : ''} em risco crítico`,
-        mensagem: `Foram identificados ${criticos} aluno(s) em situação de risco crítico${periodoAtivo ? ` no período ${periodoAtivo}` : ''}.`,
+        mensagem: `Foram identificados ${criticos} aluno(s) em situação de risco crítico${periodoAtivo ? ` no período ${periodoAtivo}` : ''}${verTodos ? '' : ' no seu curso/disciplinas'}.`,
         referenciaModulo: 'dashboard',
         referenciaId: null,
-        // Um alerta por quantidade: só volta a avisar quando o número de alunos em risco muda.
-        chaveDedup: `risco-critico:${periodoAtivo ?? 'geral'}:${criticos}`
+        chaveDedup: chaveAtual
       });
     }
   }
@@ -210,6 +245,7 @@ module.exports = {
   garantirTabela,
   criarEmLote,
   findByUsuario,
+  tiposPermitidosPara,
   marcarLida,
   marcarTodasLidas,
   marcarPorChave,

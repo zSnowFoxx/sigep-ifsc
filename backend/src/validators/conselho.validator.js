@@ -12,7 +12,7 @@ const FIELDS = [
   'turmaIds',
   'servidores'
 ];
-const TIPOS = [1, 2];
+const TIPOS = [1, 2, 3];
 const STATUS = ['agendado', 'em_andamento', 'encerrado'];
 const MODALIDADES = ['presencial', 'remoto', 'hibrido'];
 
@@ -71,7 +71,7 @@ function collectErrors(body, isCreate) {
     errors.push('nome é obrigatório e deve ter no máximo 255 caracteres');
   }
   if ((isCreate || tipo !== undefined) && !TIPOS.includes(tipo)) {
-    errors.push('tipo é obrigatório e deve ser 1 (intermediário) ou 2 (final)');
+    errors.push('tipo é obrigatório e deve ser 1 (intermediário), 2 (final) ou 3 (pré-conselho)');
   }
   if (isPresent(status) && !STATUS.includes(status)) {
     errors.push(`status deve ser um destes valores: ${STATUS.join(', ')}`);

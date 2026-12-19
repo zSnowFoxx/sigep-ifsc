@@ -18,9 +18,42 @@ async function attachTurmas(aluno) {
 }
 
 // Duas consultas no total (em vez de uma por aluno): as matrículas ativas vêm de uma vez.
-async function findAll() {
+// Com escopo restrito (sem alunos.ver_todos), limita aos alunos de cursos coordenados pelo
+// usuário, turmas com diários lecionados por ele, ou turmas do conselho convocado.
+async function findAll(escopo = {}) {
+  const restrito = Boolean(escopo && !escopo.verTodos && (escopo.conselhoId || escopo.usuarioId));
+  let alunosQuery;
+  if (!restrito) {
+    alunosQuery = pool.query(`SELECT ${COLUMNS} FROM alunos ORDER BY nome`);
+  } else if (escopo.conselhoId) {
+    alunosQuery = pool.query(
+      `SELECT DISTINCT a.id, a.matricula, a.nome, a.email, a.status
+       FROM alunos a
+       JOIN matriculas m ON m.aluno_id = a.id
+       JOIN conselhos_turmas ct ON ct.turma_id = m.turma_id
+       WHERE ct.conselho_id = ?
+       ORDER BY a.nome`,
+      [escopo.conselhoId]
+    );
+  } else {
+    alunosQuery = pool.query(
+      `SELECT DISTINCT a.id, a.matricula, a.nome, a.email, a.status
+       FROM alunos a
+       JOIN matriculas m ON m.aluno_id = a.id
+       JOIN turmas t ON t.id = m.turma_id
+       JOIN cursos c ON c.id = t.curso_id
+       WHERE c.coordenador_id = ?
+          OR EXISTS (
+            SELECT 1 FROM diarios di
+            WHERE di.turma_id = t.id AND di.professor_id = ?
+          )
+       ORDER BY a.nome`,
+      [escopo.usuarioId, escopo.usuarioId]
+    );
+  }
+
   const [[rows], [matriculas]] = await Promise.all([
-    pool.query(`SELECT ${COLUMNS} FROM alunos ORDER BY nome`),
+    alunosQuery,
     pool.query("SELECT aluno_id, turma_id FROM matriculas WHERE status = 'Ativo' ORDER BY id")
   ]);
 
@@ -31,6 +64,34 @@ async function findAll() {
   }
 
   return rows.map((aluno) => ({ ...aluno, turmaIds: turmasPorAluno.get(aluno.id) ?? [] }));
+}
+
+async function usuarioPodeVer(alunoId, escopo = {}) {
+  if (!escopo || escopo.verTodos) return true;
+  if (escopo.conselhoId) {
+    const [rows] = await pool.query(
+      `SELECT 1 FROM matriculas m
+       JOIN conselhos_turmas ct ON ct.turma_id = m.turma_id
+       WHERE m.aluno_id = ? AND ct.conselho_id = ?
+       LIMIT 1`,
+      [alunoId, escopo.conselhoId]
+    );
+    return rows.length > 0;
+  }
+  if (!escopo.usuarioId) return false;
+  const [rows] = await pool.query(
+    `SELECT 1 FROM matriculas m
+     JOIN turmas t ON t.id = m.turma_id
+     JOIN cursos c ON c.id = t.curso_id
+     WHERE m.aluno_id = ?
+       AND (
+         c.coordenador_id = ?
+         OR EXISTS (SELECT 1 FROM diarios di WHERE di.turma_id = t.id AND di.professor_id = ?)
+       )
+     LIMIT 1`,
+    [alunoId, escopo.usuarioId, escopo.usuarioId]
+  );
+  return rows.length > 0;
 }
 
 async function findById(id) {
@@ -125,6 +186,7 @@ module.exports = {
   findAll,
   findById,
   findByMatricula,
+  usuarioPodeVer,
   create,
   update,
   remove

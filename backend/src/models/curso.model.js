@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const withTransaction = require('../utils/transaction');
+const { cursosDoUsuarioSubquery } = require('../utils/escopoCurso');
 
 // usuarios.curso_id acompanha cursos.coordenador_id (antes feito por triggers; o TiDB não as suporta):
 // o coordenador anterior perde o vínculo com o curso e o novo passa a apontar para ele.
@@ -33,9 +34,55 @@ function toCurso(row) {
   return { ...curso, cargaHoraria: horas ? `${horas}h` : null };
 }
 
-async function findAll() {
-  const [rows] = await pool.query(`${SELECT_WITH_CARGA_HORARIA} ORDER BY c.nome`);
+async function findAll(escopo = {}) {
+  const restrito = Boolean(escopo && !escopo.verTodos && (escopo.conselhoId || escopo.usuarioId));
+  if (!restrito) {
+    const [rows] = await pool.query(`${SELECT_WITH_CARGA_HORARIA} ORDER BY c.nome`);
+    return rows.map(toCurso);
+  }
+  if (escopo.conselhoId) {
+    const [rows] = await pool.query(
+      `${SELECT_WITH_CARGA_HORARIA}
+       WHERE c.id IN (
+         SELECT DISTINCT t.curso_id
+         FROM conselhos_turmas ct
+         JOIN turmas t ON t.id = ct.turma_id
+         WHERE ct.conselho_id = ?
+       )
+       ORDER BY c.nome`,
+      [escopo.conselhoId]
+    );
+    return rows.map(toCurso);
+  }
+  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const [rows] = await pool.query(
+    `${SELECT_WITH_CARGA_HORARIA}
+     WHERE c.id IN (${cursos.sql})
+     ORDER BY c.nome`,
+    cursos.params
+  );
   return rows.map(toCurso);
+}
+
+async function usuarioPodeVer(cursoId, escopo = {}) {
+  if (!escopo || escopo.verTodos) return true;
+  if (escopo.conselhoId) {
+    const [rows] = await pool.query(
+      `SELECT 1 FROM conselhos_turmas ct
+       JOIN turmas t ON t.id = ct.turma_id
+       WHERE ct.conselho_id = ? AND t.curso_id = ?
+       LIMIT 1`,
+      [escopo.conselhoId, cursoId]
+    );
+    return rows.length > 0;
+  }
+  if (!escopo.usuarioId) return false;
+  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const [rows] = await pool.query(
+    `SELECT 1 FROM cursos WHERE id = ? AND id IN (${cursos.sql}) LIMIT 1`,
+    [cursoId, ...cursos.params]
+  );
+  return rows.length > 0;
 }
 
 async function findById(id) {
@@ -114,6 +161,7 @@ module.exports = {
   findAll,
   findById,
   findByCodigo,
+  usuarioPodeVer,
   create,
   update,
   remove

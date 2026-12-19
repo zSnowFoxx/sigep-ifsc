@@ -3,8 +3,8 @@ import type React from "react";
 // Re-exportação para manter compatibilidade com arquivos que importavam de conselho.ts
 export type { Encaminhamento as EncItemData, Evolucao as EncEvolucao, Enc, EncStatus, EncEvolucaoTipo } from "./encaminhamentos";
 
-export type TabId = 0 |1 | 2 | 3 | 4;
-export type ConselhoMode = "intermediario" | "final";
+export type TabId = 0 | 1 | 2 | 3 | 4 | 5;
+export type ConselhoMode = "pre_conselho" | "intermediario" | "final";
 export type GravidadeDemanda = "nao-urgente" | "urgente" | "critica";
 export type EtapaConselho = "Intermediário" | "Pré-Conselho" | "Final";
 
@@ -119,7 +119,7 @@ export type TabDef = {
 export interface ConselhoDeClasseProps {
   conselhoId: number;
   onBack?: () => void;
-  mode?: ConselhoMode;
+  mode?: "intermediario" | "final";
   // conselhos.gerenciar: encerrar o conselho e emitir a ata.
   podeGerenciar?: boolean;
   // encaminhamentos.registrar: abrir encaminhamentos e registrar relatos.
@@ -143,6 +143,7 @@ export interface ReuniaoAberta {
   modalidade?: ModalidadeConselho | null;
   local?: string | null;
   linkReuniao?: string | null;
+  preConselhoLinkAtivo?: boolean | null;
 }
 
 export interface ReuniaoRealizada {
@@ -182,8 +183,8 @@ export interface PropsConselhosLista {
 
 export type StatusConselho = "agendado" | "em_andamento" | "encerrado";
 
-// 1 = Intermediário, 2 = Final
-export type TipoConselho = 1 | 2;
+// 1 = Intermediário, 2 = Final, 3 = Pré-Conselho
+export type TipoConselho = 1 | 2 | 3;
 
 export interface ConselhoServidor {
   usuarioId: number;
@@ -248,6 +249,7 @@ export interface Conselho {
   turmaIds: number[];
   servidores: ConselhoServidor[];
   assinaturas?: ConselhoAssinaturaResumo[];
+  preConselhoLinkAtivo?: boolean | null;
 }
 
 export interface ConselhoPayload {

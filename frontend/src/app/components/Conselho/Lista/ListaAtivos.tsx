@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CircleDot,
   Calendar,
+  Link2,
 } from "lucide-react";
 import type { ConselhoMode, ReuniaoBrief, ReuniaoAberta } from "../../../types/conselho";
 import { etapaColors } from "../../../data/conselhoData";
@@ -15,6 +16,7 @@ import { LocalReuniaoInfo } from "../LocalReuniaoInfo";
 
 interface ListaAtivosProps {
   filterEtapa: string;
+  filteredPreConselhos?: ReuniaoAberta[];
   filteredInter: ReuniaoAberta[];
   filteredFinais: ReuniaoAberta[];
   // Ausente para quem não pode gerenciar conselhos: não agenda nem inicia o final.
@@ -26,6 +28,7 @@ interface ListaAtivosProps {
 
 export function ListaAtivos({
   filterEtapa,
+  filteredPreConselhos = [],
   filteredInter,
   filteredFinais,
   onAgendarFinal,
@@ -35,6 +38,89 @@ export function ListaAtivos({
 }: ListaAtivosProps) {
   return (
     <div className="space-y-8">
+      {/* Pré-Conselhos (Formulário Anônimo dos Estudantes) */}
+      {(filterEtapa === "" || filterEtapa === "Pré-Conselho") && filteredPreConselhos.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-3">
+            <div
+              className="w-1 h-4 rounded-full shrink-0"
+              style={{ background: "#0d9488" }}
+            />
+            <h2 className="text-xs font-black uppercase tracking-widest text-foreground">
+              Pré-Conselhos (Formulário Anônimo)
+            </h2>
+            <span
+              className="text-xs font-bold px-1.5 py-0.5 rounded-full"
+              style={{
+                background: "#f0fdfa",
+                color: "#0f766e",
+                border: "1px solid #99f6e4",
+              }}
+            >
+              {filteredPreConselhos.length}
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {filteredPreConselhos.map((r) => {
+              const pausado = r.preConselhoLinkAtivo === false;
+              return (
+                <div
+                  key={r.id}
+                  className="bg-card rounded-xl border border-border overflow-hidden hover:shadow-md transition-shadow duration-200"
+                  style={{ borderLeft: "4px solid var(--primary)" }}
+                >
+                  <div className="p-5 flex items-start justify-between gap-4 flex-wrap">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-2">
+                        <span
+                          className="text-xs font-semibold px-2 py-0.5 rounded-full border"
+                          style={{
+                            background: "#f0fdfa",
+                            color: "#0f766e",
+                            borderColor: "#99f6e4",
+                          }}
+                        >
+                          Pré-Conselho
+                        </span>
+                        {pausado ? (
+                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 inline-flex items-center gap-1">
+                            <Clock size={10} /> Formulário Pausado
+                          </span>
+                        ) : (
+                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                            <Link2 size={10} /> Coleta Anônima Ativa
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold text-foreground mb-1">{r.titulo}</h3>
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {r.turmas.map((t) => (
+                          <span
+                            key={t}
+                            className="text-xs bg-[#f0f2f5] text-foreground px-2 py-0.5 rounded-md font-medium"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onEnterConselho("pre_conselho", r.id)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white shrink-0 transition-all hover:opacity-90"
+                      style={{ background: "var(--primary)" }}
+                    >
+                      <Link2 size={13} /> Abrir Link e Respostas <ArrowRight size={12} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Conselhos Intermediários */}
       {(filterEtapa === "" || filterEtapa === "Intermediário") && (
         <div>

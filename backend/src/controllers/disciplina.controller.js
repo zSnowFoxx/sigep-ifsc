@@ -1,17 +1,25 @@
 const disciplinaModel = require('../models/disciplina.model');
+const { resolverEscopoAcademico } = require('../middlewares/acessoAluno');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 
 const getAll = asyncHandler(async (req, res) => {
-  const disciplinas = await disciplinaModel.findAll();
+  // Leitura sem token (autocadastro) retorna todas; usuário autenticado respeita seu escopo de cursos.
+  const escopo = req.user ? await resolverEscopoAcademico(req) : { verTodos: true };
+  const disciplinas = await disciplinaModel.findAll(escopo);
   res.json({ success: true, data: disciplinas });
 });
 
 const getById = asyncHandler(async (req, res) => {
+  const escopo = req.user ? await resolverEscopoAcademico(req) : { verTodos: true };
   const disciplina = await disciplinaModel.findById(req.params.id);
 
   if (!disciplina) {
     throw new ApiError(404, 'Disciplina não encontrada');
+  }
+
+  if (!(await disciplinaModel.usuarioPodeVer(disciplina.id, escopo))) {
+    throw new ApiError(403, 'Você só tem acesso às disciplinas do curso ao qual faz parte');
   }
 
   res.json({ success: true, data: disciplina });

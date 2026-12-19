@@ -1,4 +1,5 @@
 const alunoModel = require('../models/aluno.model');
+const { resolverEscopoAcademico } = require('../middlewares/acessoAluno');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { isRowReferenced, isForeignKeyViolation } = require('../utils/dbErrors');
@@ -16,15 +17,21 @@ async function saveOrInvalidTurma(work) {
 }
 
 const getAll = asyncHandler(async (req, res) => {
-  const alunos = await alunoModel.findAll();
+  const escopo = await resolverEscopoAcademico(req);
+  const alunos = await alunoModel.findAll(escopo);
   res.json({ success: true, data: alunos });
 });
 
 const getById = asyncHandler(async (req, res) => {
+  const escopo = await resolverEscopoAcademico(req);
   const aluno = await alunoModel.findById(req.params.id);
 
   if (!aluno) {
     throw new ApiError(404, 'Aluno não encontrado');
+  }
+
+  if (!(await alunoModel.usuarioPodeVer(aluno.id, escopo))) {
+    throw new ApiError(403, 'Você só tem acesso aos dados dos alunos do seu curso ou das suas disciplinas');
   }
 
   res.json({ success: true, data: aluno });

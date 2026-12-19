@@ -1,18 +1,26 @@
 const cursoModel = require('../models/curso.model');
 const cursoPedagogicoModel = require('../models/cursoPedagogico.model');
+const { resolverEscopoAcademico } = require('../middlewares/acessoAluno');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 
 const getAll = asyncHandler(async (req, res) => {
-  const cursos = await cursoModel.findAll();
+  // Sem token (autocadastro) retorna todos; autenticado sem alunos.ver_todos vê apenas seus cursos.
+  const escopo = req.user ? await resolverEscopoAcademico(req) : { verTodos: true };
+  const cursos = await cursoModel.findAll(escopo);
   res.json({ success: true, data: cursos });
 });
 
 const getById = asyncHandler(async (req, res) => {
+  const escopo = req.user ? await resolverEscopoAcademico(req) : { verTodos: true };
   const curso = await cursoModel.findById(req.params.id);
 
   if (!curso) {
     throw new ApiError(404, 'Curso não encontrado');
+  }
+
+  if (!(await cursoModel.usuarioPodeVer(curso.id, escopo))) {
+    throw new ApiError(403, 'Você só tem acesso aos cursos aos quais faz parte');
   }
 
   res.json({ success: true, data: curso });
