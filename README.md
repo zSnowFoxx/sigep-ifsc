@@ -186,6 +186,8 @@ Se o backend rodar atrás de um proxy reverso, defina `TRUST_PROXY` com o númer
 
 Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos e recusados), logouts e trocas de senha, é gravada em `logs_auditoria`, com os dados de antes e depois (senhas e códigos nunca são gravados). A tela **Logs de Auditoria** e as rotas `GET /api/logs-auditoria` (com filtros `usuarioId`, `acao`, `tabela`, `registroId`, `de`, `ate`, `busca`, `pagina` e `limite`) ficam restritas aos perfis de `AUDITORIA_PERFIS`, que recebe os nomes separados por vírgula. O padrão é `Coordenador de Curso,Equipe Pedagógica/NAE`.
 
+A ata no modelo moderno (`GET /api/conselhos/:id/ata?modelo=moderno`) sai preenchida com os dados do sistema: os horários de início e encerramento e o responsável pelo registro vêm do log de auditoria, a presidência vem da coordenação do curso e os encaminhamentos vêm dos abertos durante o conselho. Defina `ATA_CAMPUS` (ex.: `ATA_CAMPUS=Florianópolis`) para que o nome do câmpus apareça na ata; sem ela, o câmpus é omitido.
+
 Abra um terminal, acesse a pasta do servidor, instale as dependências e execute o serviço:
 ```bash
 cd sigep-ifsc/backend

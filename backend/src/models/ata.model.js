@@ -71,7 +71,7 @@ async function findDadosAta(conselho) {
   // Coordenação, período e matriculados vêm do cadastro; a situação de risco usa o painel de risco.
   const [coordenacao, matriculados] = await Promise.all([
     consultaPorIds(
-      `SELECT t.id AS turma_id, c.nome AS curso, u.nome AS coordenador, CONCAT(p.ano, '.', p.semestre) AS periodo
+      `SELECT t.id AS turma_id, c.nome AS curso, u.id AS coordenador_id, u.nome AS coordenador, CONCAT(p.ano, '.', p.semestre) AS periodo
        FROM turmas t
        JOIN cursos c ON c.id = t.curso_id
        JOIN periodos p ON p.id = t.periodo_id
@@ -110,8 +110,18 @@ async function findDadosAta(conselho) {
     );
   }
 
+  const [registro, encaminhamentos, numeroAta] = await Promise.all([
+    findRegistro(conselhoId),
+    findEncaminhamentos(conselhoId),
+    findNumeroAta(conselho)
+  ]);
+
   return {
     conselho,
+    registro,
+    encaminhamentos,
+    numeroAta,
+    campus: process.env.ATA_CAMPUS?.trim() || null,
     turmas: indexarPorId(turmas),
     servidores: indexarPorId(servidores),
     alunos,
@@ -123,6 +133,57 @@ async function findDadosAta(conselho) {
     matriculados: new Map(matriculados.map((m) => [m.turma_id, m.total])),
     riscosPorTurma
   };
+}
+
+// Início e encerramento da reunião, pelo log de auditoria: o primeiro registro com status
+// "em_andamento" (o conselho pode já ser criado assim) e o último com status "encerrado".
+// O autor do encerramento é quem registrou a ata no sistema.
+async function findRegistro(conselhoId) {
+  const [rows] = await pool.query(
+    `SELECT l.data_hora, l.usuario_id, u.nome AS usuario_nome,
+            JSON_UNQUOTE(JSON_EXTRACT(l.dados_novos, '$.status')) AS status
+     FROM logs_auditoria l
+     LEFT JOIN usuarios u ON u.id = l.usuario_id
+     WHERE l.tabela_afetada = 'conselhos_lista' AND l.registro_id = ? AND l.acao IN ('INSERT', 'UPDATE')
+     ORDER BY l.data_hora, l.id_log`,
+    [String(conselhoId)]
+  );
+  const inicio = rows.find((r) => r.status === 'em_andamento') ?? null;
+  const encerramento = rows.filter((r) => r.status === 'encerrado').pop() ?? null;
+  return {
+    inicio: inicio?.data_hora ?? null,
+    encerramento: encerramento?.data_hora ?? null,
+    responsavel: encerramento?.usuario_id ? { id: encerramento.usuario_id, nome: encerramento.usuario_nome } : null
+  };
+}
+
+// Encaminhamentos abertos durante o conselho. A descrição fica de fora: pode ter dados sigilosos.
+async function findEncaminhamentos(conselhoId) {
+  const [rows] = await pool.query(
+    `SELECT e.titulo, e.categoria, e.status, e.urgente, e.prazo, a.nome AS aluno, a.matricula, u.nome AS responsavel
+     FROM encaminhamentos e
+     JOIN alunos a ON a.id = e.aluno_id
+     LEFT JOIN usuarios u ON u.id = e.servidor_responsavel_id
+     WHERE e.conselho_id = ?
+     ORDER BY e.data_criacao, e.id`,
+    [conselhoId]
+  );
+  return rows;
+}
+
+// Número da ata: posição do conselho entre os encerrados do mesmo ano, em ordem de realização.
+async function findNumeroAta(conselho) {
+  const [rows] = await pool.query(
+    `SELECT id FROM conselhos_lista
+     WHERE status = 'encerrado'
+       AND YEAR(COALESCE(data_realizacao, data_criacao)) = (
+         SELECT YEAR(COALESCE(data_realizacao, data_criacao)) FROM conselhos_lista WHERE id = ?
+       )
+     ORDER BY COALESCE(data_realizacao, data_criacao), id`,
+    [conselho.id]
+  );
+  const posicao = rows.findIndex((r) => r.id === conselho.id);
+  return posicao === -1 ? null : posicao + 1;
 }
 
 module.exports = { findDadosAta };
