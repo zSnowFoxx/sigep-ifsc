@@ -1,4 +1,5 @@
 const cursoModel = require('../models/curso.model');
+const cursoPedagogicoModel = require('../models/cursoPedagogico.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 
@@ -89,10 +90,31 @@ const remove = asyncHandler(async (req, res) => {
   res.status(204).send();
 });
 
+const listEquipePedagogica = asyncHandler(async (req, res) => {
+  const periodoId = req.query.periodoId ? Number(req.query.periodoId) : undefined;
+  const cursoId = req.query.cursoId ? Number(req.query.cursoId) : undefined;
+  if (periodoId !== undefined && (!Number.isInteger(periodoId) || periodoId <= 0)) {
+    throw new ApiError(400, 'periodoId inválido');
+  }
+  if (cursoId !== undefined && (!Number.isInteger(cursoId) || cursoId <= 0)) {
+    throw new ApiError(400, 'cursoId inválido');
+  }
+  const vinculos = await cursoPedagogicoModel.findAll({ periodoId, cursoId });
+  res.json({ success: true, data: vinculos });
+});
+
+const updateEquipePedagogica = asyncHandler(async (req, res) => {
+  const { periodoId, usuarioIds } = req.body;
+  const vinculos = await cursoPedagogicoModel.replaceForCursoPeriodo(Number(req.params.id), periodoId, usuarioIds);
+  res.json({ success: true, data: vinculos });
+});
+
 module.exports = {
   getAll,
   getById,
   create,
   update,
-  remove
+  remove,
+  listEquipePedagogica,
+  updateEquipePedagogica
 };

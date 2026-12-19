@@ -1,9 +1,19 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
-import type { CategoryKey, ModalMode, Aluno, Servidor, Curso, Disciplina, Turma, Diario } from "../types/cadastros";
+import type {
+  CategoryKey,
+  ModalMode,
+  Aluno,
+  Servidor,
+  Curso,
+  Disciplina,
+  Turma,
+  Diario,
+  PeriodoOption,
+} from "../types/cadastros";
 import { unique, stripPrefix } from "../utils/cadastrosUtils";
 import { normalizar } from "../utils/busca";
 import { CATEGORIES, fetchAllInitialData } from "../data/cadastrosData";
-import { entityServices } from "../services/cadastrosService";
+import { entityServices, cursoPedagogicoService } from "../services/cadastrosService";
 
 // Componentes da Página
 import { CadastrosHeader } from "../components/Cadastros/CadastrosHeader";
@@ -48,6 +58,7 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
   const [perfisOptions, setPerfisOptions] = useState<string[]>([]);
   const [funcoesOptions, setFuncoesOptions] = useState<string[]>([]);
   const [periodosOptions, setPeriodosOptions] = useState<string[]>([]);
+  const [periodosList, setPeriodosList] = useState<PeriodoOption[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string>("");
 
@@ -88,6 +99,7 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
       setPerfisOptions(data.perfis);
       setFuncoesOptions(data.funcoes);
       setPeriodosOptions(data.periodos);
+      setPeriodosList(data.periodosList);
     } catch (error) {
       console.error("Erro ao carregar dados do servidor:", error);
       setLoadError(
@@ -110,6 +122,10 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
   const fasesPorCurso = useMemo(() => Object.fromEntries(cursos.map((c) => [c.nome, c.fases ?? null])), [cursos]);
   const disciplinasList = useMemo(() => disciplinas.map((d) => d.nome), [disciplinas]);
   const professoresList = useMemo(() => servidores.filter((s) => s.cargo === "Professor").map((s) => s.nome), [servidores]);
+  const pedagogicosList = useMemo(
+    () => servidores.filter((s) => s.cargo === "Equipe Pedagógica/NAE").map((s) => s.nome),
+    [servidores]
+  );
   const servidoresList = useMemo(() => servidores.map((s) => s.nome), [servidores]);
   const allFuncoes = useMemo(() => unique(servidores.flatMap((s) => s.funcoes || [])).sort(), [servidores]);
   const discCursos = useMemo(() => unique(disciplinas.map((d) => d.curso || "")).filter(Boolean), [disciplinas]);
@@ -225,11 +241,29 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
   const handleSave = async () => {
     try {
       const service = entityServices[activeTab];
+      let savedRecord: any = null;
       if (modalMode === "create") {
-        await service.create(formData);
+        savedRecord = await service.create(formData);
       } else if (modalMode === "edit" && recordKey(editingItem)) {
-        await service.update(recordKey(editingItem), formData);
+        savedRecord = await service.update(recordKey(editingItem), formData);
       }
+
+      if (activeTab === "cursos" && formData.pedagogicoPorPeriodo) {
+        const cursoId = Number(savedRecord?.id ?? editingItem?.id);
+        if (cursoId) {
+          const idPorNome = new Map(servidores.map((s) => [s.nome, Number(s.id)]));
+          const entries = Object.entries(formData.pedagogicoPorPeriodo as Record<string, string[]>);
+          await Promise.all(
+            entries.map(([periodoIdStr, nomes]) => {
+              const usuarioIds = nomes
+                .map((n) => idPorNome.get(n))
+                .filter((id): id is number => Boolean(id));
+              return cursoPedagogicoService.replace(cursoId, Number(periodoIdStr), usuarioIds);
+            })
+          );
+        }
+      }
+
       await loadInitialData();
       handleCloseModal();
     } catch (error) {
@@ -338,7 +372,15 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
             allFuncoesOptions={funcoesOptions}
           />
         )}
-        {activeTab === "cursos" && <CursoForm formData={formData} onChange={setFormData} servidoresOptions={servidoresList} />}
+        {activeTab === "cursos" && (
+          <CursoForm
+            formData={formData}
+            onChange={setFormData}
+            servidoresOptions={servidoresList}
+            pedagogicosOptions={pedagogicosList}
+            periodosList={periodosList}
+          />
+        )}
         {activeTab === "disciplinas" && <DisciplinaForm formData={formData} onChange={setFormData} cursosOptions={cursosList} />}
         {activeTab === "turmas" && <TurmaForm formData={formData} onChange={setFormData} cursosOptions={cursosList} periodosOptions={periodosOptions} fasesPorCurso={fasesPorCurso} />}
         {activeTab === "diarios" && <DiarioForm formData={formData} onChange={setFormData} disciplinasOptions={disciplinasList} turmasOptions={turmasList} professoresOptions={professoresList} />}

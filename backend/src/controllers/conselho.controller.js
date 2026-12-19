@@ -1,5 +1,6 @@
 const conselhoModel = require('../models/conselho.model');
 const ataModel = require('../models/ata.model');
+const cursoPedagogicoModel = require('../models/cursoPedagogico.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const gerarAtaPdf = require('../utils/ataPdfModerno');
@@ -60,7 +61,55 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const conselho = await saveOrBadRequest(() => conselhoModel.create(pickFields(req.body)));
+  const campos = pickFields(req.body);
+  const turmaIds = campos.turmaIds ?? [];
+
+  if (turmaIds.length === 0) {
+    throw new ApiError(400, 'Selecione ao menos uma turma para criar ou agendar o conselho');
+  }
+
+  const contextos = await cursoPedagogicoModel.findContextoPorTurmas(turmaIds);
+  if (contextos.length === 0) {
+    throw new ApiError(400, 'turmaIds contém registro inexistente');
+  }
+
+  // Somente o coordenador do curso das turmas selecionadas pode criar (intermediário) ou agendar (final).
+  const cursosNaoCoordenados = contextos.filter((c) => Number(c.coordenadorId) !== Number(req.user?.id));
+  if (cursosNaoCoordenados.length > 0) {
+    throw new ApiError(
+      403,
+      'Somente o coordenador do curso pode criar ou agendar conselhos de classe para as turmas selecionadas'
+    );
+  }
+
+  // Bloqueia a criação/agendamento se algum curso/semestre ainda não tiver membro da equipe pedagógica vinculado.
+  const semPedagogico = contextos.filter((c) => c.pedagogicoIds.length === 0);
+  if (semPedagogico.length > 0) {
+    const lista = semPedagogico.map((c) => `${c.cursoNome} (${c.periodoLabel})`).join(', ');
+    throw new ApiError(
+      409,
+      `É obrigatório vincular ao menos um servidor da Equipe Pedagógica antes de criar o conselho: ${lista}`
+    );
+  }
+
+  // Garante convocação automática dos coordenadores e de todos os servidores pedagógicos vinculados ao curso/semestre.
+  const servidoresPorId = new Map();
+  for (const s of campos.servidores ?? []) {
+    servidoresPorId.set(Number(s.usuarioId), { usuarioId: Number(s.usuarioId), presente: s.presente ?? null });
+  }
+  for (const ctx of contextos) {
+    if (ctx.coordenadorId && !servidoresPorId.has(Number(ctx.coordenadorId))) {
+      servidoresPorId.set(Number(ctx.coordenadorId), { usuarioId: Number(ctx.coordenadorId), presente: null });
+    }
+    for (const pedId of ctx.pedagogicoIds) {
+      if (!servidoresPorId.has(Number(pedId))) {
+        servidoresPorId.set(Number(pedId), { usuarioId: Number(pedId), presente: null });
+      }
+    }
+  }
+  campos.servidores = [...servidoresPorId.values()];
+
+  const conselho = await saveOrBadRequest(() => conselhoModel.create(campos));
   // Aviso no sistema (convocados e coordenação) e o e-mail de convocação de cada servidor.
   await Promise.all([notificarConselhoCriado(conselho), enviarConvocacoes(conselho, { autorId: req.user?.id ?? null })]);
   res.status(201).json({ success: true, data: conselho });

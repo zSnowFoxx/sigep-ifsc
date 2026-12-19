@@ -2,12 +2,14 @@ import { useState } from "react";
 import { CalendarDays, ClipboardList, Clock, Flag, Layers, Play, X, Tag, UserCheck } from "lucide-react";
 import {
   coordenadoresDasTurmas,
+  pedagogicosDasTurmas,
   toDataRealizacao,
   type ConselhoRefs,
   type ServidorRef,
   type TurmaRef,
 } from "../../../services/conselhoService";
 import { LocalConselhoCampos } from "./LocalConselhoCampos";
+import { StatusBanner } from "../../ui/StatusBanner";
 import {
   erroDoLocal,
   localParaPayload,
@@ -18,6 +20,7 @@ import {
 interface CriarConselhoProps {
   isOpen: boolean;
   refs: ConselhoRefs;
+  cursosCoordenadosIds: Set<number>;
   onClose: () => void;
   onConfirm: (dados: {
     nome: string;
@@ -34,6 +37,7 @@ interface CriarConselhoProps {
 export function CriarConselho({
   isOpen,
   refs,
+  cursosCoordenadosIds,
   onClose,
   onConfirm,
 }: CriarConselhoProps) {
@@ -65,6 +69,7 @@ export function CriarConselho({
 
   const turmasSugeridas = refs.turmas.filter(
     (t) =>
+      cursosCoordenadosIds.has(t.curso_id) &&
       !fTurmas.some((x) => x.id === t.id) &&
       t.nome.toLowerCase().includes(fTurmaInput.toLowerCase())
   );
@@ -72,11 +77,14 @@ export function CriarConselho({
   const turmaIds = fTurmas.map((t) => t.id);
   const coordenadores = coordenadoresDasTurmas(turmaIds, refs);
   const coordenadorIds = new Set(coordenadores.map((c) => c.id));
+  const { servidores: pedagogicos, faltantes: pendenciasPedagogicas } = pedagogicosDasTurmas(turmaIds, refs);
+  const pedagogicoIds = new Set(pedagogicos.map((p) => p.id));
 
-  // Participantes convocados: coordenadores das turmas selecionadas + servidores adicionados manualmente.
+  // Participantes convocados: coordenadores + equipe pedagógica vinculada ao curso/semestre + extras.
   const participantes = [
     ...coordenadores,
-    ...fParticipantesExtras.filter((s) => !coordenadorIds.has(s.id)),
+    ...pedagogicos.filter((p) => !coordenadorIds.has(p.id)),
+    ...fParticipantesExtras.filter((s) => !coordenadorIds.has(s.id) && !pedagogicoIds.has(s.id)),
   ];
 
   const servidoresSugeridos = refs.servidores.filter(
@@ -384,9 +392,19 @@ export function CriarConselho({
             </div>
             <div className="px-4 py-3 space-y-3 bg-card">
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Os coordenadores das turmas selecionadas são incluídos automaticamente. Adicione os demais servidores
-                que participarão da reunião para registrar presença e habilitar a assinatura da ata.
+                O coordenador do curso e os membros da Equipe Pedagógica vinculados ao curso/semestre são incluídos
+                automaticamente. Adicione os demais servidores que participarão da reunião para registrar presença e
+                habilitar a assinatura da ata.
               </p>
+              {pendenciasPedagogicas.length > 0 && (
+                <StatusBanner
+                  variant="warning"
+                  layout="card"
+                  message={`Vincule ao menos um servidor da Equipe Pedagógica em Cadastros → Cursos antes de criar o conselho: ${pendenciasPedagogicas
+                    .map((p) => `${p.cursoNome} (${p.periodoLabel})`)
+                    .join(", ")}.`}
+                />
+              )}
               <div className="relative">
                 <UserCheck
                   size={13}
@@ -432,6 +450,7 @@ export function CriarConselho({
               <div className="min-h-12 flex flex-wrap gap-1.5 p-3 rounded-lg border border-border bg-[#f7f8fa]">
                 {participantes.map((p) => {
                   const isCoord = coordenadorIds.has(p.id);
+                  const isPed = pedagogicoIds.has(p.id);
                   return (
                     <span
                       key={p.id}
@@ -445,6 +464,8 @@ export function CriarConselho({
                       {p.nome}
                       {isCoord ? (
                         <span className="text-[10px] opacity-75">(Coord.)</span>
+                      ) : isPed ? (
+                        <span className="text-[10px] opacity-75">(Pedagógico)</span>
                       ) : (
                         <button
                           type="button"
@@ -466,7 +487,7 @@ export function CriarConselho({
             </div>
           </div>
 
-          {error && <p className="text-xs font-semibold text-red-600">{error}</p>}
+          {error && <StatusBanner variant="error" layout="card" message={error} />}
         </div>
 
         {/* Footer */}
@@ -481,7 +502,14 @@ export function CriarConselho({
             Cancelar
           </button>
           <button
-            disabled={!fNome.trim() || fTurmas.length === 0 || faltaData || erroDoLocal(fLocal) !== null || saving}
+            disabled={
+              !fNome.trim() ||
+              fTurmas.length === 0 ||
+              pendenciasPedagogicas.length > 0 ||
+              faltaData ||
+              erroDoLocal(fLocal) !== null ||
+              saving
+            }
             title={erroDoLocal(fLocal) ?? undefined}
             onClick={handleConfirm}
             className="flex-1 py-2.5 text-sm font-bold rounded-xl text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"

@@ -1,24 +1,50 @@
-import React from "react";
-import type { Curso } from "../../../types/cadastros";
+import React, { useState } from "react";
+import type { Curso, PeriodoOption } from "../../../types/cadastros";
 import {
   FLabel,
   FInput,
   FNumber,
   FSelect,
   FRow,
+  MultiSelectPills,
 } from "../../ui/FormPrimitives";
 
 interface FormProps {
   formData: Partial<Curso>;
   onChange: (data: Partial<Curso>) => void;
   servidoresOptions: string[];
+  pedagogicosOptions?: string[];
+  periodosList?: PeriodoOption[];
 }
 
 export const CursoForm: React.FC<FormProps> = ({
   formData,
   onChange,
   servidoresOptions,
+  pedagogicosOptions = [],
+  periodosList = [],
 }) => {
+  const defaultPeriodoId =
+    periodosList.find((p) => p.ativo)?.id ?? periodosList[0]?.id ?? 0;
+  const [selectedPeriodoId, setSelectedPeriodoId] = useState<number>(defaultPeriodoId);
+
+  const activePeriodoId =
+    periodosList.some((p) => p.id === selectedPeriodoId) ? selectedPeriodoId : defaultPeriodoId;
+
+  const porPeriodo = formData.pedagogicoPorPeriodo ?? {};
+  const selecionadosNoPeriodo = activePeriodoId ? (porPeriodo[activePeriodoId] ?? []) : [];
+
+  const handleChangePedagogicos = (nomes: string[]) => {
+    if (!activePeriodoId) return;
+    onChange({
+      ...formData,
+      pedagogicoPorPeriodo: {
+        ...porPeriodo,
+        [activePeriodoId]: nomes,
+      },
+    });
+  };
+
   return (
     <div className="space-y-4">
       <div>
@@ -88,15 +114,6 @@ export const CursoForm: React.FC<FormProps> = ({
             placeholder="4"
           />
         </div>
-        {/* A carga horária do curso não é salva no banco: o backend calcula pela soma das disciplinas. */}
-        {/* <div>
-          <FLabel>Carga Horária Total</FLabel>
-          <FInput
-            value={formData.cargaHoraria || ""}
-            onChange={(v) => onChange({ ...formData, cargaHoraria: v })}
-            placeholder="Ex: 3.200h"
-          />
-        </div> */}
         <div>
           <FLabel>Código do Curso</FLabel>
           <FInput
@@ -117,6 +134,43 @@ export const CursoForm: React.FC<FormProps> = ({
           options={servidoresOptions}
         />
       </div>
+
+      {periodosList.length > 0 && (
+        <div className="rounded-xl border border-border bg-[#fafbfc] p-4 space-y-3">
+          <div>
+            <p className="text-xs font-bold text-foreground uppercase tracking-wide">
+              Equipe Pedagógica por Semestre
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Servidores da Equipe Pedagógica/NAE vinculados a este curso serão convocados automaticamente nos conselhos de classe do semestre selecionado.
+            </p>
+          </div>
+          <FRow>
+            <div>
+              <FLabel>Semestre / Período Letivo</FLabel>
+              <FSelect
+                value={activePeriodoId ? String(activePeriodoId) : ""}
+                onChange={(v) => setSelectedPeriodoId(Number(v))}
+                placeholder="Selecionar semestre..."
+                options={periodosList.map((p) => ({
+                  value: String(p.id),
+                  label: p.ativo ? `${p.label} (Ativo)` : p.label,
+                }))}
+              />
+            </div>
+            <div>
+              <FLabel>Membros da Equipe Pedagógica</FLabel>
+              <MultiSelectPills
+                value={selecionadosNoPeriodo}
+                onChange={handleChangePedagogicos}
+                options={pedagogicosOptions}
+                placeholder="Selecionar membros..."
+                selectedLabel={(n) => `${n} servidor(es) vinculado(s)`}
+              />
+            </div>
+          </FRow>
+        </div>
+      )}
     </div>
   );
 };

@@ -102,7 +102,7 @@ export default function Sidebar({
         style={{ padding: sidebarCollapsed ? "12px 0" : "16px 12px" }}
       >
         {navItems.map((item, i) => {
-          if (!pode(userProfile, item.permissao)) return null;
+          if (item.permissao && !pode(userProfile, item.permissao)) return null;
           const isActive = !showPerfil && activeNav === i;
           return (
             <button

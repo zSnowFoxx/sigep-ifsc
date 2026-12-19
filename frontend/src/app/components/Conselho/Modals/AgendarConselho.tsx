@@ -9,12 +9,15 @@ import {
 } from "lucide-react";
 import type { Conselho } from "../../../types/conselho";
 import {
+  coordenadoresDasTurmas,
+  pedagogicosDasTurmas,
   toDataRealizacao,
   type ConselhoRefs,
   type ServidorRef,
   type TurmaRef,
 } from "../../../services/conselhoService";
 import { LocalConselhoCampos } from "./LocalConselhoCampos";
+import { StatusBanner } from "../../ui/StatusBanner";
 import {
   erroDoLocal,
   localParaPayload,
@@ -25,6 +28,7 @@ import {
 interface AgendarConselhoProps {
   agendarFinalFor: Conselho | null;
   refs: ConselhoRefs;
+  cursosCoordenadosIds: Set<number>;
   onClose: () => void;
   onConfirm: (dados: {
     origemId: number;
@@ -39,6 +43,7 @@ interface AgendarConselhoProps {
 export function AgendarConselho({
   agendarFinalFor,
   refs,
+  cursosCoordenadosIds,
   onClose,
   onConfirm,
 }: AgendarConselhoProps) {
@@ -88,11 +93,23 @@ export function AgendarConselho({
 
   if (!agendarFinalFor) return null;
 
+  const afTurmaIds = afTurmas.map((t) => t.id);
+  const coordenadores = coordenadoresDasTurmas(afTurmaIds, refs);
+  const coordenadorIds = new Set(coordenadores.map((c) => c.id));
+  const { servidores: pedagogicos, faltantes: pendenciasPedagogicas } = pedagogicosDasTurmas(afTurmaIds, refs);
+  const pedagogicoIds = new Set(pedagogicos.map((p) => p.id));
+
+  const participantesFinais = [
+    ...coordenadores,
+    ...pedagogicos.filter((p) => !coordenadorIds.has(p.id)),
+    ...afParticipantes.filter((p) => !coordenadorIds.has(p.id) && !pedagogicoIds.has(p.id)),
+  ];
+
   const removeAfParticipante = (id: number) =>
     setAfParticipantes((prev) => prev.filter((p) => p.id !== id));
 
   const addAfParticipante = (servidor: ServidorRef) => {
-    if (afParticipantes.some((p) => p.id === servidor.id)) return;
+    if (participantesFinais.some((p) => p.id === servidor.id)) return;
     setAfParticipantes((prev) => [...prev, servidor]);
     setAfPartBusca("");
     setAfPartOpen(false);
@@ -100,13 +117,14 @@ export function AgendarConselho({
 
   const afTurmasSugeridas = refs.turmas.filter(
     (t) =>
+      cursosCoordenadosIds.has(t.curso_id) &&
       !afTurmas.some((x) => x.id === t.id) &&
       t.nome.toLowerCase().includes(afTurmaInput.toLowerCase())
   );
 
   const afPartSugeridos = refs.servidores.filter(
     (s) =>
-      !afParticipantes.some((p) => p.id === s.id) &&
+      !participantesFinais.some((p) => p.id === s.id) &&
       s.nome.toLowerCase().includes(afPartBusca.toLowerCase())
   );
 
@@ -117,8 +135,8 @@ export function AgendarConselho({
       await onConfirm({
         origemId: agendarFinalFor.id,
         nome: afNome.trim(),
-        turmaIds: afTurmas.map((t) => t.id),
-        servidorIds: afParticipantes.map((p) => p.id),
+        turmaIds: afTurmaIds,
+        servidorIds: participantesFinais.map((p) => p.id),
         dataRealizacao: toDataRealizacao(afData, afHora),
         local: localParaPayload(afLocal),
       });
@@ -378,14 +396,23 @@ export function AgendarConselho({
                   color: "white",
                 }}
               >
-                {afParticipantes.length}
+                {participantesFinais.length}
               </span>
             </div>
             <div className="px-4 py-3 space-y-3 bg-card">
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Os participantes do conselho intermediário foram mantidos.
-                Adicione ou remova conforme necessário.
+                O coordenador do curso e os membros da Equipe Pedagógica vinculados ao curso/semestre são mantidos
+                automaticamente. Adicione ou remova os demais participantes conforme necessário.
               </p>
+              {pendenciasPedagogicas.length > 0 && (
+                <StatusBanner
+                  variant="warning"
+                  layout="card"
+                  message={`Vincule ao menos um servidor da Equipe Pedagógica em Cadastros → Cursos antes de agendar o conselho: ${pendenciasPedagogicas
+                    .map((p) => `${p.cursoNome} (${p.periodoLabel})`)
+                    .join(", ")}.`}
+                />
+              )}
               <div className="relative">
                 <UserCheck
                   size={13}
@@ -435,26 +462,37 @@ export function AgendarConselho({
                 className="min-h-13 flex flex-wrap gap-1.5 p-3 rounded-lg border border-border bg-[#f7f8fa]"
                 onClick={() => setAfPartOpen(false)}
               >
-                {afParticipantes.map((p) => (
-                  <span
-                    key={p.id}
-                    className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border"
-                    style={{
-                      background: "var(--secondary)",
-                      color: "var(--primary)",
-                      borderColor: "var(--accent)",
-                    }}
-                  >
-                    {p.nome}
-                    <button
-                      onClick={() => removeAfParticipante(p.id)}
-                      className="hover:opacity-60 transition-opacity ml-0.5"
+                {participantesFinais.map((p) => {
+                  const isCoord = coordenadorIds.has(p.id);
+                  const isPed = pedagogicoIds.has(p.id);
+                  return (
+                    <span
+                      key={p.id}
+                      className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border"
+                      style={{
+                        background: "var(--secondary)",
+                        color: "var(--primary)",
+                        borderColor: "var(--accent)",
+                      }}
                     >
-                      <X size={10} />
-                    </button>
-                  </span>
-                ))}
-                {afParticipantes.length === 0 && (
+                      {p.nome}
+                      {isCoord ? (
+                        <span className="text-[10px] opacity-75">(Coord.)</span>
+                      ) : isPed ? (
+                        <span className="text-[10px] opacity-75">(Pedagógico)</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => removeAfParticipante(p.id)}
+                          className="hover:opacity-60 transition-opacity ml-0.5"
+                        >
+                          <X size={10} />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+                {participantesFinais.length === 0 && (
                   <p className="text-xs text-muted-foreground italic">
                     Nenhum participante adicionado.
                   </p>
@@ -465,7 +503,9 @@ export function AgendarConselho({
         </div>
 
         {error && (
-          <p className="px-6 pb-3 text-xs font-semibold text-red-600">{error}</p>
+          <div className="px-6 pb-3">
+            <StatusBanner variant="error" layout="card" message={error} />
+          </div>
         )}
 
         {/* Footer */}
@@ -480,7 +520,15 @@ export function AgendarConselho({
             Cancelar
           </button>
           <button
-            disabled={!afData || !afHora || !afNome.trim() || erroDoLocal(afLocal) !== null || saving}
+            disabled={
+              !afData ||
+              !afHora ||
+              !afNome.trim() ||
+              afTurmas.length === 0 ||
+              pendenciasPedagogicas.length > 0 ||
+              erroDoLocal(afLocal) !== null ||
+              saving
+            }
             title={erroDoLocal(afLocal) ?? undefined}
             onClick={handleConfirm}
             className="flex-1 py-2.5 text-sm font-bold rounded-xl text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"

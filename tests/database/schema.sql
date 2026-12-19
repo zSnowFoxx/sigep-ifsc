@@ -103,6 +103,21 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+-- Vínculo semestral entre curso e membros da Equipe Pedagógica/NAE que atuam nos conselhos de classe.
+-- Um curso pode ter mais de um membro pedagógico por semestre. O backend também cria a tabela
+-- automaticamente na primeira chamada (models/cursoPedagogico.model.js).
+CREATE TABLE IF NOT EXISTS cursos_equipe_pedagogica (
+  curso_id   INT UNSIGNED NOT NULL,
+  periodo_id INT UNSIGNED NOT NULL,
+  usuario_id INT UNSIGNED NOT NULL,
+  PRIMARY KEY (curso_id, periodo_id, usuario_id),
+  KEY idx_cep_periodo (periodo_id),
+  KEY idx_cep_usuario (usuario_id),
+  CONSTRAINT fk_cep_curso   FOREIGN KEY (curso_id)   REFERENCES cursos (id)   ON DELETE CASCADE,
+  CONSTRAINT fk_cep_periodo FOREIGN KEY (periodo_id) REFERENCES periodos (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cep_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS disciplinas (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   codigo        VARCHAR(20)  NOT NULL,

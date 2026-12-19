@@ -49,10 +49,25 @@ export interface ServidorRef {
   siape?: string;
 }
 
+export interface PeriodoRef {
+  id: number;
+  ano: string;
+  semestre: string;
+  ativo: boolean;
+}
+
+export interface PedagogicoVinculoRef {
+  curso_id: number;
+  periodo_id: number;
+  usuario_id: number;
+}
+
 export interface ConselhoRefs {
   turmas: TurmaRef[];
   cursos: CursoRef[];
   servidores: ServidorRef[];
+  periodos: PeriodoRef[];
+  pedagogicos: PedagogicoVinculoRef[];
 }
 
 export const conselhosService = {
@@ -64,12 +79,14 @@ export const conselhosService = {
 };
 
 export async function fetchConselhoRefs(): Promise<ConselhoRefs> {
-  const [turmas, cursos, servidores] = await Promise.all([
+  const [turmas, cursos, servidores, periodos, pedagogicos] = await Promise.all([
     backend<TurmaRef[]>("/turmas"),
     backend<CursoRef[]>("/cursos"),
     backend<ServidorRef[]>("/users"),
+    backend<PeriodoRef[]>("/periodos"),
+    backend<PedagogicoVinculoRef[]>("/cursos/equipe-pedagogica"),
   ]);
-  return { turmas, cursos, servidores };
+  return { turmas, cursos, servidores, periodos, pedagogicos };
 }
 
 // Coordenadores dos cursos das turmas informadas, sem repetir servidores.
@@ -79,6 +96,55 @@ export function coordenadoresDasTurmas(turmaIds: number[], refs: ConselhoRefs): 
     refs.cursos.filter((c) => cursoIds.has(c.id) && c.coordenador_id !== null).map((c) => c.coordenador_id)
   );
   return refs.servidores.filter((s) => coordenadorIds.has(s.id));
+}
+
+export interface PendenciaPedagogica {
+  cursoId: number;
+  cursoNome: string;
+  periodoId: number;
+  periodoLabel: string;
+}
+
+// Servidores da Equipe Pedagógica vinculados ao (curso, semestre) das turmas informadas
+// + lista de pares (curso, semestre) sem nenhum membro pedagógico vinculado.
+export function pedagogicosDasTurmas(
+  turmaIds: number[],
+  refs: ConselhoRefs
+): { servidores: ServidorRef[]; faltantes: PendenciaPedagogica[] } {
+  const turmasSelecionadas = refs.turmas.filter((t) => turmaIds.includes(t.id));
+  const pares = new Map<string, { cursoId: number; periodoId: number }>();
+  for (const t of turmasSelecionadas) {
+    pares.set(`${t.curso_id}:${t.periodo_id}`, { cursoId: t.curso_id, periodoId: t.periodo_id });
+  }
+
+  const cursosPorId = new Map(refs.cursos.map((c) => [c.id, c]));
+  const periodosPorId = new Map(refs.periodos.map((p) => [p.id, p]));
+
+  const usuarioIds = new Set<number>();
+  const faltantes: PendenciaPedagogica[] = [];
+
+  for (const { cursoId, periodoId } of pares.values()) {
+    const vinculados = refs.pedagogicos.filter(
+      (v) => v.curso_id === cursoId && v.periodo_id === periodoId
+    );
+    if (vinculados.length === 0) {
+      const curso = cursosPorId.get(cursoId);
+      const periodo = periodosPorId.get(periodoId);
+      faltantes.push({
+        cursoId,
+        cursoNome: curso?.nome ?? `Curso ${cursoId}`,
+        periodoId,
+        periodoLabel: periodo ? `${periodo.ano}.${periodo.semestre}` : `Período ${periodoId}`,
+      });
+    } else {
+      for (const v of vinculados) usuarioIds.add(v.usuario_id);
+    }
+  }
+
+  return {
+    servidores: refs.servidores.filter((s) => usuarioIds.has(s.id)),
+    faltantes,
+  };
 }
 
 // Converte data e hora dos inputs (data "YYYY-MM-DD", hora "HH:mm") em ISO 8601.

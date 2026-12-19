@@ -7,6 +7,7 @@ import {
   Database,
   ShieldCheck,
   KeyRound,
+  BookOpenCheck,
 } from "lucide-react";
 import type { NavItem } from "../types/sidebar";
 
@@ -20,9 +21,10 @@ export const navItems: NavItem[] = [
   { icon: Database, label: "Cadastros", active: false, permissao: "cadastros.ver" },
   { icon: ShieldCheck, label: "Logs de Auditoria", active: false, permissao: "auditoria.ver" },
   { icon: KeyRound, label: "Perfis e Permissões", active: false, permissao: "permissoes.gerenciar" },
+  { icon: BookOpenCheck, label: "Manual Interativo", active: false },
 ];
 
 // Primeira tela que o usuário pode abrir (a tela inicial depois do login). Importar Dados abre
 // como modal, então não serve de tela inicial. -1: nenhuma tela liberada.
 export const telaInicial = (permissoes: string[]) =>
-  navItems.findIndex((item, i) => i !== 4 && permissoes.includes(item.permissao));
+  navItems.findIndex((item, i) => i !== 4 && item.permissao !== undefined && permissoes.includes(item.permissao));

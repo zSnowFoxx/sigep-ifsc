@@ -1,9 +1,20 @@
 import { GraduationCap, Users, LayoutGrid, Award, BookMarked, ClipboardList } from "lucide-react";
-import type { CategoryItem, Aluno, Servidor, Curso, Disciplina, Turma, Diario } from "../types/cadastros";
+import type {
+  CategoryItem,
+  Aluno,
+  Servidor,
+  Curso,
+  Disciplina,
+  Turma,
+  Diario,
+  PeriodoOption,
+  CursoPedagogicoVinculo,
+} from "../types/cadastros";
 import {
   alunosService,
   servidoresService,
   cursosService,
+  cursoPedagogicoService,
   disciplinasService,
   turmasService,
   diariosService,
@@ -28,7 +39,18 @@ export const FASES = [
 ];
 
 export async function fetchAllInitialData() {
-  const [rawAlunos, rawUsuarios, rawCursos, rawDisciplinas, rawTurmas, rawDiarios, rawPerfis, rawFuncoes, rawPeriodos] = await Promise.all([
+  const [
+    rawAlunos,
+    rawUsuarios,
+    rawCursos,
+    rawDisciplinas,
+    rawTurmas,
+    rawDiarios,
+    rawPerfis,
+    rawFuncoes,
+    rawPeriodos,
+    rawVinculosPedagogicos,
+  ] = await Promise.all([
     alunosService.getAll().catch(() => []),
     servidoresService.getAll().catch(() => []),
     cursosService.getAll().catch(() => []),
@@ -38,7 +60,15 @@ export async function fetchAllInitialData() {
     perfisService.getAll().catch(() => []),
     funcoesService.getAll().catch(() => []),
     periodosService.getAll().catch(() => []),
+    cursoPedagogicoService.getAll().catch(() => [] as CursoPedagogicoVinculo[]),
   ]);
+
+  const periodosList: PeriodoOption[] = rawPeriodos.map((p) => ({
+    id: p.id,
+    label: periodoLabel(p),
+    ativo: Boolean(p.ativo),
+  }));
+  const periodoAtivoId = periodosList.find((p) => p.ativo)?.id ?? periodosList[0]?.id ?? null;
 
   // Conversão de IDs para String garante compatibilidade no Map.get() independente se o backend envia número ou texto
   const cursosMap = new Map(rawCursos.map((c: any) => [String(c.id), c.nome]));
@@ -68,14 +98,25 @@ export async function fetchAllInitialData() {
   }));
 
   // 3. Cursos
+  const vinculosPorCurso = new Map<number, Record<number, string[]>>();
+  for (const v of rawVinculosPedagogicos) {
+    const nomeServidor = v.usuario_nome || usuariosMap.get(String(v.usuario_id));
+    if (!nomeServidor) continue;
+    const porPeriodo = vinculosPorCurso.get(v.curso_id) ?? {};
+    porPeriodo[v.periodo_id] = [...(porPeriodo[v.periodo_id] ?? []), nomeServidor];
+    vinculosPorCurso.set(v.curso_id, porPeriodo);
+  }
+
   const cursos: Curso[] = rawCursos.map((c: any) => {
     const coordId = c.coordenador_id ?? c.coordenadorId;
+    const pedagogicoPorPeriodo = vinculosPorCurso.get(Number(c.id)) ?? {};
     return {
       ...c,
-      // cargaHoraria: c.cargaHoraria || c.carga_horaria || "1.200h",
       // Calculada no backend pela soma das disciplinas do curso.
       cargaHoraria: c.cargaHoraria || "—",
       coordenador: coordId ? (usuariosMap.get(String(coordId)) || c.coordenador) : "Sem coordenador vinculado",
+      equipePedagogica: periodoAtivoId ? (pedagogicoPorPeriodo[periodoAtivoId] ?? []) : [],
+      pedagogicoPorPeriodo,
     };
   });
 
@@ -129,5 +170,6 @@ export async function fetchAllInitialData() {
     perfis: rawPerfis.map((p) => p.nome),
     funcoes: rawFuncoes.map((f) => f.nome),
     periodos: rawPeriodos.map(periodoLabel),
+    periodosList,
   };
 }

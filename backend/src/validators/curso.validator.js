@@ -89,7 +89,26 @@ function validateUpdate(req, res, next) {
   next();
 }
 
+function validateEquipePedagogica(req, res, next) {
+  const { periodoId, usuarioIds } = req.body ?? {};
+  const errors = [];
+
+  if (!Number.isInteger(periodoId) || periodoId <= 0) {
+    errors.push('periodoId é obrigatório e deve ser um número inteiro positivo');
+  }
+  if (!Array.isArray(usuarioIds) || !usuarioIds.every((id) => Number.isInteger(id) && id > 0)) {
+    errors.push('usuarioIds deve ser uma lista de IDs inteiros positivos');
+  }
+
+  if (errors.length > 0) {
+    return next(new ApiError(400, 'Dados inválidos', errors));
+  }
+
+  next();
+}
+
 module.exports = {
   validateCreate,
-  validateUpdate
+  validateUpdate,
+  validateEquipePedagogica
 };

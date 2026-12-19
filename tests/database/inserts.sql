@@ -164,6 +164,25 @@ UPDATE usuarios SET curso_id = CASE id
 END
 WHERE id IN (3, 5, 6, 7);
 
+-- Vínculos semestrais de servidores da Equipe Pedagógica/NAE aos cursos (um curso pode ter mais de um membro)
+INSERT IGNORE INTO cursos_equipe_pedagogica (curso_id, periodo_id, usuario_id) VALUES
+  -- 2025.2 (periodo 1)
+  (1, 1, 4),  (1, 1, 14),  -- TDS: Equipe Pedagógica + Mariana Costa
+  (2, 1, 15),              -- Mecatrônica: Fernanda Oliveira
+  (3, 1, 16),              -- Administração: Lucas Martins
+
+  -- 2026.1 (periodo 2)
+  (1, 2, 4),  (1, 2, 14),  -- TDS: Equipe Pedagógica + Mariana Costa
+  (2, 2, 15), (2, 2, 16),  -- Mecatrônica: Fernanda Oliveira + Lucas Martins
+  (3, 2, 4),  (3, 2, 17),  -- Administração: Equipe Pedagógica + Camila Rodrigues
+  (4, 2, 22),              -- Enfermagem: Tatiane Moura
+
+  -- 2026.2 (periodo 3, ativo)
+  (1, 3, 4),  (1, 3, 14),  -- TDS: Equipe Pedagógica + Mariana Costa
+  (2, 3, 15), (2, 3, 23),  -- Mecatrônica: Fernanda Oliveira + Gisele Ramos
+  (3, 3, 4),  (3, 3, 17),  -- Administração: Equipe Pedagógica + Camila Rodrigues
+  (4, 3, 22), (4, 3, 16);  -- Enfermagem: Tatiane Moura + Lucas Martins
+
 INSERT IGNORE INTO disciplinas (id, codigo, sigla, nome, carga_horaria, fase_oferta, curso_id) VALUES
   -- Técnico em Desenvolvimento de Sistemas
   (1,  'TDS101', 'ALG',   'Algoritmos e Programação',           '80h', '1ª Fase', 1),

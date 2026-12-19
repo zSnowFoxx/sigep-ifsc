@@ -34,7 +34,7 @@ interface PropsConselhosLista {
   veTodos: boolean;
 }
 
-const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [] };
+const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [], periodos: [], pedagogicos: [] };
 
 
 export default function ConselhosLista({
@@ -204,6 +204,18 @@ export default function ConselhosLista({
     return refs.servidores.find((s) => s.siape === siape)?.id ?? null;
   }, [refs.servidores]);
 
+  // Somente o coordenador do curso pode criar conselho intermediário e agendar o conselho final.
+  const cursosCoordenadosIds = useMemo(
+    () =>
+      new Set(
+        usuarioLogadoId !== null
+          ? refs.cursos.filter((c) => c.coordenador_id === usuarioLogadoId).map((c) => c.id)
+          : []
+      ),
+    [refs.cursos, usuarioLogadoId]
+  );
+  const podeCriarOuAgendar = podeGerenciar && cursosCoordenadosIds.size > 0;
+
   const filteredHistorico = conselhosRealizados
     .filter(matchesFilter)
     .map((c) => toReuniaoRealizada(c, usuarioLogadoId));
@@ -217,7 +229,7 @@ export default function ConselhosLista({
       style={{ width: "100%" }}
     >
       {/* Page Header */}
-      <ListaHeader onOpenCriarConselho={podeGerenciar ? () => setDrawerOpen(true) : undefined} />
+      <ListaHeader onOpenCriarConselho={podeCriarOuAgendar ? () => setDrawerOpen(true) : undefined} />
 
       {error && <StatusBanner variant="error" message={error} onClose={() => setError("")} />}
       {!veTodos && (
@@ -265,7 +277,7 @@ export default function ConselhosLista({
                 filterEtapa={filterEtapa}
                 filteredInter={filteredInter}
                 filteredFinais={filteredFinais}
-                onAgendarFinal={podeGerenciar ? handleOpenAgendar : undefined}
+                onAgendarFinal={podeCriarOuAgendar ? handleOpenAgendar : undefined}
                 podeIniciar={podeGerenciar}
                 onEnterConselho={handleEnter}
                 onVerDetalhes={(id) =>
@@ -280,7 +292,7 @@ export default function ConselhosLista({
                 filteredHistorico={filteredHistorico}
                 origemIdsComFinal={origemIds}
                 onAgendarFinal={
-                  podeGerenciar
+                  podeCriarOuAgendar
                     ? (id) => setAgendarFinalFor(conselhos.find((c) => c.id === id) ?? null)
                     : undefined
                 }
@@ -295,6 +307,7 @@ export default function ConselhosLista({
       <CriarConselho
         isOpen={drawerOpen}
         refs={refs}
+        cursosCoordenadosIds={cursosCoordenadosIds}
         onClose={() => setDrawerOpen(false)}
         onConfirm={handleCriar}
       />
@@ -302,6 +315,7 @@ export default function ConselhosLista({
       <AgendarConselho
         agendarFinalFor={agendarFinalFor}
         refs={refs}
+        cursosCoordenadosIds={cursosCoordenadosIds}
         onClose={() => setAgendarFinalFor(null)}
         onConfirm={handleAgendarFinal}
       />

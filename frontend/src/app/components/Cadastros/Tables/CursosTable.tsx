@@ -21,7 +21,8 @@ type CursoSortKey =
   | "ppc"
   | "fases"
   | "cargaHoraria"
-  | "coordenador";
+  | "coordenador"
+  | "equipePedagogica";
 
 function getCursoSortValue(c: Curso, key: CursoSortKey): SortValue {
   switch (key) {
@@ -41,6 +42,8 @@ function getCursoSortValue(c: Curso, key: CursoSortKey): SortValue {
       return c.cargaHoraria;
     case "coordenador":
       return c.coordenador && c.coordenador !== "—" ? c.coordenador : "";
+    case "equipePedagogica":
+      return (c.equipePedagogica ?? []).join(", ");
   }
 }
 
@@ -81,12 +84,15 @@ export const CursosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
           <SortableTh active={sort?.key === "coordenador"} direction={sort?.direction} onSort={() => toggleSort("coordenador")}>
             Coordenador
           </SortableTh>
+          <SortableTh active={sort?.key === "equipePedagogica"} direction={sort?.direction} onSort={() => toggleSort("equipePedagogica")}>
+            Equipe Pedagógica
+          </SortableTh>
           <Th className="text-right">Ações</Th>
         </tr>
       </thead>
       <tbody>
         {sortedItems.length === 0 ? (
-          <EmptyState colSpan={9} message="Nenhum curso encontrado." />
+          <EmptyState colSpan={10} message="Nenhum curso encontrado." />
         ) : (
           sortedItems.map((item) => (
             <TRow key={item.nome}>
@@ -138,6 +144,29 @@ export const CursosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
                 ) : (
                   <span className="text-xs text-gray-400 italic">
                     Não atribuído
+                  </span>
+                )}
+              </Td>
+              <Td>
+                {item.equipePedagogica && item.equipePedagogica.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {item.equipePedagogica.map((nome) => (
+                      <span
+                        key={nome}
+                        className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                        style={{
+                          background: "#e8f0eb",
+                          color: "#0f4a23",
+                          borderColor: "#bbf7d0",
+                        }}
+                      >
+                        {nome}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                    Não vinculado
                   </span>
                 )}
               </Td>

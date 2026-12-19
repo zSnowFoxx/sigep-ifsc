@@ -13,6 +13,7 @@ import ConselhoDeClasse from "./pages/ConselhoDeClasse";
 import ImportarDados from "./pages/ImportarDados";
 import Encaminhamentos from "./pages/Encaminhamentos";
 import Logs from "./pages/Logs";
+import ManualInterativo from "./pages/ManualInterativo";
 
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
@@ -265,7 +266,24 @@ export default function App() {
                 onSalvo={() => fetchSessionUser().then((u) => u && setUserProfile(u)).catch(() => {})}
               />}
 
-            {telaInicial(userProfile?.permissoes ?? []) === -1 && (
+            {activeNav === 8 && (
+              <ManualInterativo
+                userProfile={userProfile}
+                onNavigate={(destino) => {
+                  if (destino === "perfil") {
+                    setShowPerfil(true);
+                  } else if (destino === 4) {
+                    setImportarOpen(true);
+                  } else {
+                    setShowPerfil(false);
+                    setActiveNav(destino);
+                    if (destino !== 1) setConselhoMode("list");
+                  }
+                }}
+              />
+            )}
+
+            {telaInicial(userProfile?.permissoes ?? []) === -1 && activeNav !== 8 && (
               <div className="p-10 text-center text-sm text-muted-foreground">
                 Seu perfil ainda não tem acesso a nenhuma tela. Procure a coordenação.
               </div>

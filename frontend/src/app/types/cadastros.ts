@@ -27,6 +27,21 @@ export interface Servidor {
   disciplinas_ids?: number[];
 }
 
+export interface CursoPedagogicoVinculo {
+  curso_id: number;
+  periodo_id: number;
+  usuario_id: number;
+  usuario_nome?: string;
+  usuario_siape?: string;
+  usuario_email?: string;
+}
+
+export interface PeriodoOption {
+  id: number;
+  label: string;
+  ativo: boolean;
+}
+
 export interface Curso {
   id?: number;
   codigo: string;
@@ -39,6 +54,8 @@ export interface Curso {
   cargaHoraria?: string;
   coordenador_id?: number | null;
   coordenador?: string;
+  equipePedagogica?: string[];
+  pedagogicoPorPeriodo?: Record<number, string[]>;
 }
 
 export interface Disciplina {

@@ -144,6 +144,25 @@ function crudService(path: string, toPayload: (data: any) => Promise<object>) {
 
 export const alunosService = crudService("/alunos", toAlunoPayload);
 export const cursosService = crudService("/cursos", toCursoPayload);
+
+export const cursoPedagogicoService = {
+  getAll: (periodoId?: number) =>
+    backend<
+      {
+        curso_id: number;
+        periodo_id: number;
+        usuario_id: number;
+        usuario_nome?: string;
+        usuario_siape?: string;
+        usuario_email?: string;
+      }[]
+    >(`/cursos/equipe-pedagogica${periodoId ? `?periodoId=${periodoId}` : ""}`),
+  replace: (cursoId: number, periodoId: number, usuarioIds: number[]) =>
+    backend(`/cursos/${cursoId}/equipe-pedagogica`, {
+      method: "PUT",
+      body: JSON.stringify({ periodoId, usuarioIds }),
+    }),
+};
 export const disciplinasService = crudService("/disciplinas", toDisciplinaPayload);
 export const turmasService = crudService("/turmas", toTurmaPayload);
 export const diariosService = crudService("/diarios", toDiarioPayload);

@@ -292,6 +292,7 @@ export interface MultiSelectPillsProps {
   onChange: (v: string[]) => void;
   options: string[];
   placeholder?: string;
+  selectedLabel?: (count: number) => string;
 }
 
 export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
@@ -299,6 +300,7 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
   onChange,
   options,
   placeholder,
+  selectedLabel,
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -365,7 +367,9 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
         >
           <span>
             {value.length
-              ? `${value.length} turma(s) selecionada(s)`
+              ? selectedLabel
+                ? selectedLabel(value.length)
+                : `${value.length} turma(s) selecionada(s)`
               : placeholder || "Selecionar turmas..."}
           </span>
           <ChevronDown

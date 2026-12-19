@@ -24,6 +24,7 @@ beforeEach(() => {
 });
 
 stub('middlewares/autorizar.js', { permissoesDe: async () => new Set(permissoes) });
+stub('models/cursoPedagogico.model.js', { findContextoPorTurmas: async () => [] });
 
 stub('models/conselho.model.js', {
   findById: async (id) => conselhos[id] ?? null,
