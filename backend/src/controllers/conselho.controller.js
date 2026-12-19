@@ -4,10 +4,10 @@ const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const gerarAtaPdf = require('../utils/ataPdf');
 const gerarAtaPdfModerno = require('../utils/ataPdfModerno');
+const { isForeignKeyViolation } = require('../utils/dbErrors');
 
 // Modelos de ata aceitos em ?modelo=; sem o parâmetro sai o institucional.
 const MODELOS_ATA = { institucional: gerarAtaPdf, moderno: gerarAtaPdfModerno };
-const { isForeignKeyViolation } = require('../utils/dbErrors');
 
 function pickFields(body) {
   const { nome, tipo, status, conselhoOrigemId, dataRealizacao, turmaIds, servidores } = body;
@@ -53,6 +53,22 @@ const update = asyncHandler(async (req, res) => {
 
   if (req.body.conselhoOrigemId === existing.id) {
     throw new ApiError(400, 'Um conselho não pode ser a própria origem');
+  }
+
+  // A ata é o registro oficial: depois do encerramento, o conselho não muda mais.
+  if (existing.status === 'encerrado') {
+    throw new ApiError(409, 'Este conselho já foi encerrado e não pode mais ser alterado');
+  }
+
+  // Conselho final só encerra com parecer de todos os alunos das turmas.
+  if (req.body.status === 'encerrado' && (req.body.tipo ?? existing.tipo) === 2) {
+    const pendentes = await conselhoModel.countAlunosSemParecer(existing.id);
+    if (pendentes > 0) {
+      throw new ApiError(
+        409,
+        `Não é possível encerrar: ${pendentes} aluno(s) ainda sem parecer na Avaliação Discente`
+      );
+    }
   }
 
   const conselho = await saveOrBadRequest(() => conselhoModel.update(req.params.id, pickFields(req.body)));

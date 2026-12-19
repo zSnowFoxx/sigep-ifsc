@@ -12,7 +12,7 @@ import { Avatar, StatusBadge, TurmasBadge } from "../../ui/Badges";
 
 interface Props {
   data: Aluno[];
-  onEdit: (aluno: Aluno) => void;
+  onEdit?: (aluno: Aluno) => void;
   onDelete?: (aluno: Aluno) => void;
 }
 
@@ -57,7 +57,7 @@ export const AlunosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => (
             </Td>
             <Td className="text-right">
               <RowActions
-                onEdit={() => onEdit(item)}
+                onEdit={onEdit ? () => onEdit(item) : undefined}
                 onDelete={onDelete ? () => onDelete(item) : undefined}
               />
             </Td>

@@ -13,6 +13,8 @@ export interface UserSession {
   disciplines?: string[];
   // Definido pelo backend (AUDITORIA_PERFIS): libera a tela de logs.
   acessoAuditoria?: boolean;
+  // Definido pelo backend (GESTAO_PERFIS): libera a importação e a edição dos cadastros.
+  acessoGestao?: boolean;
 }
 
 export type StoredUser = UserSession & { password: string };

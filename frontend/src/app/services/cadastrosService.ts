@@ -1,13 +1,9 @@
-// import { API_URL } from "../data/apiData";
-// import { request, backend, type Lookup } from "./apiClient";
 import { backend, type Lookup } from "./apiClient";
 import type { Periodo } from "../types/header";
 
-// Cliente do mockup (server/), substituído pelo backend real.
-// const http = <T>(path: string, config?: RequestInit) => request<T>(API_URL, path, config);
-
 export const perfisService = {
-  getAll: () => backend<Lookup[]>("/perfis"),
+  // gestao: perfil criado só pela coordenação (fora do autocadastro).
+  getAll: () => backend<(Lookup & { gestao?: boolean })[]>("/perfis"),
 };
 
 export const funcoesService = {
@@ -114,7 +110,6 @@ async function toTurmaPayload(data: any) {
     cursoId: idPorNome(cursos, data.curso, "curso"),
     periodoId: idPorNome(periodosLookup, data.periodo, "período"),
     fase: parseInt(String(data.fase ?? ""), 10) || null,
-    alunosQtd: data.alunos ?? 0,
   };
 }
 
@@ -152,47 +147,6 @@ export const cursosService = crudService("/cursos", toCursoPayload);
 export const disciplinasService = crudService("/disciplinas", toDisciplinaPayload);
 export const turmasService = crudService("/turmas", toTurmaPayload);
 export const diariosService = crudService("/diarios", toDiarioPayload);
-
-// Versão anterior, que usava o mockup (server/) e enviava o formulário sem conversão.
-// export const alunosService = {
-//   getAll: () => http<any[]>("/alunos"),
-//   getById: (id: number | string) => http<any>(`/alunos/${id}`),
-//   create: (data: any) => http<any>("/alunos", { method: "POST", body: JSON.stringify(data) }),
-//   update: (id: number | string, data: any) => http<any>(`/alunos/${id}`, { method: "PUT", body: JSON.stringify(data) }),
-//   delete: (id: number | string) => http<any>(`/alunos/${id}`, { method: "DELETE" }),
-// };
-//
-// export const cursosService = {
-//   getAll: () => http<any[]>("/cursos"),
-//   getById: (id: number | string) => http<any>(`/cursos/${id}`),
-//   create: (data: any) => http<any>("/cursos", { method: "POST", body: JSON.stringify(data) }),
-//   update: (id: number | string, data: any) => http<any>(`/cursos/${id}`, { method: "PUT", body: JSON.stringify(data) }),
-//   delete: (id: number | string) => http<any>(`/cursos/${id}`, { method: "DELETE" }),
-// };
-//
-// export const disciplinasService = {
-//   getAll: () => http<any[]>("/disciplinas"),
-//   getById: (id: number | string) => http<any>(`/disciplinas/${id}`),
-//   create: (data: any) => http<any>("/disciplinas", { method: "POST", body: JSON.stringify(data) }),
-//   update: (id: number | string, data: any) => http<any>(`/disciplinas/${id}`, { method: "PUT", body: JSON.stringify(data) }),
-//   delete: (id: number | string) => http<any>(`/disciplinas/${id}`, { method: "DELETE" }),
-// };
-//
-// export const turmasService = {
-//   getAll: () => http<any[]>("/turmas"),
-//   getById: (id: number | string) => http<any>(`/turmas/${id}`),
-//   create: (data: any) => http<any>("/turmas", { method: "POST", body: JSON.stringify(data) }),
-//   update: (id: number | string, data: any) => http<any>(`/turmas/${id}`, { method: "PUT", body: JSON.stringify(data) }),
-//   delete: (id: number | string) => http<any>(`/turmas/${id}`, { method: "DELETE" }),
-// };
-//
-// export const diariosService = {
-//   getAll: () => http<any[]>("/diarios"),
-//   getById: (id: number | string) => http<any>(`/diarios/${id}`),
-//   create: (data: any) => http<any>("/diarios", { method: "POST", body: JSON.stringify(data) }),
-//   update: (id: number | string, data: any) => http<any>(`/diarios/${id}`, { method: "PUT", body: JSON.stringify(data) }),
-//   delete: (id: number | string) => http<any>(`/diarios/${id}`, { method: "DELETE" }),
-// };
 
 // Usuários são identificados pelo SIAPE nas rotas do backend.
 export const servidoresService = {

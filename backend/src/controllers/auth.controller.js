@@ -2,9 +2,12 @@ const bcrypt = require('bcryptjs');
 
 const userModel = require('../models/user.model');
 const funcaoModel = require('../models/funcao.model');
+const perfilModel = require('../models/perfil.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const otpStore = require('../utils/otpStore');
+const { enviarCodigo } = require('../utils/email');
+const { podeGerenciarCadastros, PERFIS_GESTAO } = require('../utils/permissoes');
 const { isForeignKeyViolation } = require('../utils/dbErrors');
 const { signToken } = require('../utils/jwt');
 const { registrarLog, podeConsultarAuditoria } = require('../utils/auditoria');
@@ -13,8 +16,26 @@ const SALT_ROUNDS = 10;
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
-// O frontend mostra a tela de logs só para quem o backend deixa consultar.
-const comPermissoes = (profile) => ({ ...profile, acessoAuditoria: podeConsultarAuditoria(profile.perfil.nome) });
+// O frontend mostra a tela de logs e as ações de cadastro só para quem o backend deixa usar.
+const comPermissoes = (profile) => ({
+  ...profile,
+  acessoAuditoria: podeConsultarAuditoria(profile.perfil.nome),
+  acessoGestao: podeGerenciarCadastros(profile.perfil.nome)
+});
+
+// Gera o código e o envia por e-mail. Se o envio falhar, o código é descartado.
+async function emitirCodigo(email, finalidade) {
+  const codigo = await otpStore.issue(email);
+  if (!codigo) {
+    throw new ApiError(429, 'Um código foi enviado há menos de um minuto. Aguarde para pedir outro');
+  }
+  try {
+    await enviarCodigo(email, codigo, finalidade);
+  } catch (error) {
+    await otpStore.consume(email);
+    throw error;
+  }
+}
 
 // Envia o código de confirmação do e-mail para o autocadastro.
 const requestOtp = asyncHandler(async (req, res) => {
@@ -24,15 +45,15 @@ const requestOtp = asyncHandler(async (req, res) => {
     throw new ApiError(409, 'Este e-mail já está cadastrado no sistema');
   }
 
-  otpStore.issue(email);
+  await emitirCodigo(email, 'cadastro');
   res.json({ success: true, message: 'Código enviado com sucesso' });
 });
 
 const verifyOtp = asyncHandler(async (req, res) => {
   const email = normalizeEmail(req.body.email);
 
-  if (!otpStore.verify(email, req.body.codigo.trim())) {
-    throw new ApiError(400, 'Código inválido ou expirado');
+  if (!(await otpStore.verify(email, req.body.codigo.trim()))) {
+    throw new ApiError(400, 'Código inválido ou expirado. Após 5 tentativas erradas, peça um novo código');
   }
 
   res.json({ success: true, message: 'Código verificado' });
@@ -61,8 +82,18 @@ const register = asyncHandler(async (req, res) => {
   const { siape, nome, senha, perfilId, disciplinaIds, cursoIds } = req.body;
   const email = normalizeEmail(req.body.email);
 
-  if (!otpStore.isVerified(email)) {
+  if (!(await otpStore.isVerified(email))) {
     throw new ApiError(403, 'Confirme o e-mail com o código enviado antes de concluir o cadastro');
+  }
+
+  // Contas de gestão (ver utils/permissoes.js) são criadas por um gestor em Cadastros > Servidores;
+  // o autocadastro não pode concedê-las.
+  const perfil = await perfilModel.findById(perfilId);
+  if (perfil && podeGerenciarCadastros(perfil.nome)) {
+    throw new ApiError(
+      403,
+      `Contas com perfil ${PERFIS_GESTAO.join(' ou ')} são criadas pela coordenação em Cadastros > Servidores`
+    );
   }
 
   if (await userModel.findBySiape(siape.trim())) {
@@ -88,7 +119,7 @@ const register = asyncHandler(async (req, res) => {
       cursoIds
     });
 
-    otpStore.consume(email);
+    await otpStore.consume(email);
     await registrarLog(req, { acao: 'INSERT', tabela: 'usuarios', registroId: user.id, novos: user, usuarioId: user.id });
     res.status(201).json({ success: true, data: user });
   } catch (error) {
@@ -161,15 +192,15 @@ const forgotPassword = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'E-mail não encontrado no sistema');
   }
 
-  otpStore.issue(email);
+  await emitirCodigo(email, 'senha');
   res.json({ success: true, message: 'Código enviado com sucesso' });
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
   const email = normalizeEmail(req.body.email);
 
-  if (!otpStore.verify(email, req.body.codigo.trim())) {
-    throw new ApiError(400, 'Código inválido ou expirado');
+  if (!(await otpStore.verify(email, req.body.codigo.trim()))) {
+    throw new ApiError(400, 'Código inválido ou expirado. Após 5 tentativas erradas, peça um novo código');
   }
 
   const user = await userModel.findByEmail(email);
@@ -178,7 +209,7 @@ const resetPassword = asyncHandler(async (req, res) => {
   }
 
   await userModel.updatePassword(user.id, await bcrypt.hash(req.body.novaSenha, SALT_ROUNDS));
-  otpStore.consume(email);
+  await otpStore.consume(email);
   await registrarLog(req, { acao: 'REDEFINIR_SENHA', tabela: 'usuarios', registroId: user.id, usuarioId: user.id });
 
   res.json({ success: true, message: 'Senha redefinida com sucesso' });

@@ -245,25 +245,6 @@ export function ListaAtivos({
                                   <Users size={11} /> {r.docentes}{" "}
                                   docentes convocados
                                 </span>
-                                <div className="flex items-center gap-2">
-                                  <div className="w-24 h-1.5 rounded-full bg-muted overflow-hidden">
-                                    <div
-                                      className="h-full rounded-full transition-all"
-                                      style={{
-                                        width: `${r.progresso}%`,
-                                        background: "var(--primary)",
-                                      }}
-                                    />
-                                  </div>
-                                  <span
-                                    className="text-xs font-semibold"
-                                    style={{
-                                      color: "var(--primary)",
-                                    }}
-                                  >
-                                    {r.progresso}% concluído
-                                  </span>
-                                </div>
                               </>
                             ) : (
                               <>
@@ -312,17 +293,6 @@ export function ListaAtivos({
                       </div>
                     </div>
 
-                    {isAndamento && (
-                      <div className="h-1 w-full bg-muted">
-                        <div
-                          className="h-full transition-all"
-                          style={{
-                            width: `${r.progresso}%`,
-                            background: "var(--primary)",
-                          }}
-                        />
-                      </div>
-                    )}
                   </div>
                 );
               })}

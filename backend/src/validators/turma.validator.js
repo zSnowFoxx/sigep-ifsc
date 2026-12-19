@@ -8,7 +8,7 @@ function isNonEmptyString(value, maxLength) {
 const isFase = (fase) => Number.isInteger(fase) && fase >= 1 && fase <= 255;
 
 function validateCreate(req, res, next) {
-  const { nome, cursoId, periodoId, fase, alunosQtd } = req.body;
+  const { nome, cursoId, periodoId, fase } = req.body;
   const errors = [];
 
   if (!isNonEmptyString(nome, 100)) {
@@ -23,9 +23,6 @@ function validateCreate(req, res, next) {
   if (!isFase(fase)) {
     errors.push('fase é obrigatória e deve ser um número inteiro a partir de 1');
   }
-  if (alunosQtd !== undefined && (!Number.isInteger(alunosQtd) || alunosQtd < 0)) {
-    errors.push('alunosQtd deve ser um número inteiro não negativo');
-  }
 
   if (errors.length > 0) {
     return next(new ApiError(400, 'Dados inválidos', errors));
@@ -35,7 +32,7 @@ function validateCreate(req, res, next) {
 }
 
 function validateUpdate(req, res, next) {
-  const { nome, cursoId, periodoId, fase, alunosQtd } = req.body;
+  const { nome, cursoId, periodoId, fase } = req.body;
   const errors = [];
 
   if (nome !== undefined && !isNonEmptyString(nome, 100)) {
@@ -50,16 +47,12 @@ function validateUpdate(req, res, next) {
   if (fase !== undefined && !isFase(fase)) {
     errors.push('fase deve ser um número inteiro a partir de 1');
   }
-  if (alunosQtd !== undefined && (!Number.isInteger(alunosQtd) || alunosQtd < 0)) {
-    errors.push('alunosQtd deve ser um número inteiro não negativo');
-  }
 
   if (
     nome === undefined &&
     cursoId === undefined &&
     periodoId === undefined &&
-    fase === undefined &&
-    alunosQtd === undefined
+    fase === undefined
   ) {
     errors.push('Informe ao menos um campo para atualizar');
   }

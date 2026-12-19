@@ -12,7 +12,7 @@ import { Avatar } from "../../ui/Badges";
 
 interface Props {
   data: Diario[];
-  onEdit: (diario: Diario) => void;
+  onEdit?: (diario: Diario) => void;
   onDelete?: (diario: Diario) => void;
 }
 
@@ -60,7 +60,7 @@ export const DiariosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => (
             </Td>
             <Td className="text-right">
               <RowActions
-                onEdit={() => onEdit(item)}
+                onEdit={onEdit ? () => onEdit(item) : undefined}
                 onDelete={onDelete ? () => onDelete(item) : undefined}
               />
             </Td>

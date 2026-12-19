@@ -13,7 +13,7 @@ import { stripPrefix } from "../../../utils/cadastrosUtils";
 
 interface Props {
   data: Disciplina[];
-  onEdit: (disciplina: Disciplina) => void;
+  onEdit?: (disciplina: Disciplina) => void;
   onDelete?: (disciplina: Disciplina) => void;
 }
 
@@ -60,7 +60,7 @@ export const DisciplinasTable: React.FC<Props> = ({
             </Td>
             <Td className="text-right">
               <RowActions
-                onEdit={() => onEdit(item)}
+                onEdit={onEdit ? () => onEdit(item) : undefined}
                 onDelete={onDelete ? () => onDelete(item) : undefined}
               />
             </Td>

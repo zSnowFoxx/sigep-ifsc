@@ -12,7 +12,7 @@ import { Avatar, CargoBadge, FuncaoBadge } from "../../ui/Badges";
 
 interface Props {
   data: Servidor[];
-  onEdit: (servidor: Servidor) => void;
+  onEdit?: (servidor: Servidor) => void;
   onDelete?: (servidor: Servidor) => void;
 }
 
@@ -57,7 +57,7 @@ export const ServidoresTable: React.FC<Props> = ({ data, onEdit, onDelete }) => 
             </Td>
             <Td className="text-right">
               <RowActions
-                onEdit={() => onEdit(item)}
+                onEdit={onEdit ? () => onEdit(item) : undefined}
                 onDelete={onDelete ? () => onDelete(item) : undefined}
               />
             </Td>

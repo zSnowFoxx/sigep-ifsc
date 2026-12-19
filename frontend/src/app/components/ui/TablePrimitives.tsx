@@ -45,11 +45,12 @@ export const EmptyState: React.FC<{ message?: string; colSpan?: number }> = ({
 );
 
 interface RowActionsProps {
-  onEdit: () => void;
+  // Sem onEdit (usuário sem permissão de edição), a linha fica sem ações.
+  onEdit?: () => void;
   onDelete?: () => void;
 }
 
-export const RowActions: React.FC<RowActionsProps> = ({ onEdit }) => (
+export const RowActions: React.FC<RowActionsProps> = ({ onEdit }) => onEdit ? (
   <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
     <button
       onClick={onEdit}
@@ -59,4 +60,4 @@ export const RowActions: React.FC<RowActionsProps> = ({ onEdit }) => (
       <Edit2 className="w-4 h-4" />
     </button>
   </div>
-);
+) : null;

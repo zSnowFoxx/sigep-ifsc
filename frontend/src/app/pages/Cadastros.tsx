@@ -27,7 +27,8 @@ import { DisciplinaForm } from "../components/Cadastros/Forms/DisciplinaForm";
 import { TurmaForm } from "../components/Cadastros/Forms/TurmaForm";
 import { DiarioForm } from "../components/Cadastros/Forms/DiarioForm";
 
-export const CadastrosPage: React.FC = () => {
+// podeEditar: perfis de gestão (o backend recusa a escrita dos demais); sem ele, a tela é só leitura.
+export const CadastrosPage: React.FC<{ podeEditar?: boolean }> = ({ podeEditar = false }) => {
   // Estados de Dados
   const [alunos, setAlunos] = useState<Aluno[]>([]);
   const [servidores, setServidores] = useState<Servidor[]>([]);
@@ -241,7 +242,7 @@ export const CadastrosPage: React.FC = () => {
   return (
     <div className="flex-1 overflow-y-auto bg-background">
       <div className="w-full px-6 py-6 space-y-5">
-        <CadastrosHeader entityName={currentCategory.entity} onOpenCreate={handleOpenCreate} />
+        <CadastrosHeader entityName={currentCategory.entity} onOpenCreate={podeEditar ? handleOpenCreate : undefined} />
 
         <CadastrosCards activeTab={activeTab} onTabChange={handleTabChange} />
 
@@ -273,12 +274,12 @@ export const CadastrosPage: React.FC = () => {
             professoresList={professoresList}
           />
 
-          {activeTab === "alunos" && <AlunosTable data={filteredAlunos} onEdit={handleOpenEdit} onDelete={handleOpenEdit} />}
-          {activeTab === "servidores" && <ServidoresTable data={filteredServidores} onEdit={handleOpenEdit} onDelete={handleOpenEdit} />}
-          {activeTab === "cursos" && <CursosTable data={filteredCursos} onEdit={handleOpenEdit} onDelete={handleOpenEdit} />}
-          {activeTab === "disciplinas" && <DisciplinasTable data={filteredDisciplinas} onEdit={handleOpenEdit} onDelete={handleOpenEdit} />}
-          {activeTab === "turmas" && <TurmasTable data={filteredTurmas} onEdit={handleOpenEdit} onDelete={handleOpenEdit} />}
-          {activeTab === "diarios" && <DiariosTable data={filteredDiarios} onEdit={handleOpenEdit} onDelete={handleOpenEdit} />}
+          {activeTab === "alunos" && <AlunosTable data={filteredAlunos} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
+          {activeTab === "servidores" && <ServidoresTable data={filteredServidores} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
+          {activeTab === "cursos" && <CursosTable data={filteredCursos} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
+          {activeTab === "disciplinas" && <DisciplinasTable data={filteredDisciplinas} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
+          {activeTab === "turmas" && <TurmasTable data={filteredTurmas} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
+          {activeTab === "diarios" && <DiariosTable data={filteredDiarios} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
         </div>
       </div>
 

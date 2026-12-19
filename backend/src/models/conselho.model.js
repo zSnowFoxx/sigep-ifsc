@@ -81,6 +81,20 @@ async function setServidores(connection, conselhoId, servidores) {
   );
 }
 
+// Alunos das turmas do conselho (inclusive matrículas inativas, como na tela do conselho)
+// que ainda não têm parecer (deliberação) neste conselho.
+async function countAlunosSemParecer(conselhoId) {
+  const [[row]] = await pool.query(
+    `SELECT COUNT(DISTINCT m.aluno_id) AS total
+     FROM matriculas m
+     JOIN conselhos_turmas ct ON ct.turma_id = m.turma_id AND ct.conselho_id = ?
+     LEFT JOIN conselhos_deliberacoes d ON d.conselho_id = ct.conselho_id AND d.aluno_id = m.aluno_id
+     WHERE d.id IS NULL`,
+    [conselhoId]
+  );
+  return Number(row.total);
+}
+
 async function findAll() {
   const [rows] = await pool.query(`SELECT ${COLUMNS} FROM conselhos_lista ORDER BY data_criacao DESC, id DESC`);
   return attachRelacoes(rows);
@@ -137,6 +151,7 @@ async function remove(id) {
 }
 
 module.exports = {
+  countAlunosSemParecer,
   findAll,
   findById,
   create,

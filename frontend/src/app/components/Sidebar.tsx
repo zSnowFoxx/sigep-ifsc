@@ -102,6 +102,7 @@ export default function Sidebar({
       >
         {navItems.map((item, i) => {
           if (item.auditoria && !userProfile?.acessoAuditoria) return null;
+          if (item.gestao && !userProfile?.acessoGestao) return null;
           const isActive = !showPerfil && activeNav === i;
           return (
             <button

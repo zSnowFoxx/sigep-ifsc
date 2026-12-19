@@ -544,14 +544,8 @@ async function gravarNotas(connection, lancamentos, diarios, relatorio) {
 }
 
 async function atualizarTurmas(connection, turmas, alunos, { ocorrencias }) {
+  // A quantidade de alunos da turma é contada na leitura (turma.model.js), não gravada aqui.
   const turmaIds = turmas.map((turma) => turma.id);
-
-  await connection.query(
-    `UPDATE turmas t
-     SET alunos_qtd = (SELECT COUNT(*) FROM matriculas m WHERE m.turma_id = t.id AND m.status = 'Ativo')
-     WHERE t.id IN (?)`,
-    [turmaIds]
-  );
 
   const [ausentes] = await connection.query(
     `SELECT t.nome, COUNT(*) AS quantidade

@@ -16,6 +16,7 @@ export interface CommandActions {
   setImportarOpen: (open: boolean) => void;
   setShowPerfil: (show: boolean) => void;
   acessoAuditoria: boolean;
+  acessoGestao: boolean;
 }
 
 export interface Periodo {

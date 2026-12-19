@@ -133,7 +133,6 @@ export interface ReuniaoAberta {
   docentes: number;
   rascunho: boolean;
   turmas: string[];
-  progresso: number;
 }
 
 export interface ReuniaoRealizada {

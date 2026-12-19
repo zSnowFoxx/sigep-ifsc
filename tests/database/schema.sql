@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS turmas (
   periodo_id INT UNSIGNED      NOT NULL,
   -- Fase do curso (1 até cursos.fases), validada pelo backend.
   fase       TINYINT UNSIGNED  NULL,
+  -- Não usada: a quantidade de alunos é contada nas matrículas ativas (backend/src/models/turma.model.js).
   alunos_qtd SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   UNIQUE KEY uq_turmas_nome_periodo (nome, periodo_id),
@@ -410,6 +411,18 @@ CREATE TABLE IF NOT EXISTS atendimentos (
   CONSTRAINT fk_atendimentos_aluno    FOREIGN KEY (aluno_id)    REFERENCES alunos (id),
   CONSTRAINT fk_atendimentos_turma    FOREIGN KEY (turma_id)    REFERENCES turmas (id),
   CONSTRAINT fk_atendimentos_servidor FOREIGN KEY (servidor_id) REFERENCES usuarios (id) ON DELETE SET NULL
+);
+
+-- Códigos de verificação de e-mail (autocadastro e redefinição de senha). Só o hash do código
+-- é guardado. O backend também cria a tabela na primeira chamada (utils/otpStore.js).
+CREATE TABLE IF NOT EXISTS codigos_verificacao (
+  email       VARCHAR(150)     NOT NULL,
+  codigo_hash CHAR(64)         NOT NULL,
+  expira_em   DATETIME         NOT NULL,
+  criado_em   DATETIME         NOT NULL,
+  verificado  BOOLEAN          NOT NULL DEFAULT FALSE,
+  tentativas  TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (email)
 );
 
 -- =====================================================================

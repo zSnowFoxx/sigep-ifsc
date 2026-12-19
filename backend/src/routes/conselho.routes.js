@@ -5,6 +5,7 @@ const { validateCreate, validateUpdate } = require('../validators/conselho.valid
 const validateIdParam = require('../middlewares/validateIdParam');
 const conselhoModel = require('../models/conselho.model');
 const auditar = require('../middlewares/auditar');
+const bloquearConselhoEncerrado = require('../middlewares/bloquearConselhoEncerrado');
 
 const router = Router();
 
@@ -13,11 +14,12 @@ const audit = auditar('conselhos_lista', (req) => conselhoModel.findById(req.par
 router.param('id', validateIdParam);
 router.param('conselhoId', validateIdParam);
 
-router.use('/:conselhoId/demandas', require('./conselhoDemanda.routes'));
-router.use('/:conselhoId/registros-docentes', require('./registroDocente.routes'));
-router.use('/:conselhoId/deliberacoes', require('./deliberacao.routes'));
-router.use('/:conselhoId/abonos', require('./abono.routes'));
-router.use('/:conselhoId/retificacoes', require('./retificacao.routes'));
+// Depois do encerramento, as rotas aninhadas ficam só para leitura.
+router.use('/:conselhoId/demandas', bloquearConselhoEncerrado, require('./conselhoDemanda.routes'));
+router.use('/:conselhoId/registros-docentes', bloquearConselhoEncerrado, require('./registroDocente.routes'));
+router.use('/:conselhoId/deliberacoes', bloquearConselhoEncerrado, require('./deliberacao.routes'));
+router.use('/:conselhoId/abonos', bloquearConselhoEncerrado, require('./abono.routes'));
+router.use('/:conselhoId/retificacoes', bloquearConselhoEncerrado, require('./retificacao.routes'));
 
 router.get('/', controller.getAll);
 router.get('/:id', controller.getById);

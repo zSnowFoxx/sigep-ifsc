@@ -3,7 +3,8 @@ import { Plus } from "lucide-react";
 
 interface CadastrosHeaderProps {
   entityName: string;
-  onOpenCreate: () => void;
+  // Ausente para quem não pode alterar cadastros: no lugar do botão aparece o aviso de leitura.
+  onOpenCreate?: () => void;
 }
 
 export const CadastrosHeader: React.FC<CadastrosHeaderProps> = ({ entityName, onOpenCreate }) => (
@@ -14,6 +15,7 @@ export const CadastrosHeader: React.FC<CadastrosHeaderProps> = ({ entityName, on
         Gerenciamento de dados de alunos, servidores, turmas, cursos e diários registrados no sistema.
       </p>
     </div>
+    {onOpenCreate ? (
     <button
       type="button"
       onClick={onOpenCreate}
@@ -25,5 +27,10 @@ export const CadastrosHeader: React.FC<CadastrosHeaderProps> = ({ entityName, on
     >
       <Plus size={14} /> Cadastrar Novo {entityName}
     </button>
+    ) : (
+      <span className="text-xs font-semibold text-gray-500 bg-gray-100 border border-gray-200 px-3 py-2 rounded-xl shrink-0">
+        Somente leitura · alterações feitas pela coordenação
+      </span>
+    )}
   </div>
 );

@@ -1,7 +1,7 @@
 # Deploy pela CLI (npx vercel --prod na raiz): só o backend sobe, sem segredos locais.
 frontend/dist
 frontend/node_modules
-server
 tests
+backend/testes
 **/.env*
 **/.vercel

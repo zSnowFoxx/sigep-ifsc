@@ -47,7 +47,7 @@ Digitalização completa do fluxo colegiado, cobrindo todas as etapas regulament
 * **Reutilização de Dados já Existentes:** Botão dedicado para inserção e carga automatizada de dados via planilhas eletrônicas.
 * **Agendamento e Convocação:** Modal com herança automática de dados da turma e busca dinâmica de docentes convocados por nome ou SIAPE.
 * **Execução do Conselho Final:** Interface adaptativa em 4 abas (**Participantes**, **Pautas Coletivas**, **Registros e Encaminhamentos** e **Avaliação Discente** em padrão *Master-Detail*), com indicação visual de médias, faltas, emissão de pareceres qualitativos e sinalização de risco de evasão.
-* **Fechamento e Emissão de Atas:** Trava de segurança que impede o encerramento da sessão até que todos os discentes recebam parecer, com disponibilização da Ata Oficial em PDF para *download*.
+* **Fechamento e Emissão de Atas:** Trava de segurança, aplicada também no servidor, que impede o encerramento do conselho final até que todos os discentes recebam parecer, com disponibilização da Ata Oficial em PDF para *download*. Depois do encerramento, o conselho fica somente para leitura, para que a ata não mude.
 
 ### 4. Monitoramento de Encaminhamentos Pedagógicos
 
@@ -140,6 +140,7 @@ backend/src/
 ├── utils/      
 ├── validators/                     
 └── server.js                
+backend/testes/                 # Testes automatizados (npm test)
 
 ```
 
@@ -166,7 +167,7 @@ git clone https://github.com/zSnowFoxx/sigep-ifsc.git
 
 2. **Iniciar o Banco de Dados (MySQL):**
 Certifique-se de que o serviço do MySQL está em execução na sua máquina e execute o script de criação da estrutura do banco.
-Abra o gerenciador MySQL de sua preferência, conecte-se ao seu servidor e execute o conteúdo do arquivo tests/database/schema.sql.
+Abra o gerenciador MySQL de sua preferência, conecte-se ao seu servidor e execute o conteúdo do arquivo `tests/database/schema.sql`. Para ter dados de exemplo, execute em seguida `tests/database/inserts.sql`. O `schema.sql` pode ser executado de novo a cada atualização: ele só cria o que ainda não existe.
 
 
 3. **Iniciar o Servidor (Backend):**
@@ -186,16 +187,29 @@ Se o backend rodar atrás de um proxy reverso, defina `TRUST_PROXY` com o númer
 
 Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos e recusados), logouts e trocas de senha, é gravada em `logs_auditoria`, com os dados de antes e depois (senhas e códigos nunca são gravados). A tela **Logs de Auditoria** e as rotas `GET /api/logs-auditoria` (com filtros `usuarioId`, `acao`, `tabela`, `registroId`, `de`, `ate`, `busca`, `pagina` e `limite`) ficam restritas aos perfis de `AUDITORIA_PERFIS`, que recebe os nomes separados por vírgula. O padrão é `Coordenador de Curso,Equipe Pedagógica/NAE`.
 
+**Permissões.** Só os perfis de `GESTAO_PERFIS` (padrão `Coordenador de Curso,Equipe Pedagógica/NAE`, nomes separados por vírgula) criam, alteram e excluem usuários e cadastros-base: perfis, funções, cursos, disciplinas, períodos, turmas, diários, alunos, matrículas, notas e importação. Os demais perfis consultam esses cadastros e podem alterar apenas o próprio nome e e-mail. Conselhos, atendimentos e encaminhamentos seguem abertos a todos os perfis. O autocadastro não oferece os perfis de gestão: essas contas são criadas pela coordenação em **Cadastros > Servidores**, e a pessoa define a senha por **Esqueci minha senha**.
+
+**E-mail.** Os códigos de confirmação do autocadastro e de **Esqueci minha senha** são enviados por SMTP (Gmail, Outlook ou o servidor de e-mail da instituição):
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=conta@gmail.com
+SMTP_PASS=senha_de_app
+SMTP_FROM="SIGEP-IFSC <conta@gmail.com>"
+```
+Sem `SMTP_HOST`, em desenvolvimento o código aparece no console do backend; em produção o pedido de código é recusado com uma mensagem de erro. Cada código vale por 10 minutos, aceita até 5 tentativas, e um novo código só pode ser pedido um minuto depois do anterior.
+
 A ata no modelo moderno (`GET /api/conselhos/:id/ata?modelo=moderno`) sai preenchida com os dados do sistema: os horários de início e encerramento e o responsável pelo registro vêm do log de auditoria, a presidência vem da coordenação do curso e os encaminhamentos vêm dos abertos durante o conselho. Defina `ATA_CAMPUS` (ex.: `ATA_CAMPUS=Florianópolis`) para que o nome do câmpus apareça na ata; sem ela, o câmpus é omitido.
 
 Abra um terminal, acesse a pasta do servidor, instale as dependências e execute o serviço:
 ```bash
 cd sigep-ifsc/backend
 npm install
-npm install bcrypt
-nodemon server.js
-
+npm start
 ```
+Para reiniciar o servidor automaticamente a cada alteração, use `npx nodemon src/server.js`. Os testes automatizados do backend rodam com `npm test`.
+
+A consulta ao SIGAA no autocadastro ainda é simulada por um servidor de exemplo. Para usá-la em desenvolvimento, rode em outro terminal `cd sigep-ifsc/tests/server`, `npm install` e `npm start` (porta 3002). No build de produção, o botão do SIGAA só aparece se `VITE_SIGAA_URL` estiver definida; sem ela, o cadastro é preenchido manualmente.
 
 
 4. **Iniciar a Aplicação (Frontend):**

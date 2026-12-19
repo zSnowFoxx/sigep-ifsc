@@ -13,7 +13,7 @@ import { stripPrefix } from "../../../utils/cadastrosUtils";
 
 interface Props {
   data: Turma[];
-  onEdit: (turma: Turma) => void;
+  onEdit?: (turma: Turma) => void;
   onDelete?: (turma: Turma) => void;
 }
 
@@ -57,7 +57,7 @@ export const TurmasTable: React.FC<Props> = ({ data, onEdit, onDelete }) => (
             </Td>
             <Td className="text-right">
               <RowActions
-                onEdit={() => onEdit(item)}
+                onEdit={onEdit ? () => onEdit(item) : undefined}
                 onDelete={onDelete ? () => onDelete(item) : undefined}
               />
             </Td>

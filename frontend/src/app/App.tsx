@@ -159,6 +159,7 @@ export default function App() {
           setImportarOpen={setImportarOpen}
           setShowPerfil={setShowPerfil}
           acessoAuditoria={userProfile?.acessoAuditoria ?? false}
+          acessoGestao={userProfile?.acessoGestao ?? false}
           hidden={showPerfil || (activeNav === 1 && conselhoMode === "workspace")}
         />
 
@@ -211,7 +212,7 @@ export default function App() {
 
             {activeNav === 3 && <Encaminhamentos />}
 
-            {(activeNav === 4 || importarOpen) && (
+            {(activeNav === 4 || importarOpen) && userProfile?.acessoGestao && (
               <ImportarDados
                 isOpen={importarOpen || activeNav === 4}
                 onClose={() => {
@@ -221,7 +222,7 @@ export default function App() {
               />
             )}
 
-            {activeNav === 5 && <Cadastros />}
+            {activeNav === 5 && <Cadastros podeEditar={userProfile?.acessoGestao ?? false} />}
 
             {activeNav === 6 && userProfile?.acessoAuditoria && <Logs />}
           </main>

@@ -16,6 +16,7 @@ export const getCommandPalette = ({
   setImportarOpen,
   setShowPerfil,
   acessoAuditoria,
+  acessoGestao,
 }: CommandActions): CommandItem[] => [
   {
     id: "dashboard",
@@ -66,6 +67,8 @@ export const getCommandPalette = ({
       setActiveNav(3);
     },
   },
+  ...(acessoGestao
+    ? [
   {
     id: "importar",
     icon: Upload,
@@ -77,6 +80,8 @@ export const getCommandPalette = ({
       setImportarOpen(true);
     },
   },
+      ]
+    : []),
   {
     id: "cadastros",
     icon: Database,

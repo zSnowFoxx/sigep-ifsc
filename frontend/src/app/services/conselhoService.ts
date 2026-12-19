@@ -116,7 +116,6 @@ export function toReuniaoAberta(conselho: Conselho, refs: ConselhoRefs): Reuniao
     docentes: conselho.servidores.length,
     rascunho: conselho.status === "em_andamento",
     turmas: nomesTurmas(conselho, refs),
-    progresso: 0,
   };
 }
 

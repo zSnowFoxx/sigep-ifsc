@@ -15,6 +15,8 @@ interface RegisterDataProps {
   loadingOptions: boolean;
   sigaaLoading: boolean;
   sigaaFetched: boolean;
+  // Sem consulta ao SIGAA configurada (SIGAA_URL), só o preenchimento manual aparece.
+  sigaaDisponivel: boolean;
   manualMode: boolean;
   setManualMode: React.Dispatch<React.SetStateAction<boolean>>;
   onFetchSigaa: () => void;
@@ -25,7 +27,7 @@ interface RegisterDataProps {
 
 export function RegisterData({
   name, setName, siape, setSiape, role, setRole,
-  roleOptions, loadingOptions, sigaaLoading, sigaaFetched,
+  roleOptions, loadingOptions, sigaaLoading, sigaaFetched, sigaaDisponivel,
   manualMode, setManualMode, onFetchSigaa, onClearSigaa, onNext, onBack
 }: RegisterDataProps) {
   const step2Valid = name.trim() && siape.trim() && role;
@@ -34,10 +36,12 @@ export function RegisterData({
     <>
       <div>
         <p className="text-sm font-semibold text-gray-800 mb-1">Importação de Dados do Servidor</p>
-        <p className="text-xs text-gray-500">Busque automaticamente via SIGAA ou preencha manualmente.</p>
+        <p className="text-xs text-gray-500">
+          {sigaaDisponivel ? "Busque automaticamente via SIGAA ou preencha manualmente." : "Preencha os seus dados institucionais."}
+        </p>
       </div>
 
-      {!sigaaFetched && (
+      {sigaaDisponivel && !sigaaFetched && (
         <button
           type="button"
           onClick={onFetchSigaa}
@@ -70,6 +74,8 @@ export function RegisterData({
         </div>
       )}
 
+      {sigaaDisponivel && (
+      <>
       <div className="flex items-center gap-3">
         <div className="flex-1 h-px bg-gray-200" />
         <span className="text-xs text-gray-400 shrink-0">ou</span>
@@ -85,8 +91,10 @@ export function RegisterData({
         <span>Preencher Dados Manualmente</span>
         <ChevronDown size={15} className={`transition-transform ${manualMode ? "rotate-180" : ""}`} />
       </button>
+      </>
+      )}
 
-      {(manualMode || sigaaFetched) && (
+      {(!sigaaDisponivel || manualMode || sigaaFetched) && (
         <div className="space-y-4">
           <FieldInput label="Nome Completo" type="text" value={name} onChange={setName} placeholder="Nome completo do servidor" icon={User} />
           <FieldInput label="SIAPE" type="text" value={siape} onChange={setSiape} placeholder="0000000" icon={Hash} />

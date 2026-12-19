@@ -1,5 +1,5 @@
 import type { Role, StoredUser, UserSession } from "../types/auth";
-import { API_URL } from "../data/apiData";
+import { SIGAA_URL } from "../data/apiData";
 import { BACKEND_URL } from "../data/apiData";
 import { backend, request, type Lookup } from "./apiClient";
 import { perfisService, funcoesService } from "./cadastrosService";
@@ -18,6 +18,7 @@ export interface BackendProfile {
   disciplinas: string[];
   cursosCoordenados: string[];
   acessoAuditoria?: boolean;
+  acessoGestao?: boolean;
 }
 
 export const toUserSession = (p: BackendProfile): UserSession => ({
@@ -28,6 +29,7 @@ export const toUserSession = (p: BackendProfile): UserSession => ({
   course: p.cursosCoordenados.join(", ") || undefined,
   disciplines: p.disciplinas,
   acessoAuditoria: p.acessoAuditoria ?? false,
+  acessoGestao: p.acessoGestao ?? false,
 });
 
 // ==========================================
@@ -47,15 +49,17 @@ export async function fetchSystemOptions(): Promise<{
   ]);
 
   return {
-    roles: perfis.map((p) => p.nome),
+    // Perfis de gestão não entram no autocadastro: essas contas são criadas pela coordenação.
+    roles: perfis.filter((p) => !p.gestao).map((p) => p.nome),
     courses: cursos.map((c) => c.nome),
     funcoes: funcoes.map((f) => f.nome),
   };
 }
 
-// 2. Consulta a integração SIGAA (ainda atendida pelo mockup)
+// 2. Consulta a integração SIGAA (ainda atendida pelo mock; ver SIGAA_URL)
 export async function fetchSigaaData(email: string): Promise<Omit<StoredUser, "password" | "email">> {
-  const response = await fetch(`${API_URL}/sigaa/${encodeURIComponent(email)}`);
+  if (!SIGAA_URL) throw new Error("A consulta ao SIGAA não está disponível. Preencha os dados manualmente.");
+  const response = await fetch(`${SIGAA_URL}/sigaa/${encodeURIComponent(email)}`);
   const data = await response.json();
   if (!response.ok) throw new Error(data.message || "Erro ao consultar os dados no SIGAA.");
   return data;

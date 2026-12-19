@@ -1,10 +1,12 @@
 const perfilModel = require('../models/perfil.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
+const { podeGerenciarCadastros } = require('../utils/permissoes');
 
 const getAll = asyncHandler(async (req, res) => {
+  // `gestao` marca os perfis que o autocadastro não oferece (criados pela coordenação).
   const perfis = await perfilModel.findAll();
-  res.json({ success: true, data: perfis });
+  res.json({ success: true, data: perfis.map((p) => ({ ...p, gestao: podeGerenciarCadastros(p.nome) })) });
 });
 
 const getById = asyncHandler(async (req, res) => {

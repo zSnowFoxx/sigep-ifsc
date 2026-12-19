@@ -30,11 +30,11 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const { nome, cursoId, periodoId, fase, alunosQtd } = req.body;
+  const { nome, cursoId, periodoId, fase } = req.body;
   await validarFase(cursoId, fase);
 
   try {
-    const turma = await turmaModel.create({ nome, cursoId, periodoId, fase, alunosQtd });
+    const turma = await turmaModel.create({ nome, cursoId, periodoId, fase });
     res.status(201).json({ success: true, data: turma });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
@@ -48,7 +48,7 @@ const create = asyncHandler(async (req, res) => {
 });
 
 const update = asyncHandler(async (req, res) => {
-  const { nome, cursoId, periodoId, fase, alunosQtd } = req.body;
+  const { nome, cursoId, periodoId, fase } = req.body;
 
   const existing = await turmaModel.findById(req.params.id);
   if (!existing) {
@@ -59,7 +59,7 @@ const update = asyncHandler(async (req, res) => {
   }
 
   try {
-    const turma = await turmaModel.update(req.params.id, { nome, cursoId, periodoId, fase, alunosQtd });
+    const turma = await turmaModel.update(req.params.id, { nome, cursoId, periodoId, fase });
     res.json({ success: true, data: turma });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {

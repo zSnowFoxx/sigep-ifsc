@@ -3,7 +3,6 @@ import type { Turma } from "../../../types/cadastros";
 import {
   FLabel,
   FInput,
-  FNumber,
   FSelect,
   FRow,
 } from "../../ui/FormPrimitives";
@@ -48,14 +47,6 @@ export const TurmaForm: React.FC<FormProps> = ({
             onChange={(v) => onChange({ ...formData, periodo: v })}
             placeholder="Selecionar período..."
             options={periodosOptions}
-          />
-        </div>
-        <div>
-          <FLabel>Quantidade de Alunos</FLabel>
-          <FNumber
-            value={formData.alunos !== undefined ? String(formData.alunos) : ""}
-            onChange={(v) => onChange({ ...formData, alunos: v ? Number(v) : 0 })}
-            placeholder="0"
           />
         </div>
       </FRow>

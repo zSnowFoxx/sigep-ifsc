@@ -8,6 +8,7 @@ import {
   registerUser,
 } from "../../../services/authService";
 import { HttpError } from "../../../services/apiClient";
+import { SIGAA_URL } from "../../../data/apiData";
 import type { Role } from "../../../types/auth";
 import { StepDots } from "../../ui/StepDots";
 
@@ -215,6 +216,7 @@ export function RegisterForm({ onBack, onComplete }: RegisterFormProps) {
             loadingOptions={loadingOptions}
             sigaaLoading={sigaaLoading}
             sigaaFetched={sigaaFetched}
+            sigaaDisponivel={Boolean(SIGAA_URL)}
             manualMode={manualMode}
             setManualMode={setManualMode}
             onFetchSigaa={handleFetchSigaa}

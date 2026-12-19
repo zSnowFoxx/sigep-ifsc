@@ -139,10 +139,15 @@ export default function ConselhoHeader({
                   </svg>
                   {salvando ? "Salvando..." : "Salvar Sessão"}
                 </button>
-                {/* Encerrar — solid green */}
+                {/* Encerrar — só com parecer de todos os alunos (o backend aplica a mesma regra) */}
                 <button
                   onClick={onEncerrar}
-                  disabled={salvando}
+                  disabled={salvando || savedCount < totalAlunos}
+                  title={
+                    savedCount < totalAlunos
+                      ? `Faltam ${totalAlunos - savedCount} parecer(es) na Avaliação Discente para encerrar`
+                      : undefined
+                  }
                   className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
                   style={{ background: "var(--primary)" }}
                 >
