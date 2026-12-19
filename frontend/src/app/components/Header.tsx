@@ -1,6 +1,13 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { getCommandPalette } from "../data/headData";
 import { fetchPeriodos } from "../services/headService";
+import {
+  fetchNotificacoes,
+  marcarNotificacaoLida,
+  marcarTodasNotificacoesLidas,
+  type NotificacaoItem,
+  type NotificacaoTipo,
+} from "../services/notificacoesService";
 import type { CommandItem, Periodo } from "../types/header";
 
 import {
@@ -10,9 +17,12 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle,
-  ChevronDown,
-  Command
+  Command,
+  FileSignature,
+  Send,
+  CheckCheck,
 } from "lucide-react";
+import { CustomSelect } from "./ui/CustomSelect";
 
 interface HeaderProps {
   notifOpen: boolean;
@@ -25,6 +35,26 @@ interface HeaderProps {
   setShowPerfil: (show: boolean) => void;
   permissoes: string[];
   hidden?: boolean;
+}
+
+const NOTIF_ICONS: Record<NotificacaoTipo, { icon: React.ElementType; color: string }> = {
+  risco: { icon: AlertTriangle, color: "text-red-500" },
+  conselho: { icon: Clock, color: "text-amber-500" },
+  assinatura: { icon: FileSignature, color: "text-emerald-600" },
+  encaminhamento: { icon: Send, color: "text-blue-600" },
+  importacao: { icon: CheckCircle, color: "text-green-600" },
+};
+
+function tempoRelativo(iso: string): string {
+  const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (diffMin < 1) return "Agora";
+  if (diffMin < 60) return `há ${diffMin} min`;
+  const diffHoras = Math.floor(diffMin / 60);
+  if (diffHoras < 24) return `há ${diffHoras}h`;
+  const diffDias = Math.floor(diffHoras / 24);
+  if (diffDias < 7) return `há ${diffDias}d`;
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 export default function Header({
@@ -43,7 +73,20 @@ export default function Header({
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdSelected, setCmdSelected] = useState(-1);
   const [periodos, setPeriodos] = useState<Periodo[]>([]);
+  const [notificacoes, setNotificacoes] = useState<NotificacaoItem[]>([]);
+  const [naoLidas, setNaoLidas] = useState(0);
+  const [carregandoNotif, setCarregandoNotif] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const carregarNotificacoes = useCallback(async () => {
+    try {
+      const dados = await fetchNotificacoes();
+      setNotificacoes(dados.itens);
+      setNaoLidas(dados.naoLidas);
+    } catch {
+      // Falha momentânea de rede: tenta novamente no próximo ciclo.
+    }
+  }, []);
 
   // Carrega os períodos da API. Ignora a resposta de um efeito descartado (StrictMode executa
   // o efeito duas vezes): ela chegaria depois e trocaria o período que o usuário já escolheu.
@@ -63,6 +106,64 @@ export default function Header({
       ativo = false;
     };
   }, []);
+
+  // Carrega notificações reais na montagem e atualiza periodicamente.
+  useEffect(() => {
+    let ativo = true;
+    fetchNotificacoes()
+      .then((dados) => {
+        if (!ativo) return;
+        setNotificacoes(dados.itens);
+        setNaoLidas(dados.naoLidas);
+      })
+      .catch(() => {});
+
+    const intervalo = setInterval(() => {
+      if (!document.hidden) carregarNotificacoes();
+    }, 30_000);
+    return () => {
+      ativo = false;
+      clearInterval(intervalo);
+    };
+  }, [carregarNotificacoes]);
+
+  const handleToggleNotif = () => {
+    const abrir = !notifOpen;
+    setNotifOpen(abrir);
+    if (abrir) {
+      setCarregandoNotif(true);
+      carregarNotificacoes().finally(() => setCarregandoNotif(false));
+    }
+  };
+
+  const handleClickNotificacao = async (item: NotificacaoItem) => {
+    if (!item.lida) {
+      setNotificacoes((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, lida: true } : n))
+      );
+      setNaoLidas((prev) => Math.max(0, prev - 1));
+      marcarNotificacaoLida(item.id).catch(() => {});
+    }
+
+    setNotifOpen(false);
+    setShowPerfil(false);
+    if (item.referenciaModulo === "dashboard" && permissoes.includes("dashboard.ver")) {
+      setActiveNav(0);
+    } else if (item.referenciaModulo === "conselhos" && permissoes.includes("conselhos.ver")) {
+      setActiveNav(1);
+      setConselhoMode("list");
+    } else if (item.referenciaModulo === "encaminhamentos" && permissoes.includes("encaminhamentos.ver")) {
+      setActiveNav(3);
+    } else if (item.referenciaModulo === "importacao" && permissoes.includes("importacao.executar")) {
+      setImportarOpen(true);
+    }
+  };
+
+  const handleMarcarTodasLidas = async () => {
+    setNotificacoes((prev) => prev.map((n) => ({ ...n, lida: true })));
+    setNaoLidas(0);
+    await marcarTodasNotificacoesLidas().catch(() => {});
+  };
 
   // Reconhece que, ao apertar K, seleciona o Search e abre o dropdown de sugestões
   useEffect(() => {
@@ -271,66 +372,111 @@ export default function Header({
         )}
       </div>
 
-      {/* Lado Direito do Header (Notificações e Período) */}
+      {/* Lado Direito do Header (Notificações reais e Período) */}
       <div className="flex items-center gap-3 ml-auto">
         <div className="relative">
           <button
-            onClick={() => setNotifOpen(!notifOpen)}
+            type="button"
+            onClick={handleToggleNotif}
+            title="Notificações"
             className="relative w-8 h-8 flex items-center justify-center rounded-lg border border-border hover:bg-muted transition-colors"
           >
             <Bell size={16} className="text-muted-foreground" />
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 border border-white" />
+            {naoLidas > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center border border-white">
+                {naoLidas > 9 ? "9+" : naoLidas}
+              </span>
+            )}
           </button>
           {notifOpen && (
-            <div className="absolute right-0 top-10 w-72 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
-              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                <span className="text-sm font-semibold">Notificações</span>
-                <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">3 novas</span>
-              </div>
-              {[
-                { icon: AlertTriangle, text: "3 alunos em risco crítico identificados", time: "Agora", color: "text-red-500" },
-                { icon: Clock, text: "Conselho de Classe em 2 dias", time: "há 1h", color: "text-amber-500" },
-                { icon: CheckCircle, text: "Importação SIGAA concluída", time: "há 3h", color: "text-green-600" },
-              ].map((n, i) => (
-                <div key={i} className="px-4 py-3 hover:bg-muted/50 border-b border-border last:border-0 cursor-pointer">
-                  <div className="flex items-start gap-3">
-                    <n.icon size={15} className={`${n.color} shrink-0 mt-0.5`} />
-                    <div>
-                      <p className="text-xs leading-snug text-foreground">{n.text}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{n.time}</p>
-                    </div>
-                  </div>
+            <div className="absolute right-0 top-10 w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold">Notificações</span>
+                  {naoLidas > 0 && (
+                    <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">
+                      {naoLidas} {naoLidas === 1 ? "nova" : "novas"}
+                    </span>
+                  )}
                 </div>
-              ))}
+                {naoLidas > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarcarTodasLidas}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold hover:underline"
+                    style={{ color: "var(--primary)" }}
+                  >
+                    <CheckCheck size={12} />
+                    Marcar lidas
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-80 overflow-y-auto">
+                {carregandoNotif && notificacoes.length === 0 ? (
+                  <p className="px-4 py-6 text-xs text-muted-foreground text-center">
+                    Carregando notificações...
+                  </p>
+                ) : notificacoes.length === 0 ? (
+                  <p className="px-4 py-6 text-xs text-muted-foreground text-center">
+                    Nenhuma notificação no momento.
+                  </p>
+                ) : (
+                  notificacoes.map((n) => {
+                    const cfg = NOTIF_ICONS[n.tipo] ?? NOTIF_ICONS.conselho;
+                    const Icon = cfg.icon;
+                    return (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => handleClickNotificacao(n)}
+                        className={`w-full text-left px-4 py-3 hover:bg-muted/60 border-b border-border last:border-0 transition-colors ${
+                          n.lida ? "opacity-70" : "bg-[#f0fdf4]/60"
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <Icon size={15} className={`${cfg.color} shrink-0 mt-0.5`} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className={`text-xs leading-snug text-foreground truncate ${n.lida ? "font-medium" : "font-bold"}`}>
+                                {n.titulo}
+                              </p>
+                              {!n.lida && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground leading-snug mt-0.5 line-clamp-2">
+                              {n.mensagem}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground/80 mt-1">
+                              {tempoRelativo(n.criadaEm)}
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
           )}
         </div>
 
-        <div className="relative">
-          <select
-            value={selectedPeriod}
-            onChange={(e) => setSelectedPeriod(e.target.value)}
-            className="appearance-none pl-3 pr-8 py-1.5 text-sm font-semibold rounded-lg border border-border bg-card cursor-pointer outline-none focus:border-primary hover:border-primary/50 transition-colors"
-            style={{ color: "var(--primary)" }}
-          >
-            {periodos.length === 0 ? (
-              <option value="">Carregando...</option>
-            ) : (
-              periodos.map((p) => {
-                const valor = `${p.ano}.${p.semestre}`;
-                return (
-                  <option key={p.id} value={valor}>
-                    Período: {valor}
-                  </option>
-                );
-              })
-            )}
-          </select>
-          <ChevronDown
-            size={13}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-          />
-        </div>
+        <CustomSelect
+          value={selectedPeriod}
+          onChange={setSelectedPeriod}
+          placeholder="Carregando..."
+          disabled={periodos.length === 0}
+          align="right"
+          searchable={false}
+          className="min-w-36"
+          triggerClassName="px-3 py-1.5 text-sm font-semibold rounded-lg bg-card"
+          triggerStyle={{ color: "var(--primary)" }}
+          options={periodos.map((p) => {
+            const valor = `${p.ano}.${p.semestre}`;
+            return { value: valor, label: `Período: ${valor}` };
+          })}
+        />
       </div>
     </header>
   );

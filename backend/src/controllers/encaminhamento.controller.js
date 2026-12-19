@@ -2,6 +2,7 @@ const encaminhamentoModel = require('../models/encaminhamento.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation, isNullViolation } = require('../utils/dbErrors');
+const { notificarEncaminhamentoCriado } = require('../utils/notificacoes');
 
 function pickFields(body) {
   return Object.fromEntries(encaminhamentoModel.FIELDS.map((field) => [field, body[field]]));
@@ -38,6 +39,7 @@ const getById = asyncHandler(async (req, res) => {
 
 const create = asyncHandler(async (req, res) => {
   const encaminhamento = await saveOrBadRequest(() => encaminhamentoModel.create(pickFields(req.body)));
+  await notificarEncaminhamentoCriado(encaminhamento);
   res.status(201).json({ success: true, data: encaminhamento });
 });
 

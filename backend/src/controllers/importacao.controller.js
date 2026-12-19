@@ -1,6 +1,7 @@
 const importacaoModel = require('../models/importacao.model');
 const asyncHandler = require('../utils/asyncHandler');
 const { registrarLog } = require('../utils/auditoria');
+const { notificarImportacaoConcluida } = require('../utils/notificacoes');
 
 // Ocorrências sem linha (do curso, do período) vêm primeiro.
 function ordenarOcorrencias(ocorrencias) {
@@ -31,6 +32,7 @@ const confirmar = asyncHandler(async (req, res) => {
     registroId: 'conselho',
     novos: { arquivo, contexto, linhas, resumo }
   });
+  await notificarImportacaoConcluida(relatorio, req.user?.id ?? null);
   res.json({ success: true, data: relatorio });
 });
 

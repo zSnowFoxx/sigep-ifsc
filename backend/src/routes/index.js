@@ -26,6 +26,7 @@ router.use(authenticate);
 
 // Permissões e matriz de perfis (tela "Perfis e Permissões").
 router.use('/permissoes', require('./permissao.routes'));
+router.use('/notificacoes', require('./notificacao.routes'));
 
 // Cadastros-base: a leitura alimenta as demais telas (conselhos, atendimentos...), então fica
 // liberada a qualquer usuário autenticado; a escrita exige cadastros.gerenciar.
