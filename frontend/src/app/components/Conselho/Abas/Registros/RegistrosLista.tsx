@@ -1,12 +1,23 @@
-import { BookOpen, Plus, ExternalLink } from "lucide-react";
-import type { RegistroDocente } from "../../../../types/conselho";
+import { useState } from "react";
+import { BookOpen, Plus, ExternalLink, X, Calendar, User, Link2 } from "lucide-react";
+import type { EncItemData, RegistroDocente } from "../../../../types/conselho";
 
 interface RegistrosListaProps {
   registros: RegistroDocente[];
+  encList?: EncItemData[];
   setNovoRegOpen: (open: boolean) => void;
+  onOpenEncaminhamento?: (enc: EncItemData) => void;
 }
 
-export function RegistrosLista({ registros, setNovoRegOpen }: RegistrosListaProps) {
+export function RegistrosLista({
+  registros,
+  encList = [],
+  setNovoRegOpen,
+  onOpenEncaminhamento,
+}: RegistrosListaProps) {
+  const [detalhe, setDetalhe] = useState<RegistroDocente | null>(null);
+  const encVinculado = detalhe?.encId ? encList.find((e) => e.id === detalhe.encId) ?? null : null;
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -20,6 +31,7 @@ export function RegistrosLista({ registros, setNovoRegOpen }: RegistrosListaProp
           </p>
         </div>
         <button
+          type="button"
           onClick={() => setNovoRegOpen(true)}
           className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
           style={{ background: "var(--primary)" }}
@@ -71,7 +83,12 @@ export function RegistrosLista({ registros, setNovoRegOpen }: RegistrosListaProp
                       <span className="text-sm font-semibold text-foreground">{r.data}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <button className="flex items-center gap-1.5 text-xs font-semibold transition-colors hover:underline whitespace-nowrap" style={{ color: "var(--primary)" }}>
+                      <button
+                        type="button"
+                        onClick={() => setDetalhe(r)}
+                        className="flex items-center gap-1.5 text-xs font-semibold transition-colors hover:underline whitespace-nowrap"
+                        style={{ color: "var(--primary)" }}
+                      >
                         Ver detalhes <ExternalLink size={11} />
                       </button>
                     </td>
@@ -82,6 +99,91 @@ export function RegistrosLista({ registros, setNovoRegOpen }: RegistrosListaProp
           </div>
           <div className="px-4 py-2.5 bg-[#f7f8fa] border-t border-border">
             <p className="text-xs text-muted-foreground">{registros.length} registro{registros.length !== 1 ? "s" : ""}</p>
+          </div>
+        </div>
+      )}
+
+      {detalhe && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setDetalhe(null)}
+        >
+          <div
+            className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-3">
+              <div>
+                <span
+                  className="inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded-full border mb-1.5"
+                  style={{ background: "var(--secondary)", color: "var(--primary)", borderColor: "var(--accent)" }}
+                >
+                  {detalhe.categoria}
+                </span>
+                <h3 className="text-base font-bold text-foreground">{detalhe.titulo}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetalhe(null)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg bg-[#f7f8fa] border border-border p-3">
+                  <p className="text-muted-foreground mb-0.5">Estudante</p>
+                  <p className="font-semibold text-foreground">{detalhe.aluno}</p>
+                  <p className="font-mono text-[11px] text-muted-foreground">{detalhe.matricula} · {detalhe.turma}</p>
+                </div>
+                <div className="rounded-lg bg-[#f7f8fa] border border-border p-3 space-y-1">
+                  <p className="text-muted-foreground flex items-center gap-1"><User size={11} /> Docente</p>
+                  <p className="font-semibold text-foreground">{detalhe.docente || "—"}</p>
+                  <p className="text-muted-foreground flex items-center gap-1"><Calendar size={11} /> {detalhe.data}</p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
+                  Relato registrado
+                </p>
+                <div className="rounded-xl border border-border bg-[#f7f8fa] p-4 text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                  {detalhe.descricao}
+                </div>
+              </div>
+
+              {encVinculado && onOpenEncaminhamento && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
+                      <Link2 size={11} /> Encaminhamento vinculado
+                    </p>
+                    <p className="text-xs font-bold text-foreground truncate">{encVinculado.titulo}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetalhe(null);
+                      onOpenEncaminhamento(encVinculado);
+                    }}
+                    className="text-xs font-semibold hover:underline shrink-0"
+                    style={{ color: "var(--primary)" }}
+                  >
+                    Abrir
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="px-6 py-3.5 border-t border-border bg-[#fafbfc] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetalhe(null)}
+                className="px-4 py-2 text-xs font-semibold rounded-xl border border-border text-foreground hover:bg-muted transition-colors"
+              >
+                Fechar
+              </button>
+            </div>
           </div>
         </div>
       )}

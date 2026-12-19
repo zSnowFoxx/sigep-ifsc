@@ -17,6 +17,7 @@ interface DemandasPautasProps {
   toggleDific: (item: string) => void;
   removeDemanda: (id: number) => void;
   addDemanda: (situacao: string, gravidade: GravidadeDemanda) => void;
+  onCriarEncaminhamento?: (situacao: string) => void;
   salvando: boolean;
   onSalvar: () => void;
 }
@@ -35,6 +36,7 @@ export function DemandasPautas({
   toggleDific,
   removeDemanda,
   addDemanda,
+  onCriarEncaminhamento,
   salvando,
   onSalvar,
 }: DemandasPautasProps) {
@@ -382,10 +384,17 @@ export function DemandasPautas({
                       {(isInter || editFields.has("demandas")) && (
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2 justify-end">
-                            <button className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg border border-border hover:border-primary/30">
-                              + Encaminhamento
-                            </button>
+                            {onCriarEncaminhamento && (
+                              <button
+                                type="button"
+                                onClick={() => onCriarEncaminhamento(d.situacao)}
+                                className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg border border-border hover:border-primary/30"
+                              >
+                                + Encaminhamento
+                              </button>
+                            )}
                             <button
+                              type="button"
                               onClick={() => removeDemanda(d.id)}
                               className="p-1.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-all"
                             >

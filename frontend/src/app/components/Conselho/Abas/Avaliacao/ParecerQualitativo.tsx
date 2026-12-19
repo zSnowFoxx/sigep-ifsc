@@ -1,4 +1,3 @@
-import React from "react";
 import { AlertTriangle, ChevronRight, Save } from "lucide-react";
 import type { Aluno, AlunoEval } from "../../../../types/conselho";
 
@@ -10,8 +9,6 @@ interface ParecerQualitativoProps {
   salvando: boolean;
   alunos: Aluno[];
   setSelectedAluno: (matricula: string) => void;
-  encForm: { categoria: string; descricao: string; servidor: string };
-  setEncForm: React.Dispatch<React.SetStateAction<{ categoria: string; descricao: string; servidor: string }>>;
 }
 
 export function ParecerQualitativo({
@@ -32,7 +29,7 @@ export function ParecerQualitativo({
       </div>
 
       <div className="px-5 py-4 space-y-5">
-        {/* Toggle de Risco (calculado pelas notas e frequências; vale só nesta sessão, não é gravado) */}
+        {/* Toggle de Risco (salvo junto com o parecer em conselhos_deliberacoes.risco_evasao) */}
         <div
           className="flex items-center justify-between p-4 rounded-xl border transition-all"
           style={{
@@ -47,7 +44,7 @@ export function ParecerQualitativo({
               <p className={`text-sm font-semibold ${currentEval.risco ? "text-orange-800" : "text-foreground"}`}>
                 Sinalizar Risco Iminente de Evasão Escolar
               </p>
-              <p className="text-xs text-muted-foreground mt-0.5">Calculado pelas notas e frequências; vale apenas durante este conselho</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Pré-marcado pelo painel de risco e salvo junto com o parecer do colegiado</p>
             </div>
           </div>
           <button

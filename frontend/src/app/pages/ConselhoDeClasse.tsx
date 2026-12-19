@@ -14,6 +14,7 @@ import ModalRegistro from "../components/Conselho/Modals/ModalRegistro";
 import ModalEncaminhamento from "../components/Conselho/Modals/ModalEncaminhamento";
 import EncaminhamentosCard from "../components/Encaminhamentos/EncaminhamentosCard";
 import ModalVizualizacao from "../components/Conselho/Modals/ModalVisualizacao";
+import { StatusBanner } from "../components/ui/StatusBanner";
 
 export default function ConselhoDeClasse({
   conselhoId,
@@ -21,6 +22,7 @@ export default function ConselhoDeClasse({
   mode = "final",
   podeGerenciar = true,
   podeEncaminhar = true,
+  onImportar,
 }: ConselhoDeClasseProps) {
   const {
   // Base & Globais
@@ -28,10 +30,10 @@ export default function ConselhoDeClasse({
 
   // Tab 0: Visualização das Turmas
   vizSearch, setVizSearch, vizTurmaFilter, setVizTurmaFilter, getDisciplinas,
-  computeMedia, computeInfreq, emailFromNome, vizAlunoDetail, setVizAlunoDetail,
+  computeMedia, computeInfreq, vizAlunoDetail, setVizAlunoDetail,
 
   // Tab 1: Participantes
-  participantes, togglePresenca,
+  participantes, togglePresenca, adicionarParticipante, removerParticipante,
 
   // Tab 2: Demandas
   activeTurmaIdx, setActiveTurmaIdx, editFields, toggleEditField, form, currentTurmaD,
@@ -81,10 +83,14 @@ export default function ConselhoDeClasse({
         onBack={onBack}
         onSalvar={salvarEVoltar}
         onEncerrar={podeGerenciar ? encerrar : undefined}
+        onImportar={onImportar}
         salvando={salvando}
         isInter={isInter}
         titulo={conselho.nome}
         dataRealizacao={conselho.data_realizacao}
+        modalidade={conselho.modalidade}
+        local={conselho.local}
+        linkReuniao={conselho.link_reuniao}
         coordenadores={dados.coordenadores}
         savedCount={savedCount}
         totalAlunos={totalAlunos}
@@ -96,14 +102,7 @@ export default function ConselhoDeClasse({
         tab2HasContent={tab2HasContent}
       />
 
-      {erro && (
-        <div className="shrink-0 px-6 py-2.5 bg-red-50 border-b border-red-200 flex items-center justify-between gap-4">
-          <p className="text-xs font-semibold text-red-700">{erro}</p>
-          <button onClick={() => setErro("")} className="text-xs text-red-700 hover:underline shrink-0">
-            Fechar
-          </button>
-        </div>
-      )}
+      {erro && <StatusBanner variant="error" message={erro} onClose={() => setErro("")} />}
 
       {/* ── Tab Content ────────────────────────────────────────────────────── */}
       <div className="flex-1 min-h-0 overflow-hidden">
@@ -120,7 +119,6 @@ export default function ConselhoDeClasse({
             getDisciplinas={getDisciplinas}
             computeMedia={computeMedia}
             computeInfreq={computeInfreq}
-            emailFromNome={emailFromNome}
             setVizAlunoDetail={setVizAlunoDetail}
           />
         )}
@@ -130,6 +128,10 @@ export default function ConselhoDeClasse({
           <ConselhoParticipantes
             professores={participantes}
             onTogglePresenca={togglePresenca}
+            servidoresDisponiveis={podeGerenciar ? dados.servidores : undefined}
+            onAdicionarParticipante={podeGerenciar ? adicionarParticipante : undefined}
+            onRemoverParticipante={podeGerenciar ? removerParticipante : undefined}
+            salvando={salvando}
           />
         )}
 
@@ -152,6 +154,15 @@ export default function ConselhoDeClasse({
               toggleDific={toggleDific}
               removeDemanda={removeDemanda}
               addDemanda={addDemanda}
+              onCriarEncaminhamento={
+                podeEncaminhar
+                  ? (situacao) => {
+                      setNeTitulo(situacao.slice(0, 120));
+                      setNeDescricao(situacao);
+                      setNovoEncOpen(true);
+                    }
+                  : undefined
+              }
               salvando={salvando}
               onSalvar={() =>
                 executar(async () => {
@@ -174,6 +185,12 @@ export default function ConselhoDeClasse({
             setNovoRegOpen={setNovoRegOpen}
             setNovoEncOpen={podeEncaminhar ? setNovoEncOpen : undefined}
             openEncDetail={openEncDetail}
+            onRelacionarEnc={(enc) => {
+              setNrMatricula(enc.matricula);
+              setNrEncOpcao("existente");
+              setNrEncId(enc.id);
+              setNovoRegOpen(true);
+            }}
           />
         )}
 
@@ -215,7 +232,6 @@ export default function ConselhoDeClasse({
           getDisciplinas={getDisciplinas}
           computeMedia={computeMedia}
           computeInfreq={computeInfreq}
-          emailFromNome={emailFromNome}
           onAddRegistro={(matricula) => {
             setVizAlunoDetail(null);
             setNrMatricula(matricula);

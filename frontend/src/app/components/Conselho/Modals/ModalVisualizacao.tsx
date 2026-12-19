@@ -7,7 +7,6 @@ interface ModalVizualizacaoProps {
   getDisciplinas: (matricula: string, turma: string) => any[];
   computeMedia: (disciplinas: any[]) => number;
   computeInfreq: (disciplinas: any[]) => number;
-  emailFromNome: (nome: string) => string;
   onAddRegistro?: (matricula: string, nome: string) => void;
 }
 
@@ -17,7 +16,6 @@ export default function ModalVizualizacao({
   getDisciplinas,
   computeMedia,
   computeInfreq,
-  emailFromNome,
   onAddRegistro,
 }: ModalVizualizacaoProps) {
   const discs = getDisciplinas(aluno.matricula, aluno.turma);
@@ -66,7 +64,7 @@ export default function ModalVizualizacao({
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {aluno.matricula} · {aluno.turma} · {emailFromNome(aluno.nome)}
+                {aluno.matricula} · {aluno.turma} · {aluno.email || "E-mail não cadastrado"}
               </p>
             </div>
           </div>

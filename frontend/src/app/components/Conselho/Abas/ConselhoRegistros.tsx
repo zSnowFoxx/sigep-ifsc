@@ -9,6 +9,7 @@ interface ConselhosRegistrosProps {
   setNovoRegOpen: (open: boolean) => void;
   setNovoEncOpen?: (open: boolean) => void;
   openEncDetail: (enc: EncItemData) => void;
+  onRelacionarEnc?: (enc: EncItemData) => void;
 }
 
 export default function ConselhosRegistros({
@@ -18,13 +19,16 @@ export default function ConselhosRegistros({
   setNovoRegOpen,
   setNovoEncOpen,
   openEncDetail,
+  onRelacionarEnc,
 }: ConselhosRegistrosProps) {
   return (
     <div className="h-full overflow-y-auto">
       <div className="px-6 py-6 space-y-8">
         <RegistrosLista
           registros={registros}
+          encList={encList}
           setNovoRegOpen={setNovoRegOpen}
+          onOpenEncaminhamento={openEncDetail}
         />
 
         <EncaminhamentosLista
@@ -32,6 +36,7 @@ export default function ConselhosRegistros({
           turmasData={turmasData}
           setNovoEncOpen={setNovoEncOpen}
           openEncDetail={openEncDetail}
+          onRelacionar={onRelacionarEnc}
         />
       </div>
     </div>

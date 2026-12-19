@@ -7,12 +7,14 @@ interface EncaminhamentosListaProps {
   // Ausente sem encaminhamentos.registrar: o botão de novo encaminhamento some.
   setNovoEncOpen?: (open: boolean) => void;
   openEncDetail: (enc: EncItemData) => void;
+  onRelacionar?: (enc: EncItemData) => void;
 }
 
 export function EncaminhamentosLista({
   encList,
   setNovoEncOpen,
   openEncDetail,
+  onRelacionar,
 }: EncaminhamentosListaProps) {
   // A lista já vem restrita aos alunos do conselho, incluindo encaminhamentos de turmas anteriores.
   const filteredEncs = encList;
@@ -87,13 +89,27 @@ export function EncaminhamentosLista({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3 justify-end">
-                        <button onClick={() => openEncDetail(e)} className="flex items-center gap-1.5 text-xs font-semibold transition-colors hover:underline whitespace-nowrap" style={{ color: "var(--primary)" }}>
+                        <button
+                          type="button"
+                          onClick={() => openEncDetail(e)}
+                          className="flex items-center gap-1.5 text-xs font-semibold transition-colors hover:underline whitespace-nowrap"
+                          style={{ color: "var(--primary)" }}
+                        >
                           Ver detalhes <ExternalLink size={11} />
                         </button>
-                        <span className="text-border select-none">|</span>
-                        <button className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap">
-                          <Link2 size={11} />Relacionar
-                        </button>
+                        {onRelacionar && (
+                          <>
+                            <span className="text-border select-none">|</span>
+                            <button
+                              type="button"
+                              onClick={() => onRelacionar(e)}
+                              title="Criar registro docente vinculado a este encaminhamento"
+                              className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+                            >
+                              <Link2 size={11} />Relacionar
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

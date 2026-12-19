@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import type React from "react";
 import type { Aluno, AlunoEval, Disciplina, TurmaData } from "../../../types/conselho";
 
 import { ListaAlunos } from "./Avaliacao/ListaAlunos";
@@ -60,7 +60,6 @@ export default function ConselhoAvaliacao({
 }: ConselhoAvaliacaoProps) {
   const current = alunos.find((a) => a.matricula === selectedAluno) ?? alunos[0];
   const currentEval = avaliacoes[current?.matricula] ?? { saved: false, risco: false, obs: "", encaminhamento: "", acao: "", servidor: "" };
-  const [encForm, setEncForm] = useState({ categoria: "", descricao: "", servidor: "" });
 
   if (!current) {
     return (
@@ -128,8 +127,6 @@ export default function ConselhoAvaliacao({
           salvando={salvando}
           alunos={alunos}
           setSelectedAluno={setSelectedAluno}
-          encForm={encForm}
-          setEncForm={setEncForm}
         />
       </div>
     </div>

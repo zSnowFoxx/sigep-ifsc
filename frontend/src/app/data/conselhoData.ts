@@ -33,6 +33,7 @@ import {
   type DadosConselho,
 } from "../services/conselhoService";
 import { registrarRelato } from "../services/encaminhamentosService";
+import { showAlert, showConfirm } from "../components/ui/DialogProvider";
 
 interface ConselhoDataProps {
   conselhoId: number;
@@ -99,6 +100,16 @@ const pareceresDoServidor = (d: DadosConselho): Record<string, string> => {
   return Object.fromEntries(d.alunos.map((a) => [a.matricula, deliberacaoPorAluno.get(a.id)?.alteracoes_realizadas ?? ""]));
 };
 
+const riscosDoServidor = (d: DadosConselho): Record<string, boolean> => {
+  const deliberacaoPorAluno = new Map(d.deliberacoes.map((x) => [x.aluno_id, x]));
+  return Object.fromEntries(
+    d.alunos.map((a) => {
+      const delib = deliberacaoPorAluno.get(a.id);
+      return [a.matricula, delib?.risco_evasao !== undefined ? Boolean(delib.risco_evasao) : Boolean(a.risco)];
+    })
+  );
+};
+
 const deliberacaoIdsDoServidor = (d: DadosConselho): Record<string, number> => {
   const deliberacaoPorAluno = new Map(d.deliberacoes.map((x) => [x.aluno_id, x]));
   return Object.fromEntries(d.alunos.flatMap((a) => {
@@ -151,8 +162,9 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
   const [selectedAluno, setSelectedAluno] = useState("");
   const [avaliacoes, setAvaliacoes] = useState<Record<string, AlunoEval>>({});
   const [deliberacaoIds, setDeliberacaoIds] = useState<Record<string, number>>({});
-  // Último parecer gravado de cada aluno (matrícula), pelo mesmo motivo.
+  // Último parecer e risco gravados de cada aluno (matrícula), pelo mesmo motivo.
   const pareceresSalvosRef = useRef<Record<string, string>>({});
+  const riscosSalvosRef = useRef<Record<string, boolean>>({});
   const [selectedDisc, setSelectedDisc] = useState<Record<string, number>>({});
   const [retificadas, setRetificadas] = useState<Record<string, string>>({});
   // Último valor gravado de cada retificação ("matricula|disciplina"), para não regravar sem mudança.
@@ -200,13 +212,15 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
         setOpenTurmas(d.turmas[0] ? { [d.turmas[0].id]: true } : {});
         setSelectedAluno((d.turmas[0]?.alunosList[0] ?? d.alunos[0])?.matricula ?? "");
         const pareceres = pareceresDoServidor(d);
+        const riscos = riscosDoServidor(d);
         const ids = deliberacaoIdsDoServidor(d);
         pareceresSalvosRef.current = pareceres;
+        riscosSalvosRef.current = riscos;
         setAvaliacoes(
           Object.fromEntries(
             d.alunos.map((a) => [
               a.matricula,
-              { risco: a.risco ?? false, obs: pareceres[a.matricula], encaminhamento: "", acao: "", servidor: "", saved: a.matricula in ids },
+              { risco: riscos[a.matricula], obs: pareceres[a.matricula], encaminhamento: "", acao: "", servidor: "", saved: a.matricula in ids },
             ])
           )
         );
@@ -255,8 +269,11 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
   // O que o usuário está editando (formulário de demandas, parecer, média retificada) é preservado.
   const aplicarAtualizacao = (d: DadosConselho) => {
     if (dados?.conselho.status !== "encerrado" && d.conselho.status === "encerrado") {
-      window.alert("Este conselho foi encerrado por outro participante.");
-      onBack?.();
+      showAlert({
+        title: "Conselho encerrado",
+        message: "Este conselho foi encerrado por outro participante. Você será redirecionado para a Central de Conselhos.",
+        variant: "info",
+      }).then(() => onBack?.());
       return;
     }
 
@@ -274,18 +291,23 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
 
     const pareceres = pareceresDoServidor(d);
     const pareceresSalvos = pareceresSalvosRef.current;
+    const riscos = riscosDoServidor(d);
+    const riscosSalvos = riscosSalvosRef.current;
     const ids = deliberacaoIdsDoServidor(d);
     setAvaliacoes((prev) =>
       Object.fromEntries(
         d.alunos.map((a) => {
           const local = prev[a.matricula];
-          if (local && local.obs.trim() !== (pareceresSalvos[a.matricula] ?? "")) return [a.matricula, local];
-          const base = local ?? { risco: a.risco ?? false, encaminhamento: "", acao: "", servidor: "" };
-          return [a.matricula, { ...base, obs: pareceres[a.matricula], saved: a.matricula in ids }];
+          const editandoObs = local && local.obs.trim() !== (pareceresSalvos[a.matricula] ?? "");
+          const editandoRisco = local && local.risco !== (riscosSalvos[a.matricula] ?? Boolean(a.risco));
+          if (editandoObs || editandoRisco) return [a.matricula, local];
+          const base = local ?? { encaminhamento: "", acao: "", servidor: "" };
+          return [a.matricula, { ...base, risco: riscos[a.matricula], obs: pareceres[a.matricula], saved: a.matricula in ids }];
         })
       )
     );
     pareceresSalvosRef.current = pareceres;
+    riscosSalvosRef.current = riscos;
     setDeliberacaoIds(ids);
 
     const retificadasServidor = retificadasDoServidor(d);
@@ -369,13 +391,6 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
     return totalCh ? (totalFaltas / totalCh) * 100 : 0;
   };
 
-  const emailFromNome = (nome: string) => {
-    if (!nome) return "";
-    const parts = nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(" ").filter(Boolean);
-    if (parts.length === 0) return "";
-    return `${parts[0]}.${parts[parts.length - 1]}@aluno.ifsc.edu.br`;
-  };
-
   // ── Abono de faltas: os erros sobem para o modal, que os mostra sem fechar ──
   const recarregarDisciplinas = async () => {
     const d = await carregarConselho(conselhoId, dados?.referencias);
@@ -434,6 +449,35 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
     });
   };
 
+  const adicionarParticipante = (usuarioId: number) => {
+    if (!dados || participantes.some((p) => p.usuarioId === usuarioId)) return;
+    executar(async () => {
+      await conselhosService.update(conselhoId, {
+        servidores: [
+          ...participantes.map((p) => ({ usuarioId: p.usuarioId, presente: p.presente })),
+          { usuarioId, presente: null },
+        ],
+      });
+      const atualizado = await carregarConselho(conselhoId, dados.referencias);
+      setDados(atualizado);
+      setParticipantes(atualizado.participantes);
+    });
+  };
+
+  const removerParticipante = (usuarioId: number) => {
+    if (!dados) return;
+    executar(async () => {
+      await conselhosService.update(conselhoId, {
+        servidores: participantes
+          .filter((p) => p.usuarioId !== usuarioId)
+          .map((p) => ({ usuarioId: p.usuarioId, presente: p.presente })),
+      });
+      const atualizado = await carregarConselho(conselhoId, dados.referencias);
+      setDados(atualizado);
+      setParticipantes(atualizado.participantes);
+    });
+  };
+
   // ── Tab 2 Helpers ──
   const updateForm = (patch: Partial<TurmaForm>) =>
     setTurmaForms((prev) => prev.map((f, i) => (i === activeTurmaIdx ? { ...f, ...patch } : f)));
@@ -482,8 +526,16 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
       onBack?.();
     });
 
-  const encerrar = () => {
-    if (!window.confirm("Encerrar este conselho? Ele passará para o histórico de realizados.")) return;
+  const encerrar = async () => {
+    const confirmado = await showConfirm({
+      title: "Encerrar conselho e emitir ata",
+      message:
+        "Deseja encerrar este conselho? Os registros serão congelados na ata oficial e o conselho passará para o histórico de realizados para assinatura eletrônica dos membros presentes.",
+      variant: "warning",
+      confirmLabel: "Encerrar e emitir ata",
+      cancelLabel: "Continuar editando",
+    });
+    if (!confirmado) return;
     executar(async () => {
       if (!dados) return;
       await salvarDemandas(dados.turmas.map((_, i) => i));
@@ -604,16 +656,18 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
   const saveEval = (mat: string) => {
     const aluno = alunoPorMatricula(mat);
     const texto = avaliacoes[mat]?.obs.trim();
+    const riscoEvasao = Boolean(avaliacoes[mat]?.risco);
     if (!aluno) return;
     if (!texto) {
       setErro("Escreva o parecer do colegiado antes de salvar.");
       return;
     }
     executar(async () => {
-      const salva = await salvarDeliberacao(conselhoId, aluno.id, texto, deliberacaoIds[mat]);
+      const salva = await salvarDeliberacao(conselhoId, aluno.id, texto, riscoEvasao, deliberacaoIds[mat]);
       pareceresSalvosRef.current = { ...pareceresSalvosRef.current, [mat]: salva.alteracoes_realizadas ?? texto };
+      riscosSalvosRef.current = { ...riscosSalvosRef.current, [mat]: Boolean(salva.risco_evasao) };
       setDeliberacaoIds((prev) => ({ ...prev, [mat]: salva.id }));
-      setAvaliacoes((prev) => ({ ...prev, [mat]: { ...prev[mat], saved: true } }));
+      setAvaliacoes((prev) => ({ ...prev, [mat]: { ...prev[mat], risco: Boolean(salva.risco_evasao), saved: true } }));
     });
   };
 
@@ -630,8 +684,9 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
   const visibleTabs: TabDef[] = isInter
     ? [
         { id: 0, label: vizTabLabel, icon: BarChart2, short: "Visualização", displayNum: 1 },
-        { id: 2, label: "Demandas Gerais", icon: ClipboardList, short: "Demandas", displayNum: 2 },
-        { id: 3, label: "Registros e Encaminhamentos", icon: FileText, short: "Registros", displayNum: 3 },
+        { id: 1, label: "Participantes", icon: Users, short: "Participantes", displayNum: 2 },
+        { id: 2, label: "Demandas Gerais", icon: ClipboardList, short: "Demandas", displayNum: 3 },
+        { id: 3, label: "Registros e Encaminhamentos", icon: FileText, short: "Registros", displayNum: 4 },
       ]
     : [
         { id: 0, label: "Visualização", icon: BarChart2, short: "Visualização", displayNum: 1 },
@@ -661,13 +716,14 @@ export function useConselhoData({ conselhoId, mode = "final", onBack }: Conselho
     getDisciplinas,
     computeMedia,
     computeInfreq,
-    emailFromNome,
     vizAlunoDetail,
     setVizAlunoDetail,
 
     // Tab 1
     participantes,
     togglePresenca,
+    adicionarParticipante,
+    removerParticipante,
 
     // Tab 2
     turmaForms,

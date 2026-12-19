@@ -16,6 +16,9 @@ function collectErrors(body, isCreate) {
   ) {
     errors.push('alteracoesRealizadas é obrigatório');
   }
+  if (body.riscoEvasao !== undefined && typeof body.riscoEvasao !== 'boolean') {
+    errors.push('riscoEvasao deve ser booleano');
+  }
 
   return errors;
 }

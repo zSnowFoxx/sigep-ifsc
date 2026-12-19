@@ -18,6 +18,7 @@ interface ConselhoDemandasProps {
   toggleDific: (item: string) => void;
   removeDemanda: (id: number) => void;
   addDemanda: (situacao: string, gravidade: GravidadeDemanda) => void;
+  onCriarEncaminhamento?: (situacao: string) => void;
   salvando: boolean;
   onSalvar: () => void;
 }
@@ -38,6 +39,7 @@ export default function ConselhoDemandas({
   toggleDific,
   removeDemanda,
   addDemanda,
+  onCriarEncaminhamento,
   salvando,
   onSalvar,
 }: ConselhoDemandasProps) {
@@ -65,6 +67,7 @@ export default function ConselhoDemandas({
           toggleDific={toggleDific}
           removeDemanda={removeDemanda}
           addDemanda={addDemanda}
+          onCriarEncaminhamento={onCriarEncaminhamento}
           salvando={salvando}
           onSalvar={onSalvar}
         />
