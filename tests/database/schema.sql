@@ -223,11 +223,46 @@ CREATE TABLE IF NOT EXISTS conselhos_lista (
   conselho_origem_id INT UNSIGNED     NULL,
   data_criacao       TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   data_realizacao    DATETIME         NULL,
+  -- Local da reunião: presencial (local), remoto (link_reuniao) ou híbrido (os dois)
+  modalidade         ENUM('presencial', 'remoto', 'hibrido') NULL,
+  local              VARCHAR(255)     NULL,
+  link_reuniao       VARCHAR(500)     NULL,
   PRIMARY KEY (id),
   KEY idx_conselhos_tipo_status (tipo, status),
   CONSTRAINT ck_conselhos_tipo CHECK (tipo IN (1, 2)),
   CONSTRAINT fk_conselhos_origem FOREIGN KEY (conselho_origem_id) REFERENCES conselhos_lista (id) ON DELETE SET NULL
 );
+
+-- Bancos criados antes do local da reunião (o backend também cria as colunas sozinho).
+SET @sql = IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'conselhos_lista' AND COLUMN_NAME = 'modalidade') = 0,
+  'ALTER TABLE conselhos_lista ADD COLUMN modalidade ENUM(''presencial'', ''remoto'', ''hibrido'') NULL AFTER data_realizacao',
+  'DO 0'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'conselhos_lista' AND COLUMN_NAME = 'local') = 0,
+  'ALTER TABLE conselhos_lista ADD COLUMN local VARCHAR(255) NULL AFTER modalidade',
+  'DO 0'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'conselhos_lista' AND COLUMN_NAME = 'link_reuniao') = 0,
+  'ALTER TABLE conselhos_lista ADD COLUMN link_reuniao VARCHAR(500) NULL AFTER local',
+  'DO 0'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- Turmas relacionadas ao conselho
 CREATE TABLE IF NOT EXISTS conselhos_turmas (
@@ -242,11 +277,43 @@ CREATE TABLE IF NOT EXISTS conselhos_turmas (
 CREATE TABLE IF NOT EXISTS conselhos_servidores (
   conselho_id INT UNSIGNED NOT NULL,
   usuario_id  INT UNSIGNED NOT NULL,
-  -- Lista de presença do conselho final. NULL = ainda não registrada.
+  -- Lista de presença do conselho (intermediário e final). NULL = ainda não registrada.
   presente    BOOLEAN      NULL,
   PRIMARY KEY (conselho_id, usuario_id),
   CONSTRAINT fk_conselhos_servidores_conselho FOREIGN KEY (conselho_id) REFERENCES conselhos_lista (id) ON DELETE CASCADE,
   CONSTRAINT fk_conselhos_servidores_usuario  FOREIGN KEY (usuario_id)  REFERENCES usuarios (id)
+);
+
+-- Snapshot congelado dos dados da ata no momento do encerramento do conselho.
+-- Impede que alterações posteriores em cadastros, notas ou painel de risco mudem uma ata já encerrada/assinada.
+-- O backend também cria a tabela na primeira chamada (models/ata.model.js).
+CREATE TABLE IF NOT EXISTS conselhos_atas (
+  conselho_id    INT UNSIGNED NOT NULL,
+  dados_snapshot JSON         NOT NULL,
+  hash_sha256    CHAR(64)     NOT NULL,
+  gerada_em      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  gerada_por     INT UNSIGNED NULL,
+  PRIMARY KEY (conselho_id),
+  CONSTRAINT fk_conselhos_atas_conselho FOREIGN KEY (conselho_id) REFERENCES conselhos_lista (id) ON DELETE CASCADE,
+  CONSTRAINT fk_conselhos_atas_usuario  FOREIGN KEY (gerada_por)  REFERENCES usuarios (id) ON DELETE SET NULL
+);
+
+-- Assinaturas eletrônicas dos membros presentes no conselho após o encerramento.
+-- O backend também cria a tabela na primeira chamada (models/ataAssinatura.model.js).
+CREATE TABLE IF NOT EXISTS conselhos_assinaturas (
+  id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  conselho_id        INT UNSIGNED NOT NULL,
+  usuario_id         INT UNSIGNED NOT NULL,
+  assinado_em        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  hash_documento     CHAR(64)     NOT NULL,
+  codigo_verificacao VARCHAR(32)  NOT NULL,
+  endereco_ip        VARCHAR(45)  NULL,
+  user_agent         VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_conselhos_assinaturas_conselho_usuario (conselho_id, usuario_id),
+  UNIQUE KEY uq_conselhos_assinaturas_codigo (codigo_verificacao),
+  CONSTRAINT fk_conselhos_assinaturas_conselho FOREIGN KEY (conselho_id) REFERENCES conselhos_lista (id) ON DELETE CASCADE,
+  CONSTRAINT fk_conselhos_assinaturas_usuario  FOREIGN KEY (usuario_id)  REFERENCES usuarios (id)
 );
 
 -- Demandas gerais: um formulário por turma do conselho
@@ -358,6 +425,7 @@ CREATE TABLE IF NOT EXISTS conselhos_deliberacoes (
   -- Preenchido automaticamente a partir do aluno (backend)
   turma_id              INT UNSIGNED NOT NULL,
   alteracoes_realizadas TEXT         NOT NULL,
+  risco_evasao          BOOLEAN      NOT NULL DEFAULT FALSE,
   data_registro         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_conselhos_deliberacoes_conselho_aluno (conselho_id, aluno_id),
@@ -365,6 +433,17 @@ CREATE TABLE IF NOT EXISTS conselhos_deliberacoes (
   CONSTRAINT fk_conselhos_deliberacoes_aluno    FOREIGN KEY (aluno_id)    REFERENCES alunos (id),
   CONSTRAINT fk_conselhos_deliberacoes_turma    FOREIGN KEY (turma_id)    REFERENCES turmas (id)
 );
+
+-- Bancos criados antes da coluna risco_evasao.
+SET @sql = IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'conselhos_deliberacoes' AND COLUMN_NAME = 'risco_evasao') = 0,
+  'ALTER TABLE conselhos_deliberacoes ADD COLUMN risco_evasao BOOLEAN NOT NULL DEFAULT FALSE AFTER alteracoes_realizadas',
+  'DO 0'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- Abonos de faltas (abono legal) decididos em conselho. Não alteram notas_frequencias (dados do SIGAA):
 -- na exibição, as horas abonadas deixam de ser faltas e contam como presença.
@@ -435,6 +514,25 @@ CREATE TABLE IF NOT EXISTS codigos_verificacao (
   PRIMARY KEY (email)
 );
 
+-- Notificações do sistema (o envio por e-mail para a coordenação pedagógica é disparado em paralelo).
+-- O backend também cria a tabela na primeira chamada (models/notificacao.model.js).
+CREATE TABLE IF NOT EXISTS notificacoes (
+  id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  usuario_id        INT UNSIGNED NOT NULL,
+  tipo              ENUM('risco', 'conselho', 'assinatura', 'encaminhamento', 'importacao') NOT NULL,
+  titulo            VARCHAR(160) NOT NULL,
+  mensagem          TEXT         NOT NULL,
+  referencia_modulo VARCHAR(40)  NULL,
+  referencia_id     INT UNSIGNED NULL,
+  lida              BOOLEAN      NOT NULL DEFAULT FALSE,
+  chave_dedup       VARCHAR(120) NULL,
+  criada_em         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_notificacoes_usuario_lida (usuario_id, lida, criada_em),
+  UNIQUE KEY uq_notificacoes_usuario_chave (usuario_id, chave_dedup),
+  CONSTRAINT fk_notificacoes_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE CASCADE
+);
+
 -- =====================================================================
 -- 7. AUDITORIA
 -- =====================================================================
@@ -481,4 +579,6 @@ DEALLOCATE PREPARE stmt;
 -- 8. REGRAS MANTIDAS PELO BACKEND (o TiDB não suporta triggers/functions)
 -- - turma_id automático a partir do aluno: backend/src/utils/turmaDoAluno.js
 -- - usuarios.curso_id <-> cursos.coordenador_id: backend/src/models/curso.model.js
+-- - snapshot congelado da ata ao encerrar: backend/src/models/ata.model.js
+-- - assinatura restrita a membros presentes (inclusive coordenador): backend/src/controllers/ataAssinatura.controller.js
 -- =====================================================================
