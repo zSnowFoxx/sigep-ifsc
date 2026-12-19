@@ -97,9 +97,16 @@ test('conselho: conselhos.gerenciar altera tudo, mesmo sem conselhos.registrar',
   assert.equal(await status(autorizarAtualizacaoConselho, req), undefined);
 });
 
-test('permissões novas existem no catálogo e só a Equipe Pedagógica/NAE vê todos os conselhos', () => {
-  const { NOVAS } = require('../src/utils/rbac');
-  assert.ok(NOVAS.every((chave) => CHAVES.has(chave)));
-  const comVerTodos = Object.entries(PADRAO).filter(([, chaves]) => chaves.includes('conselhos.ver_todos'));
-  assert.deepEqual(comVerTodos.map(([perfil]) => perfil), ['Equipe Pedagógica/NAE']);
+test('concessões batem com o PADRAO; só a Equipe Pedagógica/NAE vê todos os conselhos e encaminhamentos', () => {
+  const { CONCESSOES } = require('../src/utils/rbac');
+  assert.equal(new Set(CONCESSOES.map((c) => c.id)).size, CONCESSOES.length);
+  for (const c of CONCESSOES) {
+    assert.ok(CHAVES.has(c.chave), c.id);
+    for (const perfil of c.perfis) assert.ok(PADRAO[perfil].includes(c.chave), `${c.id} em ${perfil}`);
+  }
+  for (const chave of ['conselhos.ver_todos', 'encaminhamentos.ver_todos']) {
+    const com = Object.entries(PADRAO).filter(([, chaves]) => chaves.includes(chave));
+    assert.deepEqual(com.map(([perfil]) => perfil), ['Equipe Pedagógica/NAE'], chave);
+  }
+  assert.ok(PADRAO['Equipe Pedagógica/NAE'].includes('permissoes.gerenciar'));
 });

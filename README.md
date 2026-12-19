@@ -197,13 +197,14 @@ Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos
 | `conselhos.registrar`: presença, demandas, registros, pareceres, abonos | ✓ | ✓ | ✓ |
 | `conselhos.gerenciar`: criar, agendar, iniciar, encerrar e excluir conselhos | | ✓ | ✓ |
 | `atendimentos.ver` / `atendimentos.registrar`: atendimentos do NAE ¹ | | | ✓ |
-| `encaminhamentos.ver` / `encaminhamentos.registrar` | ✓ | ✓ | ✓ |
+| `encaminhamentos.ver` / `encaminhamentos.registrar`: os encaminhamentos em que está envolvido | ✓ | ✓ | ✓ |
+| `encaminhamentos.ver_todos`: ver todos os encaminhamentos, mesmo sem estar envolvido | | | ✓ |
 | `cadastros.ver`: consultar cadastros | ✓ | ✓ | ✓ |
 | `cadastros.gerenciar`: cursos, disciplinas, períodos, turmas, alunos, notas ¹ | | ✓ | ✓ |
 | `usuarios.gerenciar`: criar e alterar contas de servidores ¹ | | ✓ | ✓ |
 | `importacao.executar`: importação do SIGAA ¹ | | ✓ | ✓ |
 | `auditoria.ver`: logs de auditoria ¹ | | ✓ | ✓ |
-| `permissoes.gerenciar`: perfis e permissões ¹ | | ✓ | |
+| `permissoes.gerenciar`: perfis e permissões ¹ | | ✓ | ✓ |
 
 Essa é a matriz padrão, gravada automaticamente quando a tabela está vazia. ¹ Permissão sensível: um perfil com qualquer uma delas não aparece no autocadastro, e a conta é criada em **Cadastros > Servidores** por quem tem `usuarios.gerenciar`. A pessoa define a senha por **Esqueci minha senha**. Sem `usuarios.gerenciar`, cada usuário altera apenas o próprio nome e e-mail. Quem tem só `conselhos.registrar` pode marcar a presença dos convocados, mas não alterar os dados do conselho. Pelo menos um perfil em uso precisa manter `permissoes.gerenciar`, e a API recusa a alteração que tiraria essa permissão de todos.
 
@@ -218,9 +219,13 @@ Com essa matriz, os menus visíveis para cada perfil ficam assim (cada menu exig
 | Importar Dados | `importacao.executar` | | ✓ | ✓ |
 | Cadastros | `cadastros.ver` | ✓ (só consulta) | ✓ | ✓ |
 | Logs de Auditoria | `auditoria.ver` | | ✓ | ✓ |
-| Perfis e Permissões | `permissoes.gerenciar` | | ✓ | |
+| Perfis e Permissões | `permissoes.gerenciar` | | ✓ | ✓ |
 
 Sem `conselhos.ver_todos`, a lista de **Conselhos de Classe** mostra só os conselhos a que o usuário está vinculado: aqueles em que foi convocado como participante e, para o coordenador de curso, também os que têm turmas do curso que coordena (`cursos.coordenador_id`). Abrir, baixar a ata ou registrar em um conselho fora dessa lista é recusado com `403`. Quem cria um conselho sem se convocar e sem turmas do próprio curso deixa de vê-lo depois de criado. Por padrão, só a Equipe Pedagógica/NAE vê todos.
+
+Da mesma forma, sem `encaminhamentos.ver_todos`, a tela **Encaminhamentos** (e o histórico de cada um) mostra só aqueles em que o usuário está envolvido: abertos por ele, sob sua responsabilidade, com algum registro seu no histórico, criados em um conselho em que foi convocado, ou de turmas do curso que coordena. Os demais respondem `403`. Encaminhamentos criados antes desta regra não guardam quem os abriu; para eles, conta o autor do registro de criação no histórico. Por padrão, só a Equipe Pedagógica/NAE vê todos.
+
+Bancos que já tinham a matriz gravada recebem, uma única vez na subida do backend, as concessões feitas depois (`CONCESSOES` em `backend/src/utils/rbac.js`): `conselhos.ver_todos`, `encaminhamentos.ver_todos` e `permissoes.gerenciar` para a Equipe Pedagógica/NAE. Retirá-las depois na tela não faz elas voltarem.
 
 Dentro das telas, os botões seguem as demais permissões. Sem `conselhos.gerenciar`, o usuário participa do conselho (presença, demandas, registros e pareceres), mas não cria, agenda, inicia, encerra, edita nem exclui. Sem `cadastros.gerenciar` e `usuarios.gerenciar`, a tela **Cadastros** é só de consulta. Esconder o menu não é a única proteção: a API recusa com `403` a chamada feita direto, sem a permissão.
 

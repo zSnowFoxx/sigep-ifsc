@@ -3,6 +3,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation, isNullViolation } = require('../utils/dbErrors');
 const { notificarEncaminhamentoCriado } = require('../utils/notificacoes');
+const { podeVerTodos } = require('../middlewares/acessoEncaminhamento');
 
 function pickFields(body) {
   return Object.fromEntries(encaminhamentoModel.FIELDS.map((field) => [field, body[field]]));
@@ -23,7 +24,9 @@ async function saveOrBadRequest(work) {
 }
 
 const getAll = asyncHandler(async (req, res) => {
-  const encaminhamentos = await encaminhamentoModel.findAll();
+  const encaminhamentos = (await podeVerTodos(req))
+    ? await encaminhamentoModel.findAll()
+    : await encaminhamentoModel.findEnvolvidos(req.user.id);
   res.json({ success: true, data: encaminhamentos });
 });
 
@@ -38,7 +41,7 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const encaminhamento = await saveOrBadRequest(() => encaminhamentoModel.create(pickFields(req.body)));
+  const encaminhamento = await saveOrBadRequest(() => encaminhamentoModel.create({ ...pickFields(req.body), criadoPor: req.user.id }));
   await notificarEncaminhamentoCriado(encaminhamento);
   res.status(201).json({ success: true, data: encaminhamento });
 });

@@ -30,9 +30,11 @@ function estaVencendo(card: Encaminhamento) {
 interface EncaminhamentosProps {
   // encaminhamentos.registrar: registrar relatos e alterar responsável, prazo e situação.
   podeRegistrar: boolean;
+  // encaminhamentos.ver_todos: sem ela, a API devolve só os encaminhamentos em que o usuário está envolvido.
+  veTodos: boolean;
 }
 
-export default function Encaminhamentos({ podeRegistrar }: EncaminhamentosProps) {
+export default function Encaminhamentos({ podeRegistrar, veTodos }: EncaminhamentosProps) {
   const [cards, setCards] = useState<Encaminhamento[]>([]);
   const [selected, setSelected] = useState<Encaminhamento | null>(null);
   const [loading, setLoading] = useState(true);
@@ -170,6 +172,12 @@ export default function Encaminhamentos({ podeRegistrar }: EncaminhamentosProps)
       <EncaminhamentosHeader cards={cards} />
 
       {error && <StatusBanner variant="error" message={error} onClose={() => setError("")} />}
+      {!veTodos && (
+        <StatusBanner
+          variant="info"
+          message="Você vê apenas os encaminhamentos em que está envolvido: abertos por você, sob sua responsabilidade, com registros seus, de conselhos em que foi convocado ou de turmas do curso que coordena."
+        />
+      )}
 
       <EncaminhamentosFiltros
         filterSearch={filterSearch}

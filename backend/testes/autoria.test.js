@@ -9,6 +9,7 @@ let permissoes;
 beforeEach(() => {
   alterados = [];
   permissoes = [];
+  criados = [];
 });
 
 stub('models/rbac.model.js', { findPermissoesDoUsuario: async () => permissoes });
@@ -27,10 +28,20 @@ stub('models/registroDocente.model.js', {
   }
 });
 
+// Envolvidos (no banco, a regra é a consulta SQL do model): 1 é do usuário 10, 2 do usuário 20.
 const encaminhamentos = { 1: { id: 1, status: 'em_andamento' }, 2: { id: 2, status: 'finalizado' } };
+const envolvidos = { 1: [10], 2: [10, 20] };
+let criados;
 stub('models/encaminhamento.model.js', {
   FIELDS: ['status'],
   findById: async (id) => encaminhamentos[id] ?? null,
+  findAll: async () => Object.values(encaminhamentos),
+  findEnvolvidos: async (usuarioId) => Object.values(encaminhamentos).filter((e) => envolvidos[e.id].includes(usuarioId)),
+  usuarioEnvolvido: async (id, usuarioId) => (encaminhamentos[id] ? envolvidos[id].includes(usuarioId) : null),
+  create: async (dados) => {
+    criados.push(dados);
+    return { id: 3, ...dados };
+  },
   update: async (id) => {
     alterados.push(['encaminhamento', id]);
     return encaminhamentos[id];
@@ -42,6 +53,8 @@ stub('models/encaminhamento.model.js', {
 });
 stub('models/acompanhamento.model.js', {
   FIELDS: ['relato'],
+  findAll: async () => [{ encaminhamento_id: 1 }, { encaminhamento_id: 2 }],
+  findAllByEncaminhamentos: async (ids) => ids.map((id) => ({ encaminhamento_id: id })),
   findOne: async (encaminhamentoId, id) => ({ 1: { id: 1, autor_id: 10 }, 2: { id: 2, autor_id: null } })[id] ?? null,
   create: async () => ({ id: 9 }),
   update: async (encaminhamentoId, id) => {
@@ -102,4 +115,41 @@ test('encaminhamento finalizado: histórico e encaminhamento ficam congelados', 
 
   // Aberto continua aceitando relato novo.
   assert.equal(await chamar(acompanhamentos.create, { encaminhamentoId: 1 }), undefined);
+});
+
+// Devolve o corpo da resposta (data) ou o erro.
+function dados(handler, req) {
+  return new Promise((resolve) => {
+    const res = { json: (corpo) => resolve(corpo.data), status: () => res };
+    handler(req, res, resolve);
+  });
+}
+
+test('encaminhamentos: sem ver_todos, lista e histórico só dos envolvidos', async () => {
+  const ids = async (user) => (await dados(encaminhamentoCtrl.getAll, { user })).map((e) => e.id);
+  const historico = async (user) =>
+    (await dados(acompanhamentos.getAllFromAllEncaminhamentos, { user })).map((a) => a.encaminhamento_id);
+
+  assert.deepEqual(await ids({ id: 20 }), [2]);
+  assert.deepEqual(await historico({ id: 20 }), [2]);
+  assert.deepEqual(await ids({ id: 99 }), []);
+  permissoes = ['encaminhamentos.ver_todos'];
+  assert.deepEqual(await ids({ id: 99 }), [1, 2]);
+  assert.deepEqual(await historico({ id: 99 }), [1, 2]);
+});
+
+test('encaminhamento: 403 sem envolvimento, inexistente segue para o 404, ver_todos libera', async () => {
+  const { exigirAcessoEncaminhamento } = require('../src/middlewares/acessoEncaminhamento');
+  const acessar = (id, user) => new Promise((resolve) => exigirAcessoEncaminhamento({ user }, {}, resolve, id));
+
+  assert.equal(await acessar(1, { id: 10 }), undefined);
+  assert.equal((await acessar(1, { id: 20 }))?.statusCode, 403);
+  assert.equal(await acessar(404, { id: 20 }), undefined);
+  permissoes = ['encaminhamentos.ver_todos'];
+  assert.equal(await acessar(1, { id: 20 }), undefined);
+});
+
+test('encaminhamento novo guarda quem o abriu, que não vem do corpo', async () => {
+  await chamar(encaminhamentoCtrl.create, {}, { id: 20 }, { criadoPor: 1 });
+  assert.equal(criados[0].criadoPor, 20);
 });

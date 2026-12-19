@@ -6,6 +6,7 @@ const { validateCreate, validateUpdate } = require('../validators/encaminhamento
 const validateIdParam = require('../middlewares/validateIdParam');
 const encaminhamentoModel = require('../models/encaminhamento.model');
 const auditar = require('../middlewares/auditar');
+const { exigirAcessoEncaminhamento } = require('../middlewares/acessoEncaminhamento');
 
 const router = Router();
 
@@ -13,6 +14,9 @@ const audit = auditar('encaminhamentos', (req) => encaminhamentoModel.findById(r
 
 router.param('id', validateIdParam);
 router.param('encaminhamentoId', validateIdParam);
+// Sem encaminhamentos.ver_todos, só os encaminhamentos em que o usuário está envolvido.
+router.param('id', exigirAcessoEncaminhamento);
+router.param('encaminhamentoId', exigirAcessoEncaminhamento);
 
 router.use('/:encaminhamentoId/acompanhamentos', require('./acompanhamento.routes'));
 

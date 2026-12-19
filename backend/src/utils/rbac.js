@@ -36,7 +36,16 @@ const PERMISSOES = [
     sensivel: true
   },
 
-  { chave: 'encaminhamentos.ver', modulo: 'Encaminhamentos', descricao: 'Ver encaminhamentos e o histórico' },
+  {
+    chave: 'encaminhamentos.ver',
+    modulo: 'Encaminhamentos',
+    descricao: 'Ver os encaminhamentos em que está envolvido (abriu, é responsável, registrou no histórico, foi convocado no conselho ou coordena o curso) e o histórico'
+  },
+  {
+    chave: 'encaminhamentos.ver_todos',
+    modulo: 'Encaminhamentos',
+    descricao: 'Ver todos os encaminhamentos, mesmo sem estar envolvido'
+  },
   {
     chave: 'encaminhamentos.registrar',
     modulo: 'Encaminhamentos',
@@ -100,20 +109,27 @@ const PADRAO = {
     ...BASE,
     'conselhos.gerenciar',
     'conselhos.ver_todos',
+    'encaminhamentos.ver_todos',
     'atendimentos.ver',
     'atendimentos.registrar',
     'cadastros.gerenciar',
     'usuarios.gerenciar',
     'importacao.executar',
-    'auditoria.ver'
+    'auditoria.ver',
+    'permissoes.gerenciar'
   ],
   Professor: BASE,
   'Servidor Geral': BASE
 };
 
-// Permissões criadas depois que a matriz inicial já existia no banco. Na primeira subida com
-// cada uma, os perfis que a têm no PADRAO a recebem uma única vez; depois vale o que estiver
-// na tela "Perfis e Permissões" (retirar a permissão de todos não faz ela voltar).
-const NOVAS = ['conselhos.ver_todos'];
+// Mudanças no PADRAO feitas depois que a matriz já existia no banco. Na primeira subida com cada
+// uma, os perfis indicados recebem a permissão uma única vez (o id fica registrado em
+// perfis_permissoes_aplicadas); depois vale o que estiver na tela "Perfis e Permissões", e
+// retirar a permissão não faz ela voltar. Os ids não mudam depois de publicados.
+const CONCESSOES = [
+  { id: 'conselhos.ver_todos', chave: 'conselhos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
+  { id: 'encaminhamentos.ver_todos', chave: 'encaminhamentos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
+  { id: 'permissoes.gerenciar:equipe', chave: 'permissoes.gerenciar', perfis: ['Equipe Pedagógica/NAE'] }
+];
 
-module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, NOVAS };
+module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, CONCESSOES };

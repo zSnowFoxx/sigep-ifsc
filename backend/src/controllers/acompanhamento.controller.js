@@ -3,6 +3,7 @@ const encaminhamentoModel = require('../models/encaminhamento.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation } = require('../utils/dbErrors');
+const { podeVerTodos } = require('../middlewares/acessoEncaminhamento');
 
 function pickFields(body) {
   return Object.fromEntries(acompanhamentoModel.FIELDS.map((field) => [field, body[field]]));
@@ -44,7 +45,12 @@ async function saveOrBadRequest(work) {
 }
 
 const getAllFromAllEncaminhamentos = asyncHandler(async (req, res) => {
-  const acompanhamentos = await acompanhamentoModel.findAll();
+  // Sem encaminhamentos.ver_todos, só o histórico dos encaminhamentos em que o usuário está envolvido.
+  const acompanhamentos = (await podeVerTodos(req))
+    ? await acompanhamentoModel.findAll()
+    : await acompanhamentoModel.findAllByEncaminhamentos(
+        (await encaminhamentoModel.findEnvolvidos(req.user.id)).map((e) => e.id)
+      );
   res.json({ success: true, data: acompanhamentos });
 });
 

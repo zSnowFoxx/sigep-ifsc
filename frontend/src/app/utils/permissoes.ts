@@ -12,6 +12,7 @@ export type Permissao =
   | "atendimentos.ver"
   | "atendimentos.registrar"
   | "encaminhamentos.ver"
+  | "encaminhamentos.ver_todos"
   | "encaminhamentos.registrar"
   | "cadastros.ver"
   | "cadastros.gerenciar"

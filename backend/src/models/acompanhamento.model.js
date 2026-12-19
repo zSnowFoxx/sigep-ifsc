@@ -17,6 +17,16 @@ async function findAll() {
   return rows;
 }
 
+async function findAllByEncaminhamentos(ids) {
+  if (ids.length === 0) return [];
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS} FROM encaminhamentos_acompanhamento
+     WHERE encaminhamento_id IN (?) ORDER BY encaminhamento_id, data_registro, id`,
+    [ids]
+  );
+  return rows;
+}
+
 async function findAllByEncaminhamento(encaminhamentoId) {
   const [rows] = await pool.query(
     `SELECT ${COLUMNS} FROM encaminhamentos_acompanhamento
@@ -68,6 +78,7 @@ module.exports = {
   FIELDS: Object.keys(FIELD_MAP),
   findAll,
   findAllByEncaminhamento,
+  findAllByEncaminhamentos,
   findOne,
   create,
   update,

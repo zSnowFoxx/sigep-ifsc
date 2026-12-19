@@ -240,7 +240,7 @@ export default function App() {
               />
             )}
 
-            {activeNav === 3 && pode(userProfile, "encaminhamentos.ver") && <Encaminhamentos podeRegistrar={pode(userProfile, "encaminhamentos.registrar")} />}
+            {activeNav === 3 && pode(userProfile, "encaminhamentos.ver") && <Encaminhamentos podeRegistrar={pode(userProfile, "encaminhamentos.registrar")} veTodos={pode(userProfile, "encaminhamentos.ver_todos")} />}
 
             {(activeNav === 4 || importarOpen) && pode(userProfile, "importacao.executar") && (
               <ImportarDados

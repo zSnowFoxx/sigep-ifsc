@@ -30,8 +30,8 @@ CREATE TABLE IF NOT EXISTS perfis_permissoes (
   CONSTRAINT fk_perfis_permissoes_perfil FOREIGN KEY (perfil_id) REFERENCES perfis (id) ON DELETE CASCADE
 );
 
--- Permissões criadas depois da matriz inicial (NOVAS em backend/src/utils/rbac.js) cujo padrão
--- já foi concedido aos perfis, para não serem concedidas de novo depois de retiradas na tela.
+-- Concessões feitas depois da matriz inicial (CONCESSOES em backend/src/utils/rbac.js) já
+-- aplicadas neste banco, para não serem refeitas depois de retiradas na tela. Guarda o id da concessão.
 CREATE TABLE IF NOT EXISTS perfis_permissoes_aplicadas (
   permissao   VARCHAR(60) NOT NULL PRIMARY KEY,
   aplicada_em DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -376,6 +376,8 @@ CREATE TABLE IF NOT EXISTS encaminhamentos (
   urgente                 BOOLEAN      NOT NULL DEFAULT FALSE,
   prazo                   DATE         NULL,
   data_criacao            TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- Quem abriu o encaminhamento (define, com os demais envolvidos, quem pode vê-lo)
+  criado_por              INT UNSIGNED NULL,
   PRIMARY KEY (id),
   KEY idx_encaminhamentos_status (status),
   CONSTRAINT fk_encaminhamentos_aluno       FOREIGN KEY (aluno_id)                REFERENCES alunos (id),
@@ -383,6 +385,17 @@ CREATE TABLE IF NOT EXISTS encaminhamentos (
   CONSTRAINT fk_encaminhamentos_conselho    FOREIGN KEY (conselho_id)             REFERENCES conselhos_lista (id) ON DELETE SET NULL,
   CONSTRAINT fk_encaminhamentos_responsavel FOREIGN KEY (servidor_responsavel_id) REFERENCES usuarios (id)        ON DELETE SET NULL
 );
+
+-- Bancos criados antes de criado_por (o backend também cria a coluna ao subir).
+SET @sql = IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'encaminhamentos' AND COLUMN_NAME = 'criado_por') = 0,
+  'ALTER TABLE encaminhamentos ADD COLUMN criado_por INT UNSIGNED NULL AFTER data_criacao',
+  'DO 0'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- Linha do tempo do encaminhamento (criação, triagem, relatos e parecer de conclusão)
 CREATE TABLE IF NOT EXISTS encaminhamentos_acompanhamento (
