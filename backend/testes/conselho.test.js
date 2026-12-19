@@ -8,6 +8,7 @@ let semParecer;
 let atualizados;
 let congelados;
 let removidos;
+let permissoes;
 const presente = () => [{ usuarioId: 10, presente: true }];
 beforeEach(() => {
   conselhos = {
@@ -19,10 +20,19 @@ beforeEach(() => {
   atualizados = [];
   congelados = [];
   removidos = [];
+  permissoes = ['conselhos.ver'];
 });
+
+stub('middlewares/autorizar.js', { permissoesDe: async () => new Set(permissoes) });
 
 stub('models/conselho.model.js', {
   findById: async (id) => conselhos[id] ?? null,
+  findAll: async () => Object.values(conselhos),
+  // Vinculado = convocado (o coordenador do curso vem da consulta SQL, não do stub).
+  findVinculados: async (usuarioId) =>
+    Object.values(conselhos).filter((c) => c.servidores.some((s) => s.usuarioId === usuarioId)),
+  usuarioVinculado: async (id, usuarioId) =>
+    conselhos[id] ? conselhos[id].servidores.some((s) => s.usuarioId === usuarioId) : null,
   countAlunosSemParecer: async () => semParecer,
   update: async (id, campos) => {
     atualizados.push(id);
@@ -190,4 +200,26 @@ test('emissão da ata: conselho encerrado gera PDF; aberto responde 409', async 
 
   const aberto = await emitir(1);
   assert.equal(aberto.erro?.statusCode, 409);
+});
+
+test('listagem: sem conselhos.ver_todos, só os conselhos em que foi convocado', async () => {
+  conselhos[3].servidores = [{ usuarioId: 20, presente: null }];
+  const listar = (user) =>
+    new Promise((resolve) => controller.getAll({ user }, { json: (corpo) => resolve(corpo.data.map((c) => c.id)) }, resolve));
+
+  assert.deepEqual(await listar({ id: 10 }), [1, 2]);
+  assert.deepEqual(await listar({ id: 20 }), [3]);
+  permissoes = ['conselhos.ver', 'conselhos.ver_todos'];
+  assert.deepEqual(await listar({ id: 20 }), [1, 2, 3]);
+});
+
+test('acesso a um conselho: 403 sem vínculo, 404 segue para a rota, ver_todos libera', async () => {
+  const { exigirAcessoConselho } = require('../src/middlewares/acessoConselho');
+  const acessar = (id, user) => new Promise((resolve) => exigirAcessoConselho({ user }, {}, resolve, id));
+
+  assert.equal(await acessar(1, { id: 10 }), undefined);
+  assert.equal((await acessar(1, { id: 99 }))?.statusCode, 403);
+  assert.equal(await acessar(404, { id: 99 }), undefined);
+  permissoes = ['conselhos.ver', 'conselhos.ver_todos'];
+  assert.equal(await acessar(1, { id: 99 }), undefined);
 });

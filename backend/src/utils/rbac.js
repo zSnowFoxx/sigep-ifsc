@@ -7,7 +7,16 @@
 const PERMISSOES = [
   { chave: 'dashboard.ver', modulo: 'Dashboard', descricao: 'Ver o painel de risco acadêmico' },
 
-  { chave: 'conselhos.ver', modulo: 'Conselhos de Classe', descricao: 'Ver conselhos e baixar atas' },
+  {
+    chave: 'conselhos.ver',
+    modulo: 'Conselhos de Classe',
+    descricao: 'Ver os conselhos em que foi convocado ou cujas turmas são do curso que coordena, e baixar as atas'
+  },
+  {
+    chave: 'conselhos.ver_todos',
+    modulo: 'Conselhos de Classe',
+    descricao: 'Ver todos os conselhos, mesmo sem estar convocado'
+  },
   {
     chave: 'conselhos.registrar',
     modulo: 'Conselhos de Classe',
@@ -90,6 +99,7 @@ const PADRAO = {
   'Equipe Pedagógica/NAE': [
     ...BASE,
     'conselhos.gerenciar',
+    'conselhos.ver_todos',
     'atendimentos.ver',
     'atendimentos.registrar',
     'cadastros.gerenciar',
@@ -101,4 +111,9 @@ const PADRAO = {
   'Servidor Geral': BASE
 };
 
-module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO };
+// Permissões criadas depois que a matriz inicial já existia no banco. Na primeira subida com
+// cada uma, os perfis que a têm no PADRAO a recebem uma única vez; depois vale o que estiver
+// na tela "Perfis e Permissões" (retirar a permissão de todos não faz ela voltar).
+const NOVAS = ['conselhos.ver_todos'];
+
+module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, NOVAS };

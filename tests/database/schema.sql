@@ -30,6 +30,13 @@ CREATE TABLE IF NOT EXISTS perfis_permissoes (
   CONSTRAINT fk_perfis_permissoes_perfil FOREIGN KEY (perfil_id) REFERENCES perfis (id) ON DELETE CASCADE
 );
 
+-- Permissões criadas depois da matriz inicial (NOVAS em backend/src/utils/rbac.js) cujo padrão
+-- já foi concedido aos perfis, para não serem concedidas de novo depois de retiradas na tela.
+CREATE TABLE IF NOT EXISTS perfis_permissoes_aplicadas (
+  permissao   VARCHAR(60) NOT NULL PRIMARY KEY,
+  aplicada_em DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS funcoes (
   id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
   nome VARCHAR(150) NOT NULL,

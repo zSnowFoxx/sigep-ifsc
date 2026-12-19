@@ -210,6 +210,7 @@ export default function App() {
               conselhoMode === "list" ? (
                 <ConselhosLista
                   podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
+                  veTodos={pode(userProfile, "conselhos.ver_todos")}
                   onEnterConselho={(tipo, id) => { setConselhoTipo(tipo); setConselhoId(id); setConselhoMode("workspace"); }}
                 />
               ) : (

@@ -6,6 +6,7 @@ const gerarAtaPdf = require('../utils/ataPdfModerno');
 const { isForeignKeyViolation } = require('../utils/dbErrors');
 const { notificarConselhoCriado, notificarConselhoEncerrado } = require('../utils/notificacoes');
 const { enviarConvocacoes, enviarConvocacoesDaAlteracao } = require('../utils/convocacao');
+const { podeVerTodos } = require('../middlewares/acessoConselho');
 
 
 const textoOuNulo = (valor) => (valor === undefined ? undefined : typeof valor === 'string' && valor.trim() ? valor.trim() : null);
@@ -42,7 +43,9 @@ async function saveOrBadRequest(work) {
 }
 
 const getAll = asyncHandler(async (req, res) => {
-  const conselhos = await conselhoModel.findAll();
+  const conselhos = (await podeVerTodos(req))
+    ? await conselhoModel.findAll()
+    : await conselhoModel.findVinculados(req.user.id);
   res.json({ success: true, data: conselhos });
 });
 

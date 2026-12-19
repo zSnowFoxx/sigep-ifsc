@@ -6,6 +6,7 @@ import type { UserSession } from "../types/auth";
 export type Permissao =
   | "dashboard.ver"
   | "conselhos.ver"
+  | "conselhos.ver_todos"
   | "conselhos.registrar"
   | "conselhos.gerenciar"
   | "atendimentos.ver"

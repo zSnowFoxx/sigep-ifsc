@@ -1,6 +1,6 @@
 const pool = require('../config/database');
 const withTransaction = require('../utils/transaction');
-const { CHAVES, SENSIVEIS, PADRAO } = require('../utils/rbac');
+const { CHAVES, SENSIVEIS, PADRAO, NOVAS } = require('../utils/rbac');
 
 // A tabela também está em tests/database/schema.sql. É criada (e recebe a matriz inicial) na
 // primeira chamada, para o deploy não depender de rodar o script antes.
@@ -23,11 +23,36 @@ function garantirTabela() {
         await pool.query('INSERT IGNORE INTO perfis_permissoes (perfil_id, permissao) VALUES ?', [linhas]);
       }
     }
+    await aplicarPermissoesNovas();
   })().catch((error) => {
     pronta = null;
     throw error;
   });
   return pronta;
+}
+
+// Concede as permissões NOVAS aos perfis do PADRAO uma única vez, registrando a aplicação em
+// perfis_permissoes_aplicadas.
+async function aplicarPermissoesNovas() {
+  await pool.query(
+    `CREATE TABLE IF NOT EXISTS perfis_permissoes_aplicadas (
+       permissao VARCHAR(60) NOT NULL PRIMARY KEY,
+       aplicada_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+     )`
+  );
+  const [aplicadas] = await pool.query('SELECT permissao FROM perfis_permissoes_aplicadas');
+  const ja = new Set(aplicadas.map((r) => r.permissao));
+  const pendentes = NOVAS.filter((chave) => !ja.has(chave));
+  if (pendentes.length === 0) return;
+
+  const [perfis] = await pool.query('SELECT id, nome FROM perfis');
+  const linhas = perfis.flatMap((p) =>
+    (PADRAO[p.nome] ?? []).filter((chave) => pendentes.includes(chave)).map((chave) => [p.id, chave])
+  );
+  if (linhas.length > 0) {
+    await pool.query('INSERT IGNORE INTO perfis_permissoes (perfil_id, permissao) VALUES ?', [linhas]);
+  }
+  await pool.query('INSERT IGNORE INTO perfis_permissoes_aplicadas (permissao) VALUES ?', [pendentes.map((c) => [c])]);
 }
 
 // Permissões do usuário pelo perfil atual no banco (não pelo token): mudar o perfil ou as

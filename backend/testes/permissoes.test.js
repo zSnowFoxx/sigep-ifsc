@@ -96,3 +96,10 @@ test('conselho: conselhos.gerenciar altera tudo, mesmo sem conselhos.registrar',
   const req = { method: 'PUT', user: gestorSemRegistro, params: { id: '9' }, body: { status: 'encerrado' } };
   assert.equal(await status(autorizarAtualizacaoConselho, req), undefined);
 });
+
+test('permissões novas existem no catálogo e só a Equipe Pedagógica/NAE vê todos os conselhos', () => {
+  const { NOVAS } = require('../src/utils/rbac');
+  assert.ok(NOVAS.every((chave) => CHAVES.has(chave)));
+  const comVerTodos = Object.entries(PADRAO).filter(([, chaves]) => chaves.includes('conselhos.ver_todos'));
+  assert.deepEqual(comVerTodos.map(([perfil]) => perfil), ['Equipe Pedagógica/NAE']);
+});

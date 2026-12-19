@@ -30,6 +30,8 @@ interface PropsConselhosLista {
   onEnterConselho: (tipo: ConselhoMode, conselhoId: number) => void;
   // conselhos.gerenciar: criar, agendar e iniciar conselhos.
   podeGerenciar: boolean;
+  // conselhos.ver_todos: sem ela, a API devolve só os conselhos a que o usuário está vinculado.
+  veTodos: boolean;
 }
 
 const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [] };
@@ -38,6 +40,7 @@ const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [] };
 export default function ConselhosLista({
   onEnterConselho,
   podeGerenciar,
+  veTodos,
 }: PropsConselhosLista) {
   const [activeTab, setActiveTab] = useState<"abertas" | "historico">("abertas");
   const [search, setSearch] = useState("");
@@ -217,6 +220,12 @@ export default function ConselhosLista({
       <ListaHeader onOpenCriarConselho={podeGerenciar ? () => setDrawerOpen(true) : undefined} />
 
       {error && <StatusBanner variant="error" message={error} onClose={() => setError("")} />}
+      {!veTodos && (
+        <StatusBanner
+          variant="info"
+          message="Você vê apenas os conselhos em que foi convocado ou cujas turmas são do curso que coordena."
+        />
+      )}
 
       {/* Filter Toolbar */}
       <ListaFiltros

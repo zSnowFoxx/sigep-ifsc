@@ -8,6 +8,7 @@ const auditar = require('../middlewares/auditar');
 const bloquearConselhoEncerrado = require('../middlewares/bloquearConselhoEncerrado');
 const autorizarAtualizacaoConselho = require('../middlewares/autorizarConselho');
 const { exigir, porMetodo } = require('../middlewares/autorizar');
+const { exigirAcessoConselho } = require('../middlewares/acessoConselho');
 
 const router = Router();
 
@@ -15,6 +16,9 @@ const audit = auditar('conselhos_lista', (req) => conselhoModel.findById(req.par
 
 router.param('id', validateIdParam);
 router.param('conselhoId', validateIdParam);
+// Sem conselhos.ver_todos, só os conselhos a que o usuário está vinculado.
+router.param('id', exigirAcessoConselho);
+router.param('conselhoId', exigirAcessoConselho);
 
 // Rotas aninhadas: leitura com conselhos.ver, escrita com conselhos.registrar; depois do
 // encerramento, ficam só para leitura.

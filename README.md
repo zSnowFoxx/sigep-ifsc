@@ -192,7 +192,8 @@ Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos
 | Permissão | Professor / Servidor Geral | Coordenador de Curso | Equipe Pedagógica/NAE |
 | --- | :---: | :---: | :---: |
 | `dashboard.ver`: painel de risco | ✓ | ✓ | ✓ |
-| `conselhos.ver`: ver conselhos e baixar atas | ✓ | ✓ | ✓ |
+| `conselhos.ver`: ver os conselhos a que está vinculado e baixar atas | ✓ | ✓ | ✓ |
+| `conselhos.ver_todos`: ver todos os conselhos, mesmo sem estar convocado | | | ✓ |
 | `conselhos.registrar`: presença, demandas, registros, pareceres, abonos | ✓ | ✓ | ✓ |
 | `conselhos.gerenciar`: criar, agendar, iniciar, encerrar e excluir conselhos | | ✓ | ✓ |
 | `atendimentos.ver` / `atendimentos.registrar`: atendimentos do NAE ¹ | | | ✓ |
@@ -218,6 +219,8 @@ Com essa matriz, os menus visíveis para cada perfil ficam assim (cada menu exig
 | Cadastros | `cadastros.ver` | ✓ (só consulta) | ✓ | ✓ |
 | Logs de Auditoria | `auditoria.ver` | | ✓ | ✓ |
 | Perfis e Permissões | `permissoes.gerenciar` | | ✓ | |
+
+Sem `conselhos.ver_todos`, a lista de **Conselhos de Classe** mostra só os conselhos a que o usuário está vinculado: aqueles em que foi convocado como participante e, para o coordenador de curso, também os que têm turmas do curso que coordena (`cursos.coordenador_id`). Abrir, baixar a ata ou registrar em um conselho fora dessa lista é recusado com `403`. Quem cria um conselho sem se convocar e sem turmas do próprio curso deixa de vê-lo depois de criado. Por padrão, só a Equipe Pedagógica/NAE vê todos.
 
 Dentro das telas, os botões seguem as demais permissões. Sem `conselhos.gerenciar`, o usuário participa do conselho (presença, demandas, registros e pareceres), mas não cria, agenda, inicia, encerra, edita nem exclui. Sem `cadastros.gerenciar` e `usuarios.gerenciar`, a tela **Cadastros** é só de consulta. Esconder o menu não é a única proteção: a API recusa com `403` a chamada feita direto, sem a permissão.
 

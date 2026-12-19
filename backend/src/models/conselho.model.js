@@ -137,6 +137,34 @@ async function countAlunosSemParecer(conselhoId) {
   return Number(row.total);
 }
 
+// Conselhos a que o usuário está vinculado: convocado como participante, ou coordenador do curso
+// de alguma das turmas do conselho.
+const SQL_VINCULADOS = `
+  SELECT cs.conselho_id FROM conselhos_servidores cs WHERE cs.usuario_id = ?
+  UNION
+  SELECT ct.conselho_id FROM conselhos_turmas ct
+  JOIN turmas t ON t.id = ct.turma_id
+  JOIN cursos c ON c.id = t.curso_id
+  WHERE c.coordenador_id = ?`;
+
+async function findVinculados(usuarioId) {
+  await garantirColunasLocal();
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS} FROM conselhos_lista WHERE id IN (${SQL_VINCULADOS}) ORDER BY data_criacao DESC, id DESC`,
+    [usuarioId, usuarioId]
+  );
+  return attachRelacoes(rows);
+}
+
+// null: o conselho não existe; true/false: o usuário está ou não vinculado a ele.
+async function usuarioVinculado(conselhoId, usuarioId) {
+  const [rows] = await pool.query(
+    `SELECT cl.id, cl.id IN (${SQL_VINCULADOS}) AS vinculado FROM conselhos_lista cl WHERE cl.id = ?`,
+    [usuarioId, usuarioId, conselhoId]
+  );
+  return rows[0] ? Boolean(rows[0].vinculado) : null;
+}
+
 async function findAll() {
   await garantirColunasLocal();
   const [rows] = await pool.query(`SELECT ${COLUMNS} FROM conselhos_lista ORDER BY data_criacao DESC, id DESC`);
@@ -209,6 +237,8 @@ async function remove(id) {
 module.exports = {
   countAlunosSemParecer,
   findAll,
+  findVinculados,
+  usuarioVinculado,
   findById,
   create,
   update,
