@@ -14,6 +14,13 @@ import {
   type ServidorRef,
   type TurmaRef,
 } from "../../../services/conselhoService";
+import { LocalConselhoCampos } from "./LocalConselhoCampos";
+import {
+  erroDoLocal,
+  localParaPayload,
+  localVazio,
+  type LocalConselho,
+} from "../../../utils/localConselho";
 
 interface AgendarConselhoProps {
   agendarFinalFor: Conselho | null;
@@ -25,6 +32,7 @@ interface AgendarConselhoProps {
     turmaIds: number[];
     servidorIds: number[];
     dataRealizacao: string;
+    local: ReturnType<typeof localParaPayload>;
   }) => Promise<void>;
 }
 
@@ -45,6 +53,7 @@ export function AgendarConselho({
   const [afPartBusca, setAfPartBusca] = useState("");
   const [afPartOpen, setAfPartOpen] = useState(false);
   const [afParticipantes, setAfParticipantes] = useState<ServidorRef[]>([]);
+  const [afLocal, setAfLocal] = useState<LocalConselho>(localVazio);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,6 +65,12 @@ export function AgendarConselho({
       );
       setAfData("");
       setAfHora("");
+      // Sugere o mesmo local do conselho intermediário de origem.
+      setAfLocal({
+        modalidade: agendarFinalFor.modalidade ?? "presencial",
+        local: agendarFinalFor.local ?? "",
+        linkReuniao: agendarFinalFor.link_reuniao ?? "",
+      });
       setAfNomeEdit(false);
       setAfTurmasEdit(false);
       setAfTurmaInput("");
@@ -105,6 +120,7 @@ export function AgendarConselho({
         turmaIds: afTurmas.map((t) => t.id),
         servidorIds: afParticipantes.map((p) => p.id),
         dataRealizacao: toDataRealizacao(afData, afHora),
+        local: localParaPayload(afLocal),
       });
       onClose();
     } catch (err) {
@@ -238,6 +254,7 @@ export function AgendarConselho({
                             setAfTurmaOpen(true);
                           }}
                           onFocus={() => setAfTurmaOpen(true)}
+                          onBlur={() => setTimeout(() => setAfTurmaOpen(false), 150)}
                           placeholder={
                             afTurmas.length === 0 ? "Buscar turma..." : ""
                           }
@@ -245,17 +262,24 @@ export function AgendarConselho({
                         />
                       </div>
                       {afTurmaOpen && afTurmasSugeridas.length > 0 && (
-                        <div className="mt-1 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-10 relative">
+                        <div
+                          className="mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 relative max-h-52 overflow-y-auto"
+                          style={{
+                            boxShadow:
+                              "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
+                          }}
+                        >
                           {afTurmasSugeridas.slice(0, 5).map((t) => (
                             <button
                               key={t.id}
+                              type="button"
                               onMouseDown={(e) => {
                                 e.preventDefault();
                                 setAfTurmas((p) => [...p, t]);
                                 setAfTurmaInput("");
                                 setAfTurmaOpen(false);
                               }}
-                              className="w-full text-left px-3 py-2 text-sm hover:bg-[#f7f8fa] transition-colors border-b border-border last:border-0 flex items-center gap-2"
+                              className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center gap-2"
                             >
                               <Tag
                                 size={11}
@@ -329,6 +353,9 @@ export function AgendarConselho({
             </div>
           </div>
 
+          {/* Local da Reunião */}
+          <LocalConselhoCampos valor={afLocal} onChange={setAfLocal} />
+
           {/* Participantes */}
           <div className="rounded-xl border border-border overflow-hidden">
             <div
@@ -372,19 +399,27 @@ export function AgendarConselho({
                     setAfPartOpen(true);
                   }}
                   onFocus={() => setAfPartOpen(true)}
+                  onBlur={() => setTimeout(() => setAfPartOpen(false), 150)}
                   placeholder="Buscar servidor por nome..."
                   className="w-full text-sm pl-9 pr-3 py-2 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
                 />
                 {afPartOpen && afPartSugeridos.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-10">
+                  <div
+                    className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 max-h-52 overflow-y-auto"
+                    style={{
+                      boxShadow:
+                        "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
+                    }}
+                  >
                     {afPartSugeridos.slice(0, 5).map((s) => (
                       <button
                         key={s.id}
+                        type="button"
                         onMouseDown={(e) => {
                           e.preventDefault();
                           addAfParticipante(s);
                         }}
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-[#f7f8fa] border-b border-border last:border-0 flex items-center gap-2 transition-colors"
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] flex items-center gap-2 transition-colors"
                       >
                         <UserCheck
                           size={11}
@@ -445,7 +480,8 @@ export function AgendarConselho({
             Cancelar
           </button>
           <button
-            disabled={!afData || !afHora || !afNome.trim() || saving}
+            disabled={!afData || !afHora || !afNome.trim() || erroDoLocal(afLocal) !== null || saving}
+            title={erroDoLocal(afLocal) ?? undefined}
             onClick={handleConfirm}
             className="flex-1 py-2.5 text-sm font-bold rounded-xl text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
             style={{

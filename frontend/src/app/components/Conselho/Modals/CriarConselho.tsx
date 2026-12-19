@@ -1,16 +1,34 @@
 import { useState } from "react";
-import { ClipboardList, X, Tag, UserCheck } from "lucide-react";
+import { CalendarDays, ClipboardList, Clock, Flag, Layers, Play, X, Tag, UserCheck } from "lucide-react";
 import {
   coordenadoresDasTurmas,
+  toDataRealizacao,
   type ConselhoRefs,
+  type ServidorRef,
   type TurmaRef,
 } from "../../../services/conselhoService";
+import { LocalConselhoCampos } from "./LocalConselhoCampos";
+import {
+  erroDoLocal,
+  localParaPayload,
+  localVazio,
+  type LocalConselho,
+} from "../../../utils/localConselho";
 
 interface CriarConselhoProps {
   isOpen: boolean;
   refs: ConselhoRefs;
   onClose: () => void;
-  onConfirm: (dados: { nome: string; turmaIds: number[]; servidorIds: number[] }) => Promise<void>;
+  onConfirm: (dados: {
+    nome: string;
+    turmaIds: number[];
+    servidorIds: number[];
+    local: ReturnType<typeof localParaPayload>;
+    // 1 = intermediário; 2 = final (cursos que fazem só o conselho final).
+    tipo: 1 | 2;
+    // Só no final agendado; sem data, o conselho começa em andamento.
+    dataRealizacao?: string;
+  }) => Promise<void>;
 }
 
 export function CriarConselho({
@@ -23,6 +41,14 @@ export function CriarConselho({
   const [fTurmas, setFTurmas] = useState<TurmaRef[]>([]);
   const [fTurmaInput, setFTurmaInput] = useState("");
   const [fTurmaOpen, setFTurmaOpen] = useState(false);
+  const [fPartBusca, setFPartBusca] = useState("");
+  const [fPartOpen, setFPartOpen] = useState(false);
+  const [fParticipantesExtras, setFParticipantesExtras] = useState<ServidorRef[]>([]);
+  const [fLocal, setFLocal] = useState<LocalConselho>(localVazio);
+  const [fTipo, setFTipo] = useState<1 | 2>(1);
+  const [fQuando, setFQuando] = useState<"agora" | "agendar">("agora");
+  const [fData, setFData] = useState("");
+  const [fHora, setFHora] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -45,6 +71,33 @@ export function CriarConselho({
 
   const turmaIds = fTurmas.map((t) => t.id);
   const coordenadores = coordenadoresDasTurmas(turmaIds, refs);
+  const coordenadorIds = new Set(coordenadores.map((c) => c.id));
+
+  // Participantes convocados: coordenadores das turmas selecionadas + servidores adicionados manualmente.
+  const participantes = [
+    ...coordenadores,
+    ...fParticipantesExtras.filter((s) => !coordenadorIds.has(s.id)),
+  ];
+
+  const servidoresSugeridos = refs.servidores.filter(
+    (s) =>
+      !participantes.some((p) => p.id === s.id) &&
+      s.nome.toLowerCase().includes(fPartBusca.toLowerCase())
+  );
+
+  const addParticipante = (servidor: ServidorRef) => {
+    if (participantes.some((p) => p.id === servidor.id)) return;
+    setFParticipantesExtras((prev) => [...prev, servidor]);
+    setFPartBusca("");
+    setFPartOpen(false);
+  };
+
+  const removeParticipante = (id: number) =>
+    setFParticipantesExtras((prev) => prev.filter((p) => p.id !== id));
+
+  // O conselho final pode começar agora ou ser agendado; o intermediário começa ao ser criado.
+  const agendando = fTipo === 2 && fQuando === "agendar";
+  const faltaData = agendando && (!fData || !fHora);
 
   const handleConfirm = async () => {
     setSaving(true);
@@ -53,10 +106,20 @@ export function CriarConselho({
       await onConfirm({
         nome: fNome.trim(),
         turmaIds,
-        servidorIds: coordenadores.map((c) => c.id),
+        servidorIds: participantes.map((p) => p.id),
+        local: localParaPayload(fLocal),
+        tipo: fTipo,
+        dataRealizacao: agendando ? toDataRealizacao(fData, fHora) : undefined,
       });
       setFNome("");
+      setFLocal(localVazio());
+      setFTipo(1);
+      setFQuando("agora");
+      setFData("");
+      setFHora("");
       setFTurmas([]);
+      setFParticipantesExtras([]);
+      setFPartBusca("");
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao criar o conselho.");
@@ -73,7 +136,7 @@ export function CriarConselho({
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <div
         className="relative z-10 w-full flex flex-col bg-card rounded-2xl shadow-2xl"
-        style={{ maxWidth: "520px" }}
+        style={{ maxWidth: "560px", maxHeight: "92vh" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -106,21 +169,115 @@ export function CriarConselho({
         </div>
 
         {/* Body */}
-        <div className="px-6 py-5 space-y-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 min-h-0">
+          {/* Campo: Etapa do conselho */}
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1.5">
+              Etapa do conselho <span className="text-red-500">*</span>
+            </label>
+            <div role="radiogroup" aria-label="Etapa do conselho" className="grid grid-cols-2 gap-2">
+              {([
+                { valor: 1, rotulo: "Intermediário", descricao: "Acompanhamento no meio do período; o final é agendado depois.", Icone: Layers },
+                { valor: 2, rotulo: "Somente Final", descricao: "Para cursos que fazem apenas o conselho final.", Icone: Flag },
+              ] as const).map(({ valor, rotulo, descricao, Icone }) => {
+                const ativo = fTipo === valor;
+                return (
+                  <button
+                    key={valor}
+                    type="button"
+                    role="radio"
+                    aria-checked={ativo}
+                    onClick={() => setFTipo(valor)}
+                    className={`flex items-start gap-2.5 text-left px-3 py-2.5 rounded-xl border-2 transition-all ${
+                      ativo ? "border-primary bg-[#f0f9f4]" : "border-border hover:border-primary/40 bg-card"
+                    }`}
+                  >
+                    <Icone size={16} className={`mt-0.5 shrink-0 ${ativo ? "text-primary" : "text-muted-foreground"}`} />
+                    <span>
+                      <span className={`block text-xs font-bold ${ativo ? "text-primary" : "text-foreground"}`}>{rotulo}</span>
+                      <span className="block text-[11px] text-muted-foreground leading-snug mt-0.5">{descricao}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Realização do conselho final: agora ou em data marcada */}
+          {fTipo === 2 && (
+            <div className="space-y-3">
+              <div role="radiogroup" aria-label="Realização" className="grid grid-cols-2 gap-2">
+                {([
+                  { valor: "agora", rotulo: "Iniciar agora", Icone: Play },
+                  { valor: "agendar", rotulo: "Agendar data", Icone: CalendarDays },
+                ] as const).map(({ valor, rotulo, Icone }) => {
+                  const ativo = fQuando === valor;
+                  return (
+                    <button
+                      key={valor}
+                      type="button"
+                      role="radio"
+                      aria-checked={ativo}
+                      onClick={() => setFQuando(valor)}
+                      className={`flex items-center justify-center gap-2 px-3 py-2 rounded-xl border-2 text-xs font-bold transition-all ${
+                        ativo ? "border-primary bg-[#f0f9f4] text-primary" : "border-border text-foreground hover:border-primary/40"
+                      }`}
+                    >
+                      <Icone size={13} />
+                      {rotulo}
+                    </button>
+                  );
+                })}
+              </div>
+              {agendando && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-foreground mb-1.5">
+                      Data <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <CalendarDays size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <input
+                        type="date"
+                        value={fData}
+                        onChange={(e) => setFData(e.target.value)}
+                        className="w-full text-sm pl-9 pr-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 text-foreground transition-all"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-foreground mb-1.5">
+                      Horário <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Clock size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <input
+                        type="time"
+                        value={fHora}
+                        onChange={(e) => setFHora(e.target.value)}
+                        className="w-full text-sm pl-9 pr-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 text-foreground transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Campo: Nome de Identificação */}
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1">
               Nome de Identificação <span className="text-red-500">*</span>
             </label>
             <p className="text-xs text-muted-foreground mb-1.5">
-              Use um nome fácil para identificar este conselho depois, ex:
-              "Intermediário TDS 2026.1"
+              Use um nome fácil para identificar este conselho depois, ex:{" "}
+              {fTipo === 2 ? '"Final TDS 2026.1"' : '"Intermediário TDS 2026.1"'}
             </p>
             <input
               type="text"
               value={fNome}
               onChange={(e) => setFNome(e.target.value)}
-              placeholder="Ex: Conselho Intermediário — TDS 2026.1"
+              placeholder={fTipo === 2 ? "Ex: Conselho Final — TDS 2026.1" : "Ex: Conselho Intermediário — TDS 2026.1"}
               className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
             />
           </div>
@@ -166,20 +323,28 @@ export function CriarConselho({
                   setFTurmaOpen(true);
                 }}
                 onFocus={() => setFTurmaOpen(true)}
+                onBlur={() => setTimeout(() => setFTurmaOpen(false), 150)}
                 placeholder={fTurmas.length === 0 ? "Buscar turma..." : ""}
                 className="flex-1 min-w-25 text-sm bg-transparent outline-none placeholder:text-muted-foreground"
               />
             </div>
             {fTurmaOpen && turmasSugeridas.length > 0 && (
-              <div className="mt-1 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-10 relative">
+              <div
+                className="mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 relative max-h-52 overflow-y-auto"
+                style={{
+                  boxShadow:
+                    "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
+                }}
+              >
                 {turmasSugeridas.slice(0, 6).map((t) => (
                   <button
                     key={t.id}
+                    type="button"
                     onMouseDown={(e) => {
                       e.preventDefault();
                       addTurma(t);
                     }}
-                    className="w-full text-left px-3 py-2 text-sm hover:bg-[#f7f8fa] transition-colors border-b border-border last:border-0 flex items-center gap-2"
+                    className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center gap-2"
                   >
                     <Tag size={11} className="text-muted-foreground shrink-0" />
                     {t.nome}
@@ -189,35 +354,117 @@ export function CriarConselho({
             )}
           </div>
 
-          {/* Coordenadores Convocados */}
-          {coordenadores.length > 0 && (
-            <div className="rounded-xl border border-[#d1fae5] bg-[#f0fdf4] px-4 py-3.5 space-y-2.5">
-              <div className="flex items-center gap-2 mb-1">
-                <UserCheck size={13} style={{ color: "var(--primary)" }} />
+          {/* Local da Reunião */}
+          <LocalConselhoCampos valor={fLocal} onChange={setFLocal} />
+
+          {/* Participantes Convocados */}
+          <div className="rounded-xl border border-border overflow-hidden">
+            <div
+              className="px-4 py-3 border-b border-border flex items-center justify-between"
+              style={{ background: "#f7f8fa" }}
+            >
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-1 h-4 rounded-full shrink-0"
+                  style={{ background: "var(--primary)" }}
+                />
                 <span className="text-xs font-bold text-foreground">
-                  Coordenador(es) de Curso Convocados
+                  Participantes Convocados
                 </span>
               </div>
-              {coordenadores.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between bg-white rounded-lg border border-[#bbf7d0] px-3 py-2.5"
-                >
-                  <p className="text-xs font-bold text-foreground">{c.nome}</p>
-                  <span
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+              <span
+                className="text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center"
+                style={{
+                  background: "var(--primary)",
+                  color: "white",
+                }}
+              >
+                {participantes.length}
+              </span>
+            </div>
+            <div className="px-4 py-3 space-y-3 bg-card">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Os coordenadores das turmas selecionadas são incluídos automaticamente. Adicione os demais servidores
+                que participarão da reunião para registrar presença e habilitar a assinatura da ata.
+              </p>
+              <div className="relative">
+                <UserCheck
+                  size={13}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  type="text"
+                  value={fPartBusca}
+                  onChange={(e) => {
+                    setFPartBusca(e.target.value);
+                    setFPartOpen(true);
+                  }}
+                  onFocus={() => setFPartOpen(true)}
+                  onBlur={() => setTimeout(() => setFPartOpen(false), 150)}
+                  placeholder="Buscar servidor por nome..."
+                  className="w-full text-sm pl-9 pr-3 py-2 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
+                />
+                {fPartOpen && servidoresSugeridos.length > 0 && (
+                  <div
+                    className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 max-h-52 overflow-y-auto"
                     style={{
-                      background: "#dcfce7",
-                      color: "#15803d",
-                      border: "1px solid #86efac",
+                      boxShadow:
+                        "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                     }}
                   >
-                    Convocado
-                  </span>
-                </div>
-              ))}
+                    {servidoresSugeridos.slice(0, 5).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          addParticipante(s);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] flex items-center gap-2 transition-colors"
+                      >
+                        <UserCheck size={11} className="text-muted-foreground shrink-0" />
+                        {s.nome}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="min-h-12 flex flex-wrap gap-1.5 p-3 rounded-lg border border-border bg-[#f7f8fa]">
+                {participantes.map((p) => {
+                  const isCoord = coordenadorIds.has(p.id);
+                  return (
+                    <span
+                      key={p.id}
+                      className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border"
+                      style={{
+                        background: "var(--secondary)",
+                        color: "var(--primary)",
+                        borderColor: "var(--accent)",
+                      }}
+                    >
+                      {p.nome}
+                      {isCoord ? (
+                        <span className="text-[10px] opacity-75">(Coord.)</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => removeParticipante(p.id)}
+                          className="hover:opacity-60 transition-opacity ml-0.5"
+                        >
+                          <X size={10} />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+                {participantes.length === 0 && (
+                  <p className="text-xs text-muted-foreground italic">
+                    Selecione turmas ou adicione servidores participantes.
+                  </p>
+                )}
+              </div>
             </div>
-          )}
+          </div>
 
           {error && <p className="text-xs font-semibold text-red-600">{error}</p>}
         </div>
@@ -234,7 +481,8 @@ export function CriarConselho({
             Cancelar
           </button>
           <button
-            disabled={!fNome.trim() || fTurmas.length === 0 || saving}
+            disabled={!fNome.trim() || fTurmas.length === 0 || faltaData || erroDoLocal(fLocal) !== null || saving}
+            title={erroDoLocal(fLocal) ?? undefined}
             onClick={handleConfirm}
             className="flex-1 py-2.5 text-sm font-bold rounded-xl text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
             style={{
@@ -243,7 +491,9 @@ export function CriarConselho({
               boxShadow: "0 4px 12px rgba(15,74,35,0.25)",
             }}
           >
-            {saving ? "Criando..." : "Criar e visualizar conselho"}
+            {saving
+              ? agendando ? "Agendando..." : "Criando..."
+              : agendando ? "Agendar e convocar participantes" : "Criar e visualizar conselho"}
           </button>
         </div>
       </div>

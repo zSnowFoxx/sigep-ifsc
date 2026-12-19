@@ -1,8 +1,54 @@
 const { isPresent, isNonEmptyString, isValidDate, isIntegerList, buildValidators } = require('./rules');
 
-const FIELDS = ['nome', 'tipo', 'status', 'conselhoOrigemId', 'dataRealizacao', 'turmaIds', 'servidores'];
+const FIELDS = [
+  'nome',
+  'tipo',
+  'status',
+  'conselhoOrigemId',
+  'dataRealizacao',
+  'modalidade',
+  'local',
+  'linkReuniao',
+  'turmaIds',
+  'servidores'
+];
 const TIPOS = [1, 2];
 const STATUS = ['agendado', 'em_andamento', 'encerrado'];
+const MODALIDADES = ['presencial', 'remoto', 'hibrido'];
+
+const preenchido = (valor) => typeof valor === 'string' && valor.trim().length > 0;
+
+// Só http(s): o link vai para e-mails e para a tela, e outro esquema (javascript:) seria perigoso.
+function isLinkValido(valor) {
+  if (typeof valor !== 'string' || valor.length > 500) return false;
+  try {
+    const url = new URL(valor.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+// Local da reunião: presencial exige o local; remoto exige o link da sala virtual; híbrido, os dois.
+function errosDoLocal({ modalidade, local, linkReuniao }) {
+  const errors = [];
+  if (isPresent(modalidade) && !MODALIDADES.includes(modalidade)) {
+    errors.push(`modalidade deve ser um destes valores: ${MODALIDADES.join(', ')}`);
+  }
+  if (isPresent(local) && (typeof local !== 'string' || local.length > 255)) {
+    errors.push('local deve ser um texto de no máximo 255 caracteres');
+  }
+  if (isPresent(linkReuniao) && linkReuniao !== '' && !isLinkValido(linkReuniao)) {
+    errors.push('linkReuniao deve ser um endereço http(s) válido, com no máximo 500 caracteres');
+  }
+  if ((modalidade === 'presencial' || modalidade === 'hibrido') && !preenchido(local)) {
+    errors.push('Informe o local da reunião presencial (ex.: sala, bloco)');
+  }
+  if ((modalidade === 'remoto' || modalidade === 'hibrido') && !preenchido(linkReuniao)) {
+    errors.push('Informe o link da sala virtual da reunião remota');
+  }
+  return errors;
+}
 
 function isServidorList(value) {
   return (
@@ -42,6 +88,8 @@ function collectErrors(body, isCreate) {
   if (servidores !== undefined && !isServidorList(servidores)) {
     errors.push('servidores deve ser uma lista de { usuarioId: número, presente?: boolean }');
   }
+
+  errors.push(...errosDoLocal(body));
 
   return errors;
 }

@@ -9,17 +9,24 @@ import {
 
 import type { TabDef, TabId } from "../../../types/conselho";
 import { formatData, formatHora } from "../../../services/conselhoService";
+import { LocalReuniaoInfo } from "../LocalReuniaoInfo";
+import type { ModalidadeConselho } from "../../../types/conselho";
 
 interface ConselhoHeaderProps {
   onBack?: () => void;
   onSalvar: () => void;
   // Ausente sem conselhos.gerenciar: o botão de encerrar some.
   onEncerrar?: () => void;
+  // Ausente sem importacao.executar: o botão de importar planilha some.
+  onImportar?: () => void;
   salvando: boolean;
   isInter: boolean;
   titulo: string;
   dataRealizacao: string | null;
   coordenadores: string[];
+  modalidade?: ModalidadeConselho | null;
+  local?: string | null;
+  linkReuniao?: string | null;
   savedCount: number;
   totalAlunos: number;
   presentCount: number;
@@ -34,11 +41,15 @@ export default function ConselhoHeader({
   onBack,
   onSalvar,
   onEncerrar,
+  onImportar,
   salvando,
   isInter,
   titulo,
   dataRealizacao,
   coordenadores,
+  modalidade,
+  local,
+  linkReuniao,
   savedCount,
   totalAlunos,
   presentCount,
@@ -82,22 +93,34 @@ export default function ConselhoHeader({
             {isInter ? (
               <>
                 {/* Importar Planilha — outline */}
-                <button
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98]"
-                  style={{
-                    borderColor: "var(--primary)",
-                    color: "var(--primary)",
-                  }}
-                >
-                  <Download size={14} />
-                  Importar Planilha
-                </button>
-                {/* Salvar alterações — solid green */}
+                {onImportar && (
+                  <button
+                    type="button"
+                    onClick={onImportar}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98]"
+                    style={{
+                      borderColor: "var(--primary)",
+                      color: "var(--primary)",
+                    }}
+                  >
+                    <Download size={14} />
+                    Importar Planilha
+                  </button>
+                )}
+                {/* Salvar alterações — outline se houver botão de encerrar */}
                 <button
                   onClick={onSalvar}
                   disabled={salvando}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
-                  style={{ background: "var(--primary)" }}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 ${
+                    onEncerrar
+                      ? "border-2 hover:bg-[#e8f0eb]"
+                      : "text-white shadow-sm hover:opacity-90"
+                  }`}
+                  style={
+                    onEncerrar
+                      ? { borderColor: "var(--primary)", color: "var(--primary)" }
+                      : { background: "var(--primary)" }
+                  }
                 >
                   <svg
                     width="14"
@@ -113,6 +136,26 @@ export default function ConselhoHeader({
                   </svg>
                   {salvando ? "Salvando..." : "Salvar alterações"}
                 </button>
+                {onEncerrar && (
+                  <button
+                    onClick={onEncerrar}
+                    disabled={salvando}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
+                    style={{ background: "var(--primary)" }}
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    Encerrar Conselho e Emitir Ata
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -211,6 +254,10 @@ export default function ConselhoHeader({
                     {coordenadores.join(", ") || "—"}
                   </span>
                 </span>
+                <span className="flex items-center gap-1.5 text-xs text-white/85">
+                  <Users size={13} className="shrink-0 text-white/70" />
+                  {presentCount} de {totalParticipantes} participantes presentes
+                </span>
               </>
             ) : (
               <>
@@ -230,6 +277,7 @@ export default function ConselhoHeader({
                 </span>
               </>
             )}
+            <LocalReuniaoInfo modalidade={modalidade} local={local} linkReuniao={linkReuniao} tema="escuro" />
           </div>
         </div>
 

@@ -1,21 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Conselho, ConselhoMode, ReuniaoBrief } from "../types/conselho";
+import { Calendar, Users, X, CheckCircle2, Circle } from "lucide-react";
+import type { Conselho, ConselhoMode, ReuniaoBrief, ReuniaoRealizada } from "../types/conselho";
 import {
   conselhosService,
   fetchConselhoRefs,
+  formatData,
+  formatHora,
   toReuniaoAberta,
   toReuniaoRealizada,
   type ConselhoRefs,
 } from "../services/conselhoService";
+import { getSessionSiape } from "../services/authService";
 import { normalizar } from "../utils/busca";
 import { CriarConselho } from "../components/Conselho/Modals/CriarConselho";
 import { AgendarConselho } from "../components/Conselho/Modals/AgendarConselho";
+import type { localParaPayload } from "../utils/localConselho";
+
+type LocalPayload = ReturnType<typeof localParaPayload>;
+import { ModalAssinarAta } from "../components/Conselho/Modals/ModalAssinarAta";
 
 import { ListaHeader } from "../components/Conselho/Lista/ListaHeader";
 import { ListaFiltros } from "../components/Conselho/Lista/ListaFiltros";
 import { ListaAbas } from "../components/Conselho/Lista/ListaAbas";
 import { ListaAtivos } from "../components/Conselho/Lista/ListaAtivos";
 import { ListaHistorico } from "../components/Conselho/Lista/ListaHistorico";
+import { StatusBanner } from "../components/ui/StatusBanner";
 
 interface PropsConselhosLista {
   onEnterConselho: (tipo: ConselhoMode, conselhoId: number) => void;
@@ -37,6 +46,8 @@ export default function ConselhosLista({
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [agendarFinalFor, setAgendarFinalFor] = useState<Conselho | null>(null);
+  const [assinarAtaFor, setAssinarAtaFor] = useState<ReuniaoRealizada | null>(null);
+  const [detalheConselho, setDetalheConselho] = useState<Conselho | null>(null);
 
   const [conselhos, setConselhos] = useState<Conselho[]>([]);
   const [refs, setRefs] = useState<ConselhoRefs>(semRefs);
@@ -67,15 +78,27 @@ export default function ConselhosLista({
     nome: string;
     turmaIds: number[];
     servidorIds: number[];
+    local: LocalPayload;
+    tipo: 1 | 2;
+    dataRealizacao?: string;
   }) => {
+    const agendado = Boolean(dados.dataRealizacao);
     const novo = await conselhosService.create({
       nome: dados.nome,
-      tipo: 1,
-      status: "em_andamento",
+      tipo: dados.tipo,
+      status: agendado ? "agendado" : "em_andamento",
+      // Final iniciado agora: a data de realização é o momento da criação.
+      dataRealizacao: dados.dataRealizacao ?? (dados.tipo === 2 ? new Date().toISOString() : null),
+      ...dados.local,
       turmaIds: dados.turmaIds,
       servidores: dados.servidorIds.map((usuarioId) => ({ usuarioId })),
     });
-    onEnterConselho("intermediario", novo.id);
+    // Agendado volta para a lista; criado em andamento já abre o conselho.
+    if (agendado) {
+      await load();
+      return;
+    }
+    onEnterConselho(dados.tipo === 2 ? "final" : "intermediario", novo.id);
   };
 
   // "Iniciar Conselho" de um final agendado passa a realização para em andamento.
@@ -98,11 +121,13 @@ export default function ConselhosLista({
     turmaIds: number[];
     servidorIds: number[];
     dataRealizacao: string;
+    local: LocalPayload;
   }) => {
     await conselhosService.create({
       nome: dados.nome,
       tipo: 2,
       status: "agendado",
+      ...dados.local,
       conselhoOrigemId: dados.origemId,
       dataRealizacao: dados.dataRealizacao,
       turmaIds: dados.turmaIds,
@@ -170,7 +195,15 @@ export default function ConselhosLista({
 
   const filteredFinais = filteredAbertas.filter((r) => r.etapa === "Final");
 
-  const filteredHistorico = conselhosRealizados.filter(matchesFilter).map(toReuniaoRealizada);
+  const usuarioLogadoId = useMemo(() => {
+    const siape = getSessionSiape();
+    if (!siape) return null;
+    return refs.servidores.find((s) => s.siape === siape)?.id ?? null;
+  }, [refs.servidores]);
+
+  const filteredHistorico = conselhosRealizados
+    .filter(matchesFilter)
+    .map((c) => toReuniaoRealizada(c, usuarioLogadoId));
 
   const handleOpenAgendar = (reuniao: ReuniaoBrief) =>
     setAgendarFinalFor(conselhos.find((c) => c.id === reuniao.id) ?? null);
@@ -182,6 +215,8 @@ export default function ConselhosLista({
     >
       {/* Page Header */}
       <ListaHeader onOpenCriarConselho={podeGerenciar ? () => setDrawerOpen(true) : undefined} />
+
+      {error && <StatusBanner variant="error" message={error} onClose={() => setError("")} />}
 
       {/* Filter Toolbar */}
       <ListaFiltros
@@ -213,10 +248,6 @@ export default function ConselhosLista({
           <p className="text-sm text-muted-foreground text-center py-16">
             Carregando conselhos...
           </p>
-        ) : error ? (
-          <p className="text-sm font-semibold text-red-600 text-center py-16">
-            {error}
-          </p>
         ) : (
           <>
             {/* Tab A: Conselhos Abertos */}
@@ -228,6 +259,9 @@ export default function ConselhosLista({
                 onAgendarFinal={podeGerenciar ? handleOpenAgendar : undefined}
                 podeIniciar={podeGerenciar}
                 onEnterConselho={handleEnter}
+                onVerDetalhes={(id) =>
+                  setDetalheConselho(conselhos.find((c) => c.id === id) ?? null)
+                }
               />
             )}
 
@@ -235,7 +269,13 @@ export default function ConselhosLista({
             {activeTab === "historico" && (
               <ListaHistorico
                 filteredHistorico={filteredHistorico}
-                onOpenCriarConselho={podeGerenciar ? () => setDrawerOpen(true) : undefined}
+                origemIdsComFinal={origemIds}
+                onAgendarFinal={
+                  podeGerenciar
+                    ? (id) => setAgendarFinalFor(conselhos.find((c) => c.id === id) ?? null)
+                    : undefined
+                }
+                onAbrirAssinaturas={(reuniao) => setAssinarAtaFor(reuniao)}
               />
             )}
           </>
@@ -256,6 +296,127 @@ export default function ConselhosLista({
         onClose={() => setAgendarFinalFor(null)}
         onConfirm={handleAgendarFinal}
       />
+
+      {assinarAtaFor && (
+        <ModalAssinarAta
+          key={assinarAtaFor.id}
+          reuniao={assinarAtaFor}
+          onClose={() => setAssinarAtaFor(null)}
+          onAssinado={load}
+        />
+      )}
+
+      {detalheConselho && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setDetalheConselho(null)}
+        >
+          <div
+            className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Conselho {detalheConselho.tipo === 1 ? "Intermediário" : "Final"} ·{" "}
+                  {detalheConselho.status === "em_andamento" ? "Em andamento" : "Agendado"}
+                </p>
+                <h3 className="text-base font-bold text-foreground mt-0.5">
+                  {detalheConselho.nome}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetalheConselho(null)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="px-6 py-5 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+                <span className="flex items-center gap-1.5">
+                  <Calendar size={12} />
+                  {detalheConselho.data_realizacao
+                    ? `${formatData(detalheConselho.data_realizacao)} às ${formatHora(detalheConselho.data_realizacao)}`
+                    : `Criado em ${formatData(detalheConselho.data_criacao)}`}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Users size={12} />
+                  {detalheConselho.servidores.length} servidor(es) convocado(s)
+                </span>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
+                  Turmas vinculadas
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {detalheConselho.turmaIds.map((tid) => (
+                    <span
+                      key={tid}
+                      className="text-xs bg-[#f0f2f5] text-foreground px-2.5 py-1 rounded-md font-medium"
+                    >
+                      {turmasPorId.get(tid)?.nome ?? `Turma ${tid}`}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
+                  Servidores convocados
+                </p>
+                <div className="rounded-xl border border-border divide-y divide-border">
+                  {detalheConselho.servidores.length === 0 ? (
+                    <p className="px-4 py-3 text-xs text-muted-foreground">
+                      Nenhum servidor convocado.
+                    </p>
+                  ) : (
+                    detalheConselho.servidores.map((s) => {
+                      const servidor = refs.servidores.find((u) => u.id === s.usuarioId);
+                      return (
+                        <div
+                          key={s.usuarioId}
+                          className="px-4 py-2.5 flex items-center justify-between text-xs"
+                        >
+                          <span className="font-medium text-foreground">
+                            {servidor?.nome ?? `Servidor ${s.usuarioId}`}
+                          </span>
+                          <span className="flex items-center gap-1 text-muted-foreground">
+                            {s.presente === true ? (
+                              <>
+                                <CheckCircle2 size={12} className="text-emerald-600" />
+                                <span className="text-emerald-700 font-semibold">Presente</span>
+                              </>
+                            ) : s.presente === false ? (
+                              <>
+                                <Circle size={12} className="text-red-400" />
+                                <span className="text-red-600 font-semibold">Ausente</span>
+                              </>
+                            ) : (
+                              <span>A confirmar</span>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="px-6 py-3.5 border-t border-border bg-[#fafbfc] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetalheConselho(null)}
+                className="px-4 py-2 text-xs font-semibold rounded-xl border border-border text-foreground hover:bg-muted transition-colors"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

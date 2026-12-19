@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { ConselhoMode, ReuniaoBrief, ReuniaoAberta } from "../../../types/conselho";
 import { etapaColors } from "../../../data/conselhoData";
+import { LocalReuniaoInfo } from "../LocalReuniaoInfo";
 
 interface ListaAtivosProps {
   filterEtapa: string;
@@ -20,6 +21,7 @@ interface ListaAtivosProps {
   onAgendarFinal?: (reuniao: ReuniaoBrief) => void;
   podeIniciar?: boolean;
   onEnterConselho: (tipo: ConselhoMode, conselhoId: number) => void;
+  onVerDetalhes?: (conselhoId: number) => void;
 }
 
 export function ListaAtivos({
@@ -29,6 +31,7 @@ export function ListaAtivos({
   onAgendarFinal,
   podeIniciar = true,
   onEnterConselho,
+  onVerDetalhes,
 }: ListaAtivosProps) {
   return (
     <div className="space-y-8">
@@ -113,10 +116,13 @@ export function ListaAtivos({
                           ))}
                         </div>
 
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Clock size={11} /> Criado em{" "}
-                          {r.criadoEm ?? r.data}
-                        </span>
+                        <div className="flex items-center gap-4 flex-wrap">
+                          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Clock size={11} /> Criado em{" "}
+                            {r.criadoEm ?? r.data}
+                          </span>
+                          <LocalReuniaoInfo modalidade={r.modalidade} local={r.local} linkReuniao={r.linkReuniao} />
+                        </div>
                       </div>
 
                       <div className="shrink-0 flex items-center gap-2">
@@ -263,6 +269,7 @@ export function ListaAtivos({
                                 </span>
                               </>
                             )}
+                            <LocalReuniaoInfo modalidade={r.modalidade} local={r.local} linkReuniao={r.linkReuniao} />
                           </div>
                         </div>
 
@@ -296,9 +303,15 @@ export function ListaAtivos({
                               Iniciar Conselho
                             </button>
                           )}
-                          <button className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
-                            <FileText size={11} /> Ver detalhes
-                          </button>
+                          {onVerDetalhes && (
+                            <button
+                              type="button"
+                              onClick={() => onVerDetalhes(r.id)}
+                              className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                            >
+                              <FileText size={11} /> Ver detalhes
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

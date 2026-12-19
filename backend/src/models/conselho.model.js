@@ -2,16 +2,50 @@ const pool = require('../config/database');
 const withTransaction = require('../utils/transaction');
 const toDateTime = require('../utils/dateTime');
 const buildSet = require('../utils/buildSet');
+const ataAssinaturaModel = require('./ataAssinatura.model');
 
-const COLUMNS = 'id, nome, tipo, status, conselho_origem_id, data_criacao, data_realizacao';
+const COLUMNS =
+  'id, nome, tipo, status, conselho_origem_id, data_criacao, data_realizacao, modalidade, local, link_reuniao';
 
 const FIELD_MAP = {
   nome: 'nome',
   tipo: 'tipo',
   status: 'status',
   conselhoOrigemId: 'conselho_origem_id',
-  dataRealizacao: 'data_realizacao'
+  dataRealizacao: 'data_realizacao',
+  modalidade: 'modalidade',
+  local: 'local',
+  linkReuniao: 'link_reuniao'
 };
+
+// Colunas do local da reunião (presencial, remoto ou híbrido), criadas em bancos anteriores a
+// elas para que o deploy não dependa de rodar schema.sql manualmente.
+const COLUNAS_LOCAL = [
+  ['modalidade', "ENUM('presencial', 'remoto', 'hibrido') NULL AFTER data_realizacao"],
+  ['local', 'VARCHAR(255) NULL AFTER modalidade'],
+  ['link_reuniao', 'VARCHAR(500) NULL AFTER local']
+];
+
+let colunasProntas = null;
+function garantirColunasLocal() {
+  colunasProntas ??= (async () => {
+    const [rows] = await pool.query(
+      `SELECT COLUMN_NAME AS nome FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'conselhos_lista' AND COLUMN_NAME IN (?)`,
+      [COLUNAS_LOCAL.map(([nome]) => nome)]
+    );
+    const existentes = new Set(rows.map((r) => r.nome));
+    for (const [nome, definicao] of COLUNAS_LOCAL) {
+      if (!existentes.has(nome)) {
+        await pool.query(`ALTER TABLE conselhos_lista ADD COLUMN ${nome} ${definicao}`);
+      }
+    }
+  })().catch((error) => {
+    colunasProntas = null;
+    throw error;
+  });
+  return colunasProntas;
+}
 
 async function attachRelacoes(conselhos) {
   if (conselhos.length === 0) {
@@ -19,12 +53,13 @@ async function attachRelacoes(conselhos) {
   }
 
   const ids = conselhos.map((c) => c.id);
-  const [[turmas], [servidores]] = await Promise.all([
+  const [[turmas], [servidores], assinaturas] = await Promise.all([
     pool.query('SELECT conselho_id, turma_id FROM conselhos_turmas WHERE conselho_id IN (?) ORDER BY turma_id', [ids]),
     pool.query(
       'SELECT conselho_id, usuario_id, presente FROM conselhos_servidores WHERE conselho_id IN (?) ORDER BY usuario_id',
       [ids]
-    )
+    ),
+    ataAssinaturaModel.findByConselhoIds(ids)
   ]);
 
   return conselhos.map((conselho) => ({
@@ -35,6 +70,13 @@ async function attachRelacoes(conselhos) {
       .map((row) => ({
         usuarioId: row.usuario_id,
         presente: row.presente === null ? null : Boolean(row.presente)
+      })),
+    assinaturas: assinaturas
+      .filter((row) => row.conselho_id === conselho.id)
+      .map((row) => ({
+        usuarioId: row.usuario_id,
+        assinadoEm: row.assinado_em,
+        codigoVerificacao: row.codigo_verificacao
       }))
   }));
 }
@@ -96,24 +138,37 @@ async function countAlunosSemParecer(conselhoId) {
 }
 
 async function findAll() {
+  await garantirColunasLocal();
   const [rows] = await pool.query(`SELECT ${COLUMNS} FROM conselhos_lista ORDER BY data_criacao DESC, id DESC`);
   return attachRelacoes(rows);
 }
 
 async function findById(id) {
+  await garantirColunasLocal();
   const [rows] = await pool.query(`SELECT ${COLUMNS} FROM conselhos_lista WHERE id = ?`, [id]);
   const [conselho] = await attachRelacoes(rows);
   return conselho ?? null;
 }
 
 async function create(data) {
-  const { nome, tipo, status, conselhoOrigemId, dataRealizacao, turmaIds, servidores } = data;
+  const { nome, tipo, status, conselhoOrigemId, dataRealizacao, modalidade, local, linkReuniao, turmaIds, servidores } =
+    data;
 
+  await garantirColunasLocal();
   const id = await withTransaction(async (connection) => {
     const [result] = await connection.query(
-      `INSERT INTO conselhos_lista (nome, tipo, status, conselho_origem_id, data_realizacao)
-       VALUES (?, ?, ?, ?, ?)`,
-      [nome, tipo, status ?? 'agendado', conselhoOrigemId ?? null, toDateTime(dataRealizacao) ?? null]
+      `INSERT INTO conselhos_lista (nome, tipo, status, conselho_origem_id, data_realizacao, modalidade, local, link_reuniao)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        nome,
+        tipo,
+        status ?? 'agendado',
+        conselhoOrigemId ?? null,
+        toDateTime(dataRealizacao) ?? null,
+        modalidade ?? null,
+        local ?? null,
+        linkReuniao ?? null
+      ]
     );
 
     await setTurmas(connection, result.insertId, turmaIds ?? []);
@@ -130,6 +185,7 @@ async function update(id, data) {
     dataRealizacao: toDateTime
   });
 
+  await garantirColunasLocal();
   await withTransaction(async (connection) => {
     if (columns.length > 0) {
       await connection.query(`UPDATE conselhos_lista SET ${columns.join(', ')} WHERE id = ?`, [...values, id]);
