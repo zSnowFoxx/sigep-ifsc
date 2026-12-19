@@ -245,7 +245,7 @@ npm start
 ```
 Para reiniciar o servidor automaticamente a cada alteração, use `npx nodemon src/server.js`. Os testes automatizados do backend rodam com `npm test`.
 
-A consulta ao SIGAA no autocadastro ainda é simulada por um servidor de exemplo. Para usá-la em desenvolvimento, rode em outro terminal `cd sigep-ifsc/tests/server`, `npm install` e `npm start` (porta 3002). No build de produção, o botão do SIGAA só aparece se `VITE_SIGAA_URL` estiver definida; sem ela, o cadastro é preenchido manualmente.
+A consulta ao SIGAA no autocadastro ainda é simulada por um servidor de exemplo. Para usá-la em desenvolvimento, rode em outro terminal `cd sigep-ifsc/tests/server`, `npm install` e `npm start` (porta 3002). O frontend usa `VITE_BACKEND_URL` como endereço da API; sem ela, usa `http://localhost:3001/api` em desenvolvimento e `https://sigep-ifsc.vercel.app/api` no build de produção (`frontend/src/app/data/apiData.ts`). Lembre que `APP_URL`, no backend, é o endereço do frontend, e não o da API. No build de produção, o botão do SIGAA só aparece se `VITE_SIGAA_URL` estiver definida; sem ela, o cadastro é preenchido manualmente.
 
 
 4. **Iniciar a Aplicação (Frontend):**
