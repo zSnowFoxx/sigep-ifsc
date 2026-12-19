@@ -130,7 +130,7 @@ const ata = asyncHandler(async (req, res) => {
 
   // Gera o PDF antes de definir os cabeçalhos: se a geração falhar, o errorHandler responde
   // com JSON de erro, e não um "PDF" com conteúdo inválido.
-  const documento = gerar(dados);
+  const documento = gerarAtaPdf(dados);
 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="ata-conselho-${conselho.id}.pdf"`);

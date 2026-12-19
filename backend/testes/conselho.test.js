@@ -30,7 +30,27 @@ stub('models/ata.model.js', {
   congelarAta: async (conselho, opts) => {
     congelados.push({ id: conselho.id, responsavelId: opts?.responsavelId ?? null });
     return { conselho, hashDocumento: 'hash-teste' };
-  }
+  },
+  // Dados mínimos de uma ata congelada, para a rota de emissão gerar o PDF de verdade.
+  obterDadosAtaParaEmissao: async (conselho) => ({
+    conselho: { ...conselho, nome: 'Conselho Final TDS', turmaIds: [1], servidores: [{ usuarioId: 10, presente: true }] },
+    registro: {},
+    encaminhamentos: [],
+    numeroAta: 1,
+    campus: null,
+    turmas: new Map([[1, { id: 1, nome: 'TDS 2026.1' }]]),
+    servidores: new Map([[10, { id: 10, siape: '1001', nome: 'Profa. Ana', cargo: 'Professor' }]]),
+    alunos: new Map(),
+    demandas: [],
+    deliberacoes: [],
+    retificacoes: [],
+    abonos: [],
+    coordenacao: [],
+    matriculados: new Map([[1, 0]]),
+    riscosPorTurma: new Map([[1, []]]),
+    assinaturas: [],
+    hashDocumento: 'a'.repeat(64)
+  })
 });
 stub('utils/notificacoes.js', {
   notificarConselhoCriado: async () => {},
@@ -109,4 +129,29 @@ test('validação do local: presencial exige local, remoto exige link http(s)', 
   assert.ok((await erro({ modalidade: 'hibrido', local: 'Sala 1' })).some((e) => e.includes('link')));
   assert.ok((await erro({ modalidade: 'remoto', linkReuniao: 'javascript:alert(1)' })).some((e) => e.includes('http')));
   assert.ok((await erro({ modalidade: 'virtual' })).some((e) => e.includes('modalidade')));
+});
+
+test('emissão da ata: conselho encerrado gera PDF; aberto responde 409', async () => {
+  const { PassThrough } = require('node:stream');
+
+  const emitir = (id) =>
+    new Promise((resolve) => {
+      const res = new PassThrough();
+      const cabecalhos = {};
+      const partes = [];
+      res.setHeader = (nome, valor) => {
+        cabecalhos[nome] = valor;
+      };
+      res.on('data', (parte) => partes.push(parte));
+      res.on('end', () => resolve({ erro: null, cabecalhos, corpo: Buffer.concat(partes) }));
+      controller.ata({ params: { id }, query: {}, user: { id: 10 } }, res, (erro) => resolve({ erro }));
+    });
+
+  const ok = await emitir(2);
+  assert.equal(ok.erro, null);
+  assert.equal(ok.cabecalhos['Content-Type'], 'application/pdf');
+  assert.equal(ok.corpo.subarray(0, 5).toString(), '%PDF-');
+
+  const aberto = await emitir(1);
+  assert.equal(aberto.erro?.statusCode, 409);
 });
