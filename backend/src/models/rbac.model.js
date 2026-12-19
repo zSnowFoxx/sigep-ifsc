@@ -1,6 +1,6 @@
 const pool = require('../config/database');
 const withTransaction = require('../utils/transaction');
-const { CHAVES, SENSIVEIS, PADRAO, CONCESSOES } = require('../utils/rbac');
+const { CHAVES, SENSIVEIS, PADRAO, CONCESSOES, permitidaNoPerfil } = require('../utils/rbac');
 
 // A tabela também está em tests/database/schema.sql. É criada (e recebe a matriz inicial) na
 // primeira chamada, para o deploy não depender de rodar o script antes.
@@ -60,22 +60,28 @@ async function aplicarPermissoesNovas() {
 async function findPermissoesDoUsuario(usuarioId) {
   await garantirTabela();
   const [rows] = await pool.query(
-    `SELECT pp.permissao
+    `SELECT pp.permissao, p.nome AS perfil
      FROM usuarios u
+     JOIN perfis p ON p.id = u.perfil_id
      JOIN perfis_permissoes pp ON pp.perfil_id = u.perfil_id
      WHERE u.id = ?`,
     [usuarioId]
   );
-  return rows.map((r) => r.permissao).filter((chave) => CHAVES.has(chave));
+  // Permissões sigilosas gravadas para um perfil que não pode tê-las são ignoradas.
+  return rows.map((r) => r.permissao).filter((chave, i) => CHAVES.has(chave) && permitidaNoPerfil(chave, rows[i].perfil));
 }
 
 // Matriz completa: { perfilId: [chaves] }.
 async function findMatriz() {
   await garantirTabela();
-  const [rows] = await pool.query('SELECT perfil_id, permissao FROM perfis_permissoes ORDER BY perfil_id, permissao');
+  const [rows] = await pool.query(
+    `SELECT pp.perfil_id, pp.permissao, p.nome AS perfil
+     FROM perfis_permissoes pp JOIN perfis p ON p.id = pp.perfil_id
+     ORDER BY pp.perfil_id, pp.permissao`
+  );
   const matriz = {};
   for (const r of rows) {
-    if (!CHAVES.has(r.permissao)) continue;
+    if (!CHAVES.has(r.permissao) || !permitidaNoPerfil(r.permissao, r.perfil)) continue;
     (matriz[r.perfil_id] ??= []).push(r.permissao);
   }
   return matriz;

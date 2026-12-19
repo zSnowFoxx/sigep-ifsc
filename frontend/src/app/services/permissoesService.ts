@@ -5,6 +5,8 @@ export interface PermissaoCatalogo {
   modulo: string;
   descricao: string;
   sensivel: boolean;
+  // Permissão de conteúdo sigiloso: só estes perfis (por nome) podem recebê-la.
+  somentePerfis: string[] | null;
 }
 
 export interface PerfilPermissoes {

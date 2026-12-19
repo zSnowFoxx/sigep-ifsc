@@ -207,7 +207,7 @@ export default function PerfisPermissoes({ onSalvo }: PerfisPermissoesProps) {
                       modulo={modulo}
                       itens={itens}
                       colunas={perfis.length}
-                      perfis={perfis.map((p) => p.id)}
+                      perfis={perfis.map((p) => ({ id: p.id, nome: p.nome }))}
                       rascunho={rascunho}
                       desabilitado={salvando}
                       onAlternar={alternar}
@@ -227,7 +227,7 @@ interface ModuloLinhasProps {
   modulo: string;
   itens: PermissaoCatalogo[];
   colunas: number;
-  perfis: number[];
+  perfis: { id: number; nome: string }[];
   rascunho: Record<number, Set<string>>;
   desabilitado: boolean;
   onAlternar: (perfilId: number, chave: string) => void;
@@ -246,6 +246,11 @@ function ModuloLinhas({ modulo, itens, colunas, perfis, rascunho, desabilitado, 
           <td className="px-4 py-2.5">
             <p className="text-xs text-foreground">
               {item.descricao}
+              {item.somentePerfis && (
+                <span className="ml-2 inline-block px-1.5 py-0.5 rounded-md bg-red-50 border border-red-200 text-[10px] font-semibold text-red-700">
+                  sigiloso · só {item.somentePerfis.join(", ")}
+                </span>
+              )}
               {item.sensivel && (
                 <span className="ml-2 inline-block px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-700">
                   sensível
@@ -254,18 +259,22 @@ function ModuloLinhas({ modulo, itens, colunas, perfis, rascunho, desabilitado, 
             </p>
             <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{item.chave}</p>
           </td>
-          {perfis.map((perfilId) => (
-            <td key={perfilId} className="px-3 py-2.5 text-center">
-              <input
-                type="checkbox"
-                aria-label={`${item.descricao}`}
-                checked={rascunho[perfilId]?.has(item.chave) ?? false}
-                disabled={desabilitado}
-                onChange={() => onAlternar(perfilId, item.chave)}
-                className="w-4 h-4 cursor-pointer accent-[var(--primary)]"
-              />
-            </td>
-          ))}
+          {perfis.map(({ id: perfilId, nome }) => {
+            const bloqueada = item.somentePerfis !== null && !item.somentePerfis.includes(nome);
+            return (
+              <td key={perfilId} className="px-3 py-2.5 text-center">
+                <input
+                  type="checkbox"
+                  aria-label={`${item.descricao}`}
+                  title={bloqueada ? `Conteúdo sigiloso: restrito a ${item.somentePerfis?.join(", ")}` : undefined}
+                  checked={!bloqueada && (rascunho[perfilId]?.has(item.chave) ?? false)}
+                  disabled={desabilitado || bloqueada}
+                  onChange={() => onAlternar(perfilId, item.chave)}
+                  className="w-4 h-4 cursor-pointer accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                />
+              </td>
+            );
+          })}
         </tr>
       ))}
     </>

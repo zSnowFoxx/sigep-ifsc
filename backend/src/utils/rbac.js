@@ -4,6 +4,9 @@
 //
 // `sensivel`: permissão que dá acesso administrativo ou a dados sigilosos. Um perfil com qualquer
 // permissão sensível não aparece no autocadastro: a conta é criada por quem gerencia usuários.
+// `somentePerfis`: dá acesso a conteúdo sigiloso e só pode ser concedida a esses perfis (por nome);
+// a API recusa concedê-la a outro perfil e a ignora se estiver gravada para ele.
+const EQUIPE_PEDAGOGICA = 'Equipe Pedagógica/NAE';
 const PERMISSOES = [
   { chave: 'dashboard.ver', modulo: 'Dashboard', descricao: 'Ver o painel de risco acadêmico' },
 
@@ -28,12 +31,19 @@ const PERMISSOES = [
     descricao: 'Criar, agendar, iniciar, encerrar, editar e excluir conselhos'
   },
 
-  { chave: 'atendimentos.ver', modulo: 'Atendimentos (NAE)', descricao: 'Ver atendimentos individuais', sensivel: true },
+  {
+    chave: 'atendimentos.ver',
+    modulo: 'Atendimentos (NAE)',
+    descricao: 'Ver atendimentos individuais e o relato sigiloso',
+    sensivel: true,
+    somentePerfis: [EQUIPE_PEDAGOGICA]
+  },
   {
     chave: 'atendimentos.registrar',
     modulo: 'Atendimentos (NAE)',
     descricao: 'Registrar, editar e excluir atendimentos',
-    sensivel: true
+    sensivel: true,
+    somentePerfis: [EQUIPE_PEDAGOGICA]
   },
 
   {
@@ -82,6 +92,10 @@ const PERMISSOES = [
 ];
 
 const CHAVES = new Set(PERMISSOES.map((p) => p.chave));
+const RESTRICOES = new Map(PERMISSOES.filter((p) => p.somentePerfis).map((p) => [p.chave, p.somentePerfis]));
+
+// A permissão pode ser concedida ao perfil com este nome?
+const permitidaNoPerfil = (chave, nomePerfil) => !RESTRICOES.has(chave) || RESTRICOES.get(chave).includes(nomePerfil);
 const SENSIVEIS = new Set(PERMISSOES.filter((p) => p.sensivel).map((p) => p.chave));
 
 const BASE = [
@@ -126,10 +140,14 @@ const PADRAO = {
 // uma, os perfis indicados recebem a permissão uma única vez (o id fica registrado em
 // perfis_permissoes_aplicadas); depois vale o que estiver na tela "Perfis e Permissões", e
 // retirar a permissão não faz ela voltar. Os ids não mudam depois de publicados.
+// Tabelas com conteúdo sigiloso e a permissão que dá acesso a ele. Quem não a tem não vê os dados
+// desses registros em nenhum outro lugar (ex.: o log de auditoria mostra o evento, sem o conteúdo).
+const TABELAS_SIGILOSAS = { atendimentos: 'atendimentos.ver' };
+
 const CONCESSOES = [
   { id: 'conselhos.ver_todos', chave: 'conselhos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
   { id: 'encaminhamentos.ver_todos', chave: 'encaminhamentos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
   { id: 'permissoes.gerenciar:equipe', chave: 'permissoes.gerenciar', perfis: ['Equipe Pedagógica/NAE'] }
 ];
 
-module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, CONCESSOES };
+module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, CONCESSOES, TABELAS_SIGILOSAS, permitidaNoPerfil };

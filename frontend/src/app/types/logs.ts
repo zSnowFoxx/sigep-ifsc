@@ -14,6 +14,8 @@ export interface LogAuditoria {
   data_hora: string;
   endereco_ip: string | null;
   user_agent: string | null;
+  // Registro sigiloso (ex.: atendimento do NAE) que o perfil não pode ver: os dados vêm nulos.
+  sigiloso?: boolean;
 }
 
 export interface PaginaLogs {

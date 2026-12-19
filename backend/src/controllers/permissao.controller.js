@@ -2,7 +2,7 @@ const rbacModel = require('../models/rbac.model');
 const perfilModel = require('../models/perfil.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
-const { PERMISSOES } = require('../utils/rbac');
+const { PERMISSOES, permitidaNoPerfil } = require('../utils/rbac');
 const { registrarLog } = require('../utils/auditoria');
 
 // Catálogo de permissões e a matriz atual de cada perfil.
@@ -11,11 +11,12 @@ const getMatriz = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
-      catalogo: PERMISSOES.map(({ chave, modulo, descricao, sensivel }) => ({
+      catalogo: PERMISSOES.map(({ chave, modulo, descricao, sensivel, somentePerfis }) => ({
         chave,
         modulo,
         descricao,
-        sensivel: Boolean(sensivel)
+        sensivel: Boolean(sensivel),
+        somentePerfis: somentePerfis ?? null
       })),
       perfis: perfis.map((p) => ({ ...p, permissoes: matriz[p.id] ?? [] }))
     }
@@ -32,6 +33,13 @@ const setPermissoesDoPerfil = asyncHandler(async (req, res) => {
 
   const anteriores = await rbacModel.findPermissoesDoPerfil(perfilId);
   const permissoes = [...new Set(req.body.permissoes)].sort();
+  const proibidas = permissoes.filter((chave) => !permitidaNoPerfil(chave, perfil.nome));
+  if (proibidas.length > 0) {
+    throw new ApiError(
+      400,
+      `Permissão de conteúdo sigiloso restrita à Equipe Pedagógica/NAE: ${proibidas.join(', ')}`
+    );
+  }
   try {
     await rbacModel.setPermissoesDoPerfil(perfilId, permissoes);
   } catch (error) {

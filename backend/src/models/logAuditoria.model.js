@@ -19,7 +19,9 @@ function toRegistroId(value) {
 const escapeLike = (texto) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 // Filtros já validados (validators/logAuditoria.validator.js); de/ate são Date.
-function montarWhere({ usuarioId, acao, tabela, registroId, de, ate, busca }) {
+// tabelasOcultas: tabelas sigilosas cujo conteúdo o usuário não pode ver; a busca não olha dentro
+// dos dados delas (senão daria para descobrir o conteúdo testando palavras).
+function montarWhere({ usuarioId, acao, tabela, registroId, de, ate, busca, tabelasOcultas = [] }) {
   const condicoes = [];
   const valores = [];
 
@@ -49,9 +51,12 @@ function montarWhere({ usuarioId, acao, tabela, registroId, de, ate, busca }) {
   }
   if (busca !== undefined) {
     const termo = `%${escapeLike(busca)}%`;
-    condicoes.push(`(u.nome LIKE ? OR u.siape LIKE ? OR l.registro_id LIKE ? OR l.endereco_ip LIKE ?
-      OR CAST(l.dados_anteriores AS CHAR) LIKE ? OR CAST(l.dados_novos AS CHAR) LIKE ?)`);
-    valores.push(termo, termo, termo, termo, termo, termo);
+    const nosDados =
+      tabelasOcultas.length > 0
+        ? '(l.tabela_afetada NOT IN (?) AND (CAST(l.dados_anteriores AS CHAR) LIKE ? OR CAST(l.dados_novos AS CHAR) LIKE ?))'
+        : '(CAST(l.dados_anteriores AS CHAR) LIKE ? OR CAST(l.dados_novos AS CHAR) LIKE ?)';
+    condicoes.push(`(u.nome LIKE ? OR u.siape LIKE ? OR l.registro_id LIKE ? OR l.endereco_ip LIKE ? OR ${nosDados})`);
+    valores.push(termo, termo, termo, termo, ...(tabelasOcultas.length > 0 ? [tabelasOcultas] : []), termo, termo);
   }
 
   return { where: condicoes.length > 0 ? `WHERE ${condicoes.join(' AND ')}` : '', valores };

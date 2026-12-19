@@ -158,6 +158,10 @@ export default function ModalLogDetalhes({ log, onClose }: ModalLogDetalhesProps
                   </div>
                 ))}
             </div>
+          ) : log.sigiloso ? (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg text-center py-3 px-4">
+              Conteúdo sigiloso: os dados deste registro são restritos à Equipe Pedagógica/NAE.
+            </p>
           ) : (
             <p className="text-xs text-muted-foreground text-center py-4">Este evento não guarda dados do registro.</p>
           )}

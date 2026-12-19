@@ -110,3 +110,18 @@ test('concessões batem com o PADRAO; só a Equipe Pedagógica/NAE vê todos os 
   }
   assert.ok(PADRAO['Equipe Pedagógica/NAE'].includes('permissoes.gerenciar'));
 });
+
+test('permissões de atendimento (conteúdo sigiloso) só cabem na Equipe Pedagógica/NAE', () => {
+  const { permitidaNoPerfil } = require('../src/utils/rbac');
+  for (const chave of ['atendimentos.ver', 'atendimentos.registrar']) {
+    assert.equal(permitidaNoPerfil(chave, 'Equipe Pedagógica/NAE'), true);
+    for (const perfil of ['Coordenador de Curso', 'Professor', 'Servidor Geral']) {
+      assert.equal(permitidaNoPerfil(chave, perfil), false, `${chave} em ${perfil}`);
+    }
+  }
+  assert.equal(permitidaNoPerfil('auditoria.ver', 'Coordenador de Curso'), true);
+  // O PADRAO respeita a restrição.
+  for (const [perfil, chaves] of Object.entries(PADRAO)) {
+    assert.ok(chaves.every((c) => permitidaNoPerfil(c, perfil)), perfil);
+  }
+});
