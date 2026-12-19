@@ -8,7 +8,6 @@ import {
   FileSignature,
   Lock,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react";
 import type { AtaAssinaturasStatus, ReuniaoRealizada } from "../../../types/conselho";
@@ -174,17 +173,7 @@ export function ModalAssinarAta({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition-colors"
               >
                 <Download size={12} />
-                Ata (PDF)
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  baixarAta(reuniao.id).catch((err) => setErroAssinar(err.message))
-                }
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition-colors"
-              >
-                <Sparkles size={12} />
-                Ata Moderna
+                Baixar Ata (PDF)
               </button>
             </div>
           </div>
