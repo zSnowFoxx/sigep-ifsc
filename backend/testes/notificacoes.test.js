@@ -50,6 +50,7 @@ stub('middlewares/autorizar.js', {
 
 const {
   emailsDaCoordenacao,
+  notificarConselhoCriado,
   notificarConselhoEncerrado,
   notificarEncaminhamentoCriado,
   notificarAtaTotalmenteAssinada
@@ -146,4 +147,12 @@ test('controller de notificações lista, marca uma como lida e marca todas como
   const todas = await chamar(controller.marcarTodasLidas, { user: { id: 4 } });
   assert.equal(todas.statusCode, 200);
   assert.deepEqual(todasLidas, [4]);
+});
+
+test('conselho criado: coordenação convocada não recebe um segundo e-mail além da convocação', async () => {
+  await notificarConselhoCriado({ id: 3, nome: 'Conselho TDS', tipo: 1, status: 'agendado', servidores: [{ usuarioId: 14 }] });
+  // Notificação no sino continua para todos; o e-mail genérico sai só para quem não foi convocado.
+  assert.deepEqual(criadas.map((n) => n.usuarioId).sort((a, b) => a - b), [4, 14]);
+  assert.equal(emailsEnviados.length, 1);
+  assert.deepEqual(emailsEnviados[0].destinatarios.sort(), ['coordenacao.pedagogica@ifsc.edu.br', 'equipe@ifsc.edu.br']);
 });

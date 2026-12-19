@@ -116,6 +116,23 @@ async function findCoordenacaoPedagogica() {
   return rows;
 }
 
+// Total de alunos em risco crítico no período ativo. É o mesmo para todos os usuários e caro de
+// calcular (painel de risco inteiro), então fica guardado por alguns minutos em vez de ser
+// recalculado a cada consulta do sino.
+const RISCO_TTL_MS = 10 * 60 * 1000;
+let riscoEmCache = null;
+
+async function contarRiscoCritico() {
+  if (riscoEmCache && Date.now() - riscoEmCache.em < RISCO_TTL_MS) {
+    return riscoEmCache;
+  }
+  const [periodosAtivos] = await pool.query('SELECT ano, semestre FROM periodos WHERE ativo = TRUE LIMIT 1');
+  const periodoAtivo = periodosAtivos[0] ? `${periodosAtivos[0].ano}.${periodosAtivos[0].semestre}` : undefined;
+  const riscos = await dashboardModel.findRiskStudents({ periodo: periodoAtivo });
+  riscoEmCache = { periodoAtivo, criticos: riscos.filter((r) => r.risco === 'critico').length, em: Date.now() };
+  return riscoEmCache;
+}
+
 // Gera alertas automáticos deduplicados para o usuário ao consultar o sino (atas pendentes de
 // assinatura, conselhos agendados próximos e alunos em risco crítico no período ativo).
 async function sincronizarAlertasDoUsuario(usuarioId, permissoes) {
@@ -169,12 +186,8 @@ async function sincronizarAlertasDoUsuario(usuarioId, permissoes) {
   }
 
   if (permissoes.has('dashboard.ver')) {
-    const [periodosAtivos] = await pool.query('SELECT ano, semestre FROM periodos WHERE ativo = TRUE LIMIT 1');
-    const periodoAtivo = periodosAtivos[0] ? `${periodosAtivos[0].ano}.${periodosAtivos[0].semestre}` : undefined;
-    const riscos = await dashboardModel.findRiskStudents({ periodo: periodoAtivo });
-    const criticos = riscos.filter((r) => r.risco === 'critico').length;
+    const { periodoAtivo, criticos } = await contarRiscoCritico();
     if (criticos > 0) {
-      const hoje = new Date().toISOString().slice(0, 10);
       pendentes.push({
         usuarioId,
         tipo: 'risco',
@@ -182,7 +195,8 @@ async function sincronizarAlertasDoUsuario(usuarioId, permissoes) {
         mensagem: `Foram identificados ${criticos} aluno(s) em situação de risco crítico${periodoAtivo ? ` no período ${periodoAtivo}` : ''}.`,
         referenciaModulo: 'dashboard',
         referenciaId: null,
-        chaveDedup: `risco-critico:${periodoAtivo ?? 'geral'}:${hoje}`
+        // Um alerta por quantidade: só volta a avisar quando o número de alunos em risco muda.
+        chaveDedup: `risco-critico:${periodoAtivo ?? 'geral'}:${criticos}`
       });
     }
   }

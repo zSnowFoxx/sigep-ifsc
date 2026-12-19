@@ -107,7 +107,7 @@ export default function Header({
     };
   }, []);
 
-  // Carrega notificações reais na montagem e atualiza periodicamente.
+  // Carrega notificações reais na montagem e atualiza a cada 2 minutos (só com a aba visível).
   useEffect(() => {
     let ativo = true;
     fetchNotificacoes()
@@ -120,7 +120,7 @@ export default function Header({
 
     const intervalo = setInterval(() => {
       if (!document.hidden) carregarNotificacoes();
-    }, 30_000);
+    }, 120_000);
     return () => {
       ativo = false;
       clearInterval(intervalo);

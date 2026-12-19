@@ -320,7 +320,7 @@ function montarEmailConvocacao({
             </td>
           </tr>
           ${botao}
-          ${conselho.data_realizacao ? `<tr><td style="padding:10px 32px 0;font-size:12px;color:${COR.suave};text-align:center">O convite para a sua agenda segue anexo a este e-mail.</td></tr>` : ''}
+          ${conselho.data_realizacao && variante !== 'andamento' ? `<tr><td style="padding:10px 32px 0;font-size:12px;color:${COR.suave};text-align:center">O convite para a sua agenda segue anexo a este e-mail.</td></tr>` : ''}
           <tr>
             <td style="padding:26px 32px 26px">
               <div style="border-top:1px solid ${COR.borda};padding-top:16px;font-size:11px;line-height:1.6;color:${COR.suave}">
@@ -369,7 +369,8 @@ function montarEmailConvocacao({
 
   const resultado = { assunto, texto, html };
 
-  if (conselho.data_realizacao && destinatario.email) {
+  // Convite de agenda só para reunião futura: a que já está em andamento não precisa dele.
+  if (conselho.data_realizacao && destinatario.email && variante !== 'andamento') {
     const descricao = [
       `${tituloReuniao}: ${conselho.nome}`,
       nomesTurmas.length > 0 ? `Turma(s): ${nomesTurmas.join(', ')}` : null,

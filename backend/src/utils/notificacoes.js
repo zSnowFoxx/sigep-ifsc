@@ -23,7 +23,9 @@ async function notificarEvento({
   referenciaModulo = null,
   referenciaId = null,
   chaveDedup = null,
-  detalhesEmail = []
+  detalhesEmail = [],
+  // Usuários da coordenação que já recebem outro e-mail sobre o mesmo evento (ex.: a convocação).
+  semEmailPara = []
 }) {
   try {
     const coord = incluirCoordenacao || enviarEmail ? await notificacaoModel.findCoordenacaoPedagogica() : [];
@@ -46,7 +48,8 @@ async function notificarEvento({
     }
 
     if (enviarEmail) {
-      const emails = emailsDaCoordenacao(coord);
+      const excluidos = new Set(semEmailPara);
+      const emails = emailsDaCoordenacao(coord.filter((u) => !excluidos.has(u.id)));
       await enviarNotificacaoEmail({
         destinatarios: emails,
         assunto: `[SIGEP-IFSC] ${titulo}`,
@@ -72,6 +75,8 @@ async function notificarConselhoCriado(conselho) {
     referenciaModulo: 'conselhos',
     referenciaId: conselho.id,
     chaveDedup: `conselho-criado:${conselho.id}`,
+    // Os convocados da coordenação já recebem o próprio e-mail de convocação.
+    semEmailPara: convocados,
     detalhesEmail: [
       `Conselho: ${conselho.nome}`,
       `Etapa: ${etapa}`,
