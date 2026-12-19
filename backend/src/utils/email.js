@@ -56,4 +56,70 @@ async function enviarCodigo(email, codigo, finalidade) {
   }
 }
 
-module.exports = { enviarCodigo };
+function escapeHtml(texto) {
+  return String(texto ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// Envia notificação por e-mail (ex.: para a coordenação pedagógica). Nunca derruba a requisição:
+// sem SMTP configurado, registra no console; em falha de envio, apenas loga o erro.
+async function enviarNotificacaoEmail({ destinatarios = [], assunto, titulo, mensagem, detalhes = [] }) {
+  const lista = [...new Set(destinatarios.map((e) => e?.trim().toLowerCase()).filter(Boolean))];
+  if (lista.length === 0) {
+    return false;
+  }
+
+  if (!configurado()) {
+    console.log(`[NOTIFICAÇÃO E-MAIL] Para: ${lista.join(', ')} | Assunto: ${assunto} | ${mensagem}`);
+    return false;
+  }
+
+  const linhasDetalhes = detalhes.filter(Boolean);
+  const textoDetalhes = linhasDetalhes.length > 0 ? `\n\n${linhasDetalhes.map((d) => `- ${d}`).join('\n')}` : '';
+  const htmlDetalhes =
+    linhasDetalhes.length > 0
+      ? `<ul>${linhasDetalhes.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
+      : '';
+
+  try {
+    await obterTransporte().sendMail({
+      from: process.env.SMTP_FROM,
+      to: lista.join(', '),
+      subject: assunto,
+      text: `${titulo}\n\n${mensagem}${textoDetalhes}\n\n— SIGEP-IFSC`,
+      html:
+        `<div style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.5">` +
+        `<h2 style="color:#15622f;margin-bottom:8px">${escapeHtml(titulo)}</h2>` +
+        `<p>${escapeHtml(mensagem)}</p>` +
+        htmlDetalhes +
+        `<hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0" />` +
+        `<p style="font-size:12px;color:#6b7280">Notificação automática enviada pelo SIGEP-IFSC.</p>` +
+        `</div>`
+    });
+    return true;
+  } catch (error) {
+    console.error('Falha ao enviar e-mail de notificação:', error);
+    return false;
+  }
+}
+
+// Envio individual com HTML pronto (ex.: convocação do conselho, com convite .ics). Nunca lança:
+// devolve 'enviado', 'nao-configurado' (sem SMTP, só registra no console) ou 'falha'.
+async function enviarEmail({ para, assunto, texto, html, icalEvent }) {
+  if (!configurado()) {
+    console.log(`[E-MAIL] Para: ${para} | Assunto: ${assunto}`);
+    return 'nao-configurado';
+  }
+
+  try {
+    await obterTransporte().sendMail({ from: process.env.SMTP_FROM, to: para, subject: assunto, text: texto, html, icalEvent });
+    return 'enviado';
+  } catch (error) {
+    console.error(`Falha ao enviar e-mail para ${para}:`, error);
+    return 'falha';
+  }
+}
+
+module.exports = { enviarCodigo, enviarNotificacaoEmail, enviarEmail };
