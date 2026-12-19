@@ -5,6 +5,8 @@ const MAX_LINHAS = 50000;
 
 const BYTES_POR_MB = 1024 * 1024;
 
+const EXTENSOES_VALIDAS = ['.csv', '.xlsx', '.xls', '.ods'];
+
 // O navegador lê o arquivo e envia só as células, como texto: a interpretação é feita no backend.
 // Arquivo em outro formato ou acima do limite chega só com o nome (e o tamanho), para ser recusado aqui.
 function validateImportacao(req, res, next) {
@@ -13,8 +15,12 @@ function validateImportacao(req, res, next) {
 
   if (!isNonEmptyString(arquivo, 255)) {
     errors.push('arquivo é obrigatório e deve ter no máximo 255 caracteres');
-  } else if (!arquivo.toLowerCase().endsWith('.csv')) {
-    return next(new ApiError(400, 'Formato inválido', ['Envie a planilha em .csv (no Excel: Salvar como > CSV)']));
+  } else if (!EXTENSOES_VALIDAS.some((ext) => arquivo.toLowerCase().endsWith(ext))) {
+    return next(
+      new ApiError(400, 'Formato inválido', [
+        'Envie a planilha em .xlsx, .xls, .ods ou .csv'
+      ])
+    );
   }
 
   if (Number.isFinite(tamanho)) {

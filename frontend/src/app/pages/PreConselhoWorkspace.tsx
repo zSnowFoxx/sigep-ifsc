@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRightCircle,
   BarChart3,
@@ -16,7 +16,12 @@ import {
   Users,
 } from "lucide-react";
 import type { Conselho, ConselhoMode } from "../types/conselho";
-import { conselhosService } from "../services/conselhoService";
+import {
+  conselhosService,
+  fetchConselhoRefs,
+  type ConselhoRefs,
+} from "../services/conselhoService";
+import { getSessionSiape } from "../services/authService";
 import {
   montarUrlPublicaPreConselho,
   preConselhoService,
@@ -26,6 +31,13 @@ import { CustomSelect } from "../components/ui/CustomSelect";
 import { StatusBanner } from "../components/ui/StatusBanner";
 import { showAlert, showConfirm } from "../components/ui/DialogProvider";
 import PreConselhoPainelAnalitico from "../components/Conselho/Abas/PreConselhoPainelAnalitico";
+import {
+  CriarConselho,
+  type CriarConselhoInitialValues,
+} from "../components/Conselho/Modals/CriarConselho";
+import type { localParaPayload } from "../utils/localConselho";
+
+const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [], periodos: [], pedagogicos: [] };
 
 interface PreConselhoWorkspaceProps {
   conselhoId: number;
@@ -44,9 +56,11 @@ export default function PreConselhoWorkspace({
 }: PreConselhoWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<PreConselhoTab>(0);
   const [conselho, setConselho] = useState<Conselho | null>(null);
+  const [refs, setRefs] = useState<ConselhoRefs>(semRefs);
   const [outrosConselhos, setOutrosConselhos] = useState<Conselho[]>([]);
   const [dados, setDados] = useState<DadosPreConselho | null>(null);
   const [destinoTransferencia, setDestinoTransferencia] = useState("");
+  const [criarDestinoTipo, setCriarDestinoTipo] = useState<1 | 2 | null>(null);
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
@@ -56,12 +70,14 @@ export default function PreConselhoWorkspace({
 
   const carregar = useCallback(async () => {
     try {
-      const [todos, resumo] = await Promise.all([
+      const [todos, resumo, referencias] = await Promise.all([
         conselhosService.getAll(),
         preConselhoService.obterResumo(conselhoId),
+        fetchConselhoRefs(),
       ]);
       const atual = todos.find((c) => c.id === conselhoId) ?? null;
       setConselho(atual);
+      setRefs(referencias);
       setOutrosConselhos(
         todos.filter(
           (c) =>
@@ -80,6 +96,27 @@ export default function PreConselhoWorkspace({
       setLoading(false);
     }
   }, [conselhoId]);
+
+  const cursosCoordenadosIds = useMemo(() => {
+    const siape = getSessionSiape();
+    const usuarioAtual = refs.servidores.find((s) => s.siape === siape);
+    if (!usuarioAtual) return new Set<number>();
+    return new Set(refs.cursos.filter((c) => c.coordenador_id === usuarioAtual.id).map((c) => c.id));
+  }, [refs]);
+
+  const criarInitialValues: CriarConselhoInitialValues | null = useMemo(() => {
+    if (!conselho || !criarDestinoTipo) return null;
+    const rotulo = criarDestinoTipo === 1 ? "Intermediário" : "Final";
+    const baseNome = conselho.nome.replace(/Pré-Conselho/i, `Conselho ${rotulo}`);
+    const nomeSugerido = baseNome === conselho.nome ? `Conselho ${rotulo} — ${conselho.nome}` : baseNome;
+    return {
+      tipo: criarDestinoTipo,
+      nome: nomeSugerido,
+      turmaIds: conselho.turmaIds,
+      servidorIds: conselho.servidores.map((s) => s.usuarioId),
+      origemLabel: conselho.nome,
+    };
+  }, [conselho, criarDestinoTipo]);
 
   useEffect(() => {
     carregar();
@@ -155,36 +192,32 @@ export default function PreConselhoWorkspace({
     }
   };
 
-  const handleGerarConselho = async (tipoDestino: 1 | 2) => {
+  const handleConfirmarCriacaoConselho = async (payload: {
+    nome: string;
+    turmaIds: number[];
+    servidorIds: number[];
+    local: ReturnType<typeof localParaPayload> | null;
+    tipo: 1 | 2 | 3;
+    dataRealizacao?: string;
+  }) => {
     if (!conselho) return;
-    const rotulo = tipoDestino === 1 ? "Intermediário" : "Final";
-    const ok = await showConfirm({
-      title: `Criar Conselho ${rotulo} com dados do Pré-Conselho`,
-      message: `Será criado um novo Conselho ${rotulo} com as mesmas turmas e participantes, já preenchido com todos os dados anônimos coletados neste Pré-Conselho.`,
-      variant: "info",
-      confirmLabel: `Criar Conselho ${rotulo}`,
-      cancelLabel: "Cancelar",
+    const agendado = Boolean(payload.dataRealizacao);
+    const novo = await conselhosService.create({
+      nome: payload.nome,
+      tipo: payload.tipo,
+      status: agendado ? "agendado" : "em_andamento",
+      conselhoOrigemId: conselho.id,
+      dataRealizacao: payload.dataRealizacao ?? (payload.tipo === 2 ? new Date().toISOString() : null),
+      ...(payload.local ?? {}),
+      turmaIds: payload.turmaIds,
+      servidores: payload.servidorIds.map((usuarioId) => ({ usuarioId })),
     });
-    if (!ok) return;
-
-    setSalvando(true);
-    setErro("");
-    try {
-      const baseNome = conselho.nome.replace(/Pré-Conselho/i, rotulo);
-      const nomeNovo = baseNome === conselho.nome ? `Conselho ${rotulo} — ${conselho.nome}` : baseNome;
-      const novo = await conselhosService.create({
-        nome: nomeNovo,
-        tipo: tipoDestino,
-        status: "em_andamento",
-        conselhoOrigemId: conselho.id,
-        turmaIds: conselho.turmaIds,
-        servidores: conselho.servidores.map((s) => ({ usuarioId: s.usuarioId })),
-      });
-      onAbrirConselho(tipoDestino === 1 ? "intermediario" : "final", novo.id);
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : `Erro ao criar Conselho ${rotulo}.`);
-    } finally {
-      setSalvando(false);
+    setCriarDestinoTipo(null);
+    if (agendado) {
+      setAviso(`Conselho "${novo.nome}" agendado com sucesso e preenchido com os dados do Pré-Conselho!`);
+      await carregar();
+    } else {
+      onAbrirConselho(payload.tipo === 1 ? "intermediario" : "final", novo.id);
     }
   };
 
@@ -523,7 +556,7 @@ export default function PreConselhoWorkspace({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => handleGerarConselho(1)}
+                    onClick={() => setCriarDestinoTipo(1)}
                     disabled={salvando || totalRespostas === 0}
                     className="px-4 py-3 rounded-xl text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     style={{ background: "var(--primary)" }}
@@ -532,7 +565,7 @@ export default function PreConselhoWorkspace({
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleGerarConselho(2)}
+                    onClick={() => setCriarDestinoTipo(2)}
                     disabled={salvando || totalRespostas === 0}
                     className="px-4 py-3 rounded-xl text-xs font-semibold border-2 transition-colors hover:bg-[#e8f0eb] disabled:opacity-40"
                     style={{ borderColor: "var(--primary)", color: "var(--primary)" }}
@@ -584,6 +617,16 @@ export default function PreConselhoWorkspace({
           )}
         </div>
       </div>
+
+      {/* Modal completo de criação de Conselho Intermediário/Final com dados pré-preenchidos */}
+      <CriarConselho
+        isOpen={criarDestinoTipo !== null}
+        refs={refs}
+        cursosCoordenadosIds={cursosCoordenadosIds}
+        initialValues={criarInitialValues}
+        onClose={() => setCriarDestinoTipo(null)}
+        onConfirm={handleConfirmarCriacaoConselho}
+      />
     </div>
   );
 }

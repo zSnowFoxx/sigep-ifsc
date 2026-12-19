@@ -7,6 +7,7 @@ import {
   WifiOff,
   Info,
   ChevronRight,
+  Download,
 } from "lucide-react";
 import { MODELOS_IMPORTACAO } from "../../data/importarDados";
 import type { ImportState } from "../../types/importarDados";
@@ -26,6 +27,63 @@ interface ImportacaoCardProps {
   onRunImport: () => void;
   onResetImport: () => void;
   recusa: RecusaImportacao | null;
+}
+
+function baixarModeloCsvConselho() {
+  const linhas = [
+    ["CURSO", "Técnico em Mecatrônica [2039]/LGS - Técnico - Subsequente - Lages - Presencial"],
+    ["ANO", "2026"],
+    ["PERÍODO", "2"],
+    [],
+    [
+      "Período",
+      "Matrícula",
+      "Nome discente",
+      "Situação",
+      "Código",
+      "Nome",
+      "Nota",
+      "Frequência Consolidada",
+      "Percentual de Infrequência (parcial)",
+      "ANP - Não participação",
+    ],
+    [
+      "1",
+      "202610807001",
+      "Maria Eduarda Silva",
+      "ATIVO",
+      "ALG203901",
+      "Algoritmos e Programação",
+      "7,5",
+      "0%",
+      "10%",
+      "-",
+    ],
+    [
+      "1",
+      "202610807002",
+      "João Pedro Souza",
+      "ATIVO",
+      "ALG203901",
+      "Algoritmos e Programação",
+      "5,2",
+      "0%",
+      "28%",
+      "-",
+    ],
+  ];
+
+  // BOM UTF-8 (\uFEFF) garante acentuação correta ao abrir direto no Excel em português.
+  const csv = "\uFEFF" + linhas.map((l) => l.join(";")).join("\r\n") + "\r\n";
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "modelo-mapa-conselho-sigep.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export default function ImportacaoCard({
@@ -62,7 +120,7 @@ export default function ImportacaoCard({
             Importação de planilhas
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Envie e carregue dados com um arquivo csv.
+            Envie diretamente a planilha em .xlsx, .xls, .ods ou .csv.
           </p>
         </div>
       </div>
@@ -101,6 +159,15 @@ export default function ImportacaoCard({
               }))}
             />
           </div>
+          <button
+            type="button"
+            onClick={baixarModeloCsvConselho}
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold hover:underline transition-opacity"
+            style={{ color: "var(--primary)" }}
+          >
+            <Download size={12} />
+            Baixar planilha modelo (.csv)
+          </button>
         </div>
 
         {/* Passo 2 — Label */}
@@ -112,7 +179,7 @@ export default function ImportacaoCard({
             2
           </span>
           Selecione o Arquivo da Planilha:
-          <span className="font-normal text-muted-foreground ml-1">.csv</span>
+          <span className="font-normal text-muted-foreground ml-1">.xlsx, .xls, .ods ou .csv</span>
         </label>
 
         {/* Drop zone */}
@@ -149,7 +216,7 @@ export default function ImportacaoCard({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv"
+            accept=".xlsx,.xls,.ods,.csv"
             className="hidden"
             onChange={onFileInput}
           />
@@ -190,7 +257,7 @@ export default function ImportacaoCard({
                     clique para procurar no computador
                   </span>
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">.csv</p>
+                <p className="text-xs text-muted-foreground mt-1">.xlsx · .xls · .ods · .csv</p>
               </div>
             </>
           ) : importState === "file_ready" ? (

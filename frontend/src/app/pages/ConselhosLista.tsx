@@ -108,10 +108,10 @@ export default function ConselhosLista({
     onEnterConselho(mode, novo.id);
   };
 
-  // "Iniciar Conselho" de um final agendado passa a realização para em andamento.
+  // "Iniciar Conselho" de um intermediário ou final agendado passa a realização para em andamento.
   const handleEnter = async (tipo: ConselhoMode, conselhoId: number) => {
     const conselho = conselhos.find((c) => c.id === conselhoId);
-    if (tipo === "final" && conselho?.status === "agendado") {
+    if ((tipo === "final" || tipo === "intermediario") && conselho?.status === "agendado") {
       try {
         await conselhosService.update(conselhoId, { status: "em_andamento" });
       } catch (err) {

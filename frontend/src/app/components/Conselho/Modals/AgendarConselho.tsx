@@ -287,7 +287,7 @@ export function AgendarConselho({
                               "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                           }}
                         >
-                          {afTurmasSugeridas.slice(0, 5).map((t) => (
+                          {afTurmasSugeridas.map((t) => (
                             <button
                               key={t.id}
                               type="button"
@@ -438,7 +438,7 @@ export function AgendarConselho({
                         "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                     }}
                   >
-                    {afPartSugeridos.slice(0, 5).map((s) => (
+                    {afPartSugeridos.map((s) => (
                       <button
                         key={s.id}
                         type="button"

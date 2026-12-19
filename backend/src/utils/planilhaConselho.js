@@ -150,10 +150,13 @@ function acharColunas(cabecalho, ocorrencias) {
 function lerMetadados(linhas) {
   const metadados = {};
 
-  for (const [chave, valor] of linhas) {
+  for (const linha of linhas) {
+    const chaveLimpa = String(linha[0] ?? '').replace(/:\s*$/, '').trim();
+    const valor = linha.slice(1).find((celula) => String(celula ?? '').trim())?.trim();
+    if (!chaveLimpa || !valor) continue;
     for (const campo of ['CURSO', 'ANO', 'PERÍODO']) {
-      if (mesmoTexto(chave, campo) && valor?.trim()) {
-        metadados[campo] = valor.trim();
+      if (mesmoTexto(chaveLimpa, campo)) {
+        metadados[campo] = valor;
       }
     }
   }

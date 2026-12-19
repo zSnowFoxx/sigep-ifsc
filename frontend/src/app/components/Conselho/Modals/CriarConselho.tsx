@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CalendarDays, ClipboardList, Clock, Flag, Layers, Link2, Play, X, Tag, UserCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CalendarDays, ClipboardList, Clock, Flag, Layers, Link2, Play, ShieldCheck, X, Tag, UserCheck } from "lucide-react";
 import {
   coordenadoresDasTurmas,
   pedagogicosDasTurmas,
@@ -17,10 +17,19 @@ import {
   type LocalConselho,
 } from "../../../utils/localConselho";
 
+export interface CriarConselhoInitialValues {
+  tipo: 1 | 2;
+  nome: string;
+  turmaIds: number[];
+  servidorIds?: number[];
+  origemLabel?: string;
+}
+
 interface CriarConselhoProps {
   isOpen: boolean;
   refs: ConselhoRefs;
   cursosCoordenadosIds: Set<number>;
+  initialValues?: CriarConselhoInitialValues | null;
   onClose: () => void;
   onConfirm: (dados: {
     nome: string;
@@ -38,6 +47,7 @@ export function CriarConselho({
   isOpen,
   refs,
   cursosCoordenadosIds,
+  initialValues = null,
   onClose,
   onConfirm,
 }: CriarConselhoProps) {
@@ -56,6 +66,25 @@ export function CriarConselho({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!isOpen || !initialValues) return;
+    setFTipo(initialValues.tipo);
+    setFNome(initialValues.nome);
+    const turmasIniciais = refs.turmas.filter((t) => initialValues.turmaIds.includes(t.id));
+    setFTurmas(turmasIniciais);
+    const servidoresIniciais = (initialValues.servidorIds ?? [])
+      .map((id) => refs.servidores.find((s) => s.id === id))
+      .filter((s): s is ServidorRef => Boolean(s));
+    setFParticipantesExtras(servidoresIniciais);
+    setFLocal(localVazio());
+    setFQuando("agora");
+    setFData("");
+    setFHora("");
+    setFPartBusca("");
+    setFTurmaInput("");
+    setError("");
+  }, [isOpen, initialValues, refs.turmas, refs.servidores]);
+
   if (!isOpen) return null;
 
   const removeTurma = (id: number) =>
@@ -67,12 +96,24 @@ export function CriarConselho({
     setFTurmaOpen(false);
   };
 
-  const turmasSugeridas = refs.turmas.filter(
-    (t) =>
-      cursosCoordenadosIds.has(t.curso_id) &&
-      !fTurmas.some((x) => x.id === t.id) &&
-      t.nome.toLowerCase().includes(fTurmaInput.toLowerCase())
-  );
+  const periodosPorId = new Map(refs.periodos.map((p) => [p.id, `${p.ano}.${p.semestre}`]));
+  const rotuloTurma = (t: TurmaRef) => {
+    const per = periodosPorId.get(t.periodo_id);
+    return per ? `${t.nome} · ${per}` : t.nome;
+  };
+
+  const turmasSugeridas = refs.turmas
+    .filter(
+      (t) =>
+        cursosCoordenadosIds.has(t.curso_id) &&
+        !fTurmas.some((x) => x.id === t.id) &&
+        rotuloTurma(t).toLowerCase().includes(fTurmaInput.toLowerCase())
+    )
+    .sort((a, b) => {
+      const pa = periodosPorId.get(a.periodo_id) ?? "";
+      const pb = periodosPorId.get(b.periodo_id) ?? "";
+      return pb.localeCompare(pa) || a.nome.localeCompare(b.nome, "pt-BR");
+    });
 
   const turmaIds = fTurmas.map((t) => t.id);
   const coordenadores = coordenadoresDasTurmas(turmaIds, refs);
@@ -103,8 +144,8 @@ export function CriarConselho({
   const removeParticipante = (id: number) =>
     setFParticipantesExtras((prev) => prev.filter((p) => p.id !== id));
 
-  // O conselho final pode começar agora ou ser agendado; intermediário e pré-conselho começam ao ser criados.
-  const agendando = fTipo === 2 && fQuando === "agendar";
+  // Tanto o Intermediário quanto o Final podem começar agora ou ser agendados; o Pré-Conselho começa ao ser criado.
+  const agendando = fTipo !== 3 && fQuando === "agendar";
   const faltaData = agendando && (!fData || !fHora);
   const erroLocalAtual = fTipo === 3 ? null : erroDoLocal(fLocal);
 
@@ -179,17 +220,32 @@ export function CriarConselho({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 min-h-0">
+          {initialValues?.origemLabel && (
+            <div className="rounded-xl bg-[#f0f9f4] border border-primary/25 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-foreground">
+              <ShieldCheck size={15} className="text-primary shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                Os dados anônimos coletados em <strong>{initialValues.origemLabel}</strong> serão transferidos automaticamente para este conselho. Preencha abaixo o local, modalidade, data e convocações.
+              </p>
+            </div>
+          )}
+
           {/* Campo: Etapa do conselho */}
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1.5">
               Etapa do conselho <span className="text-red-500">*</span>
             </label>
-            <div role="radiogroup" aria-label="Etapa do conselho" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div
+              role="radiogroup"
+              aria-label="Etapa do conselho"
+              className={`grid grid-cols-1 gap-2 ${initialValues ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
+            >
               {([
-                { valor: 3, rotulo: "Pré-Conselho", descricao: "Gera link externo anônimo para os estudantes responderem antes da reunião.", Icone: Link2 },
-                { valor: 1, rotulo: "Intermediário", descricao: "Acompanhamento no meio do período; o final é agendado depois.", Icone: Layers },
-                { valor: 2, rotulo: "Somente Final", descricao: "Para cursos que fazem apenas o conselho final.", Icone: Flag },
-              ] as const).map(({ valor, rotulo, descricao, Icone }) => {
+                ...(!initialValues
+                  ? [{ valor: 3 as const, rotulo: "Pré-Conselho", descricao: "Gera link externo anônimo para os estudantes responderem antes da reunião.", Icone: Link2 }]
+                  : []),
+                { valor: 1 as const, rotulo: "Intermediário", descricao: "Acompanhamento no meio do período; o final é agendado depois.", Icone: Layers },
+                { valor: 2 as const, rotulo: "Conselho Final", descricao: "Deliberação final do período (pode iniciar agora ou agendar).", Icone: Flag },
+              ]).map(({ valor, rotulo, descricao, Icone }) => {
                 const ativo = fTipo === valor;
                 return (
                   <button
@@ -213,8 +269,8 @@ export function CriarConselho({
             </div>
           </div>
 
-          {/* Realização do conselho final: agora ou em data marcada */}
-          {fTipo === 2 && (
+          {/* Realização do conselho (Intermediário ou Final): agora ou em data marcada */}
+          {fTipo !== 3 && (
             <div className="space-y-3">
               <div role="radiogroup" aria-label="Realização" className="grid grid-cols-2 gap-2">
                 {([
@@ -323,7 +379,7 @@ export function CriarConselho({
                     color: "var(--primary)",
                   }}
                 >
-                  {t.nome}
+                  {rotuloTurma(t)}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -356,7 +412,7 @@ export function CriarConselho({
                     "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                 }}
               >
-                {turmasSugeridas.slice(0, 6).map((t) => (
+                {turmasSugeridas.map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -364,10 +420,17 @@ export function CriarConselho({
                       e.preventDefault();
                       addTurma(t);
                     }}
-                    className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center gap-2"
+                    className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center justify-between gap-2"
                   >
-                    <Tag size={11} className="text-muted-foreground shrink-0" />
-                    {t.nome}
+                    <span className="flex items-center gap-2 min-w-0 truncate">
+                      <Tag size={11} className="text-muted-foreground shrink-0" />
+                      <span className="truncate">{t.nome}</span>
+                    </span>
+                    {periodosPorId.get(t.periodo_id) && (
+                      <span className="text-[11px] font-semibold text-muted-foreground shrink-0">
+                        {periodosPorId.get(t.periodo_id)}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -442,7 +505,7 @@ export function CriarConselho({
                         "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                     }}
                   >
-                    {servidoresSugeridos.slice(0, 5).map((s) => (
+                    {servidoresSugeridos.map((s) => (
                       <button
                         key={s.id}
                         type="button"

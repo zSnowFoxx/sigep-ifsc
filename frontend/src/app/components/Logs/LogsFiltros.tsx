@@ -65,13 +65,17 @@ export default function LogsFiltros({ filtros, setFiltro, limparFiltros, temFilt
           value={filtros.acao}
           onChange={(v) => setFiltro("acao", v)}
           placeholder="Todas as ações"
-          options={opcoes.acoes.map((a) => ({ value: a, label: labelAcao(a) }))}
+          options={opcoes.acoes
+            .map((a) => ({ value: a, label: labelAcao(a) }))
+            .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"))}
         />
         <Select
           value={filtros.tabela}
           onChange={(v) => setFiltro("tabela", v)}
           placeholder="Todos os módulos"
-          options={opcoes.tabelas.map((t) => ({ value: t, label: labelTabela(t) }))}
+          options={opcoes.tabelas
+            .map((t) => ({ value: t, label: labelTabela(t) }))
+            .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"))}
         />
         <Select
           value={filtros.usuarioId}

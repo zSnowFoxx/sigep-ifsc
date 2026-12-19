@@ -203,35 +203,76 @@ export function ListaAtivos({
                         </div>
 
                         <div className="flex items-center gap-4 flex-wrap">
+                          {r.status === "agendado" && r.data ? (
+                            <>
+                              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <Calendar size={11} /> {r.data}
+                              </span>
+                              {r.hora && (
+                                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                  <Clock size={11} /> {r.hora}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <Clock size={11} /> Criado em {r.criadoEm ?? r.data}
+                            </span>
+                          )}
                           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Clock size={11} /> Criado em{" "}
-                            {r.criadoEm ?? r.data}
+                            <Users size={11} /> {r.docentes} convocado(s)
                           </span>
                           <LocalReuniaoInfo modalidade={r.modalidade} local={r.local} linkReuniao={r.linkReuniao} />
                         </div>
                       </div>
 
                       <div className="shrink-0 flex items-center gap-2">
-                        {onAgendarFinal && (
-                        <button
-                          onClick={() => onAgendarFinal(r)}
-                          className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98]"
-                          style={{
-                            borderColor: "var(--primary)",
-                            color: "var(--primary)",
-                          }}
-                        >
-                          <CalendarDays size={13} />
-                          Agendar conselho final
-                        </button>
+                        {r.status === "agendado" ? (
+                          <>
+                            {onVerDetalhes && (
+                              <button
+                                onClick={() => onVerDetalhes(r.id)}
+                                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-semibold border border-border text-foreground hover:bg-muted transition-all"
+                              >
+                                <FileText size={13} />
+                                Detalhes
+                              </button>
+                            )}
+                            {podeIniciar && (
+                              <button
+                                onClick={() => onEnterConselho("intermediario", r.id)}
+                                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
+                                style={{ background: "var(--primary)" }}
+                              >
+                                <Play size={13} />
+                                Iniciar Conselho
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {onAgendarFinal && (
+                              <button
+                                onClick={() => onAgendarFinal(r)}
+                                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98]"
+                                style={{
+                                  borderColor: "var(--primary)",
+                                  color: "var(--primary)",
+                                }}
+                              >
+                                <CalendarDays size={13} />
+                                Agendar conselho final
+                              </button>
+                            )}
+                            <button
+                              onClick={() => onEnterConselho("intermediario", r.id)}
+                              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
+                              style={{ background: "var(--primary)" }}
+                            >
+                              Visualizar e editar dados
+                            </button>
+                          </>
                         )}
-                        <button
-                          onClick={() => onEnterConselho("intermediario", r.id)}
-                          className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
-                          style={{ background: "var(--primary)" }}
-                        >
-                          Visualizar e editar dados
-                        </button>
                       </div>
                     </div>
                   </div>

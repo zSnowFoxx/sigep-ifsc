@@ -9,12 +9,14 @@ export const acaoLabels: Record<string, string> = {
   UPDATE: "Alteração",
   DELETE: "Exclusão",
   LOGIN: "Login",
-  LOGIN_FALHA: "Login recusado",
+  LOGIN_FALHA: "Login Recusado",
   LOGOUT: "Logout",
-  ALTERAR_SENHA: "Alteração de senha",
-  REDEFINIR_SENHA: "Redefinição de senha",
+  ALTERAR_SENHA: "Alteração de Senha",
+  REDEFINIR_SENHA: "Redefinição de Senha",
   IMPORTAR: "Importação",
-  IMPORTAR_RECUSA: "Importação recusada",
+  IMPORTAR_RECUSA: "Importação Recusada",
+  ASSINAR_ATA: "Assinatura de Ata",
+  ASSINAR_ATA_FALHA: "Assinatura Recusada",
 };
 
 export const acaoColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -28,14 +30,20 @@ export const acaoColors: Record<string, { bg: string; text: string; border: stri
   REDEFINIR_SENHA: { bg: "#faf5ff", text: "#7e22ce", border: "#e9d5ff" },
   IMPORTAR: { bg: "#f0fdfa", text: "#0f766e", border: "#99f6e4" },
   IMPORTAR_RECUSA: { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" },
+  ASSINAR_ATA: { bg: "#f0fdf4", text: "#15803d", border: "#bbf7d0" },
+  ASSINAR_ATA_FALHA: { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" },
 };
 
 export const tabelaLabels: Record<string, string> = {
   usuarios: "Servidores",
+  usuarios_funcoes: "Funções de Servidores",
+  usuarios_disciplinas: "Disciplinas de Servidores",
   perfis: "Perfis",
+  perfis_permissoes: "Perfis e Permissões",
   funcoes: "Funções",
   periodos: "Períodos",
   cursos: "Cursos",
+  cursos_equipe_pedagogica: "Equipe Pedagógica por Curso",
   disciplinas: "Disciplinas",
   turmas: "Turmas",
   alunos: "Alunos",
@@ -43,19 +51,42 @@ export const tabelaLabels: Record<string, string> = {
   diarios: "Diários",
   notas_frequencias: "Notas e Frequências",
   conselhos_lista: "Conselhos de Classe",
+  conselhos_turmas: "Turmas do Conselho",
+  conselhos_servidores: "Participantes do Conselho",
+  conselhos_atas: "Atas do Conselho",
+  conselhos_assinaturas: "Assinaturas da Ata",
   conselhos_demandas: "Demandas do Conselho",
+  conselhos_demandas_gerais: "Demandas Gerais do Conselho",
   conselhos_deliberacoes: "Deliberações do Conselho",
   conselhos_abonos: "Abonos de Faltas",
   conselhos_retificacoes: "Retificações de Média",
+  pre_conselhos_links: "Links do Pré-Conselho",
+  pre_conselhos_respostas: "Respostas do Pré-Conselho",
   registros_docentes: "Registros Docentes",
   encaminhamentos: "Encaminhamentos",
   encaminhamentos_acompanhamento: "Acompanhamentos",
   atendimentos: "Atendimentos (NAE)",
+  notificacoes: "Notificações",
   importacoes: "Importações",
 };
 
-export const labelAcao = (acao: string) => acaoLabels[acao] ?? acao;
-export const labelTabela = (tabela: string) => tabelaLabels[tabela] ?? tabela;
+const PREPOSICOES = new Set(["de", "da", "do", "das", "dos", "e", "em", "por", "para"]);
+
+function formatarIdentificador(valor: string): string {
+  return valor
+    .replace(/_/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((palavra, idx) => {
+      const lower = palavra.toLowerCase();
+      if (idx > 0 && PREPOSICOES.has(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+}
+
+export const labelAcao = (acao: string) => acaoLabels[acao] ?? formatarIdentificador(acao);
+export const labelTabela = (tabela: string) => tabelaLabels[tabela] ?? formatarIdentificador(tabela);
 
 export const formatarData = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
 export const formatarHora = (iso: string) =>
