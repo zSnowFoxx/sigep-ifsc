@@ -171,7 +171,7 @@ Abra o gerenciador MySQL de sua preferência, conecte-se ao seu servidor e execu
 
 
 3. **Iniciar o Servidor (Backend):**
-Crie o arquivo `backend/.env` com os dados do banco e o segredo usado para assinar os tokens JWT (o servidor não inicia sem `JWT_SECRET`):
+Copie `backend/.env.example` para `backend/.env` e preencha os valores. O exemplo lista todas as variáveis do backend, com comentários. O mínimo são os dados do banco e o segredo usado para assinar os tokens JWT (o servidor não inicia sem `JWT_SECRET`):
 ```env
 DB_HOST=localhost
 DB_USER=root
@@ -206,17 +206,36 @@ Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos
 
 Essa é a matriz padrão, gravada automaticamente quando a tabela está vazia. ¹ Permissão sensível: um perfil com qualquer uma delas não aparece no autocadastro, e a conta é criada em **Cadastros > Servidores** por quem tem `usuarios.gerenciar`. A pessoa define a senha por **Esqueci minha senha**. Sem `usuarios.gerenciar`, cada usuário altera apenas o próprio nome e e-mail. Quem tem só `conselhos.registrar` pode marcar a presença dos convocados, mas não alterar os dados do conselho. Pelo menos um perfil em uso precisa manter `permissoes.gerenciar`, e a API recusa a alteração que tiraria essa permissão de todos.
 
-**E-mail.** Os códigos de confirmação do autocadastro e de **Esqueci minha senha** são enviados por SMTP (Gmail, Outlook ou o servidor de e-mail da instituição):
+**E-mail.** Os códigos de confirmação do autocadastro e de **Esqueci minha senha**, e as notificações enviadas à coordenação pedagógica, saem por SMTP (Gmail, Outlook ou o servidor de e-mail da instituição):
 ```env
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=conta@gmail.com
 SMTP_PASS=senha_de_app
 SMTP_FROM="SIGEP-IFSC <conta@gmail.com>"
+EMAIL_COORDENACAO_PEDAGOGICA=coordenacao@ifsc.edu.br,nae@ifsc.edu.br
 ```
-Sem `SMTP_HOST`, em desenvolvimento o código aparece no console do backend; em produção o pedido de código é recusado com uma mensagem de erro. Cada código vale por 10 minutos, aceita até 5 tentativas, e um novo código só pode ser pedido um minuto depois do anterior.
 
-A ata no modelo moderno (`GET /api/conselhos/:id/ata?modelo=moderno`) sai preenchida com os dados do sistema: os horários de início e encerramento e o responsável pelo registro vêm do log de auditoria, a presidência vem da coordenação do curso e os encaminhamentos vêm dos abertos durante o conselho. Defina `ATA_CAMPUS` (ex.: `ATA_CAMPUS=Florianópolis`) para que o nome do câmpus apareça na ata; sem ela, o câmpus é omitido.
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `SMTP_HOST` | Sim | Servidor SMTP (ex.: `smtp.gmail.com`, `smtp.office365.com`). |
+| `SMTP_FROM` | Sim | Remetente exibido nos e-mails. |
+| `SMTP_PORT` | Não | `587` (padrão, STARTTLS) ou `465` (TLS direto). |
+| `SMTP_USER` / `SMTP_PASS` | Se o servidor exigir login | Conta e senha do SMTP. No Gmail, use uma **senha de app** (exige verificação em duas etapas), e não a senha normal. |
+| `EMAIL_COORDENACAO_PEDAGOGICA` | Não | E-mails extras, separados por vírgula, que recebem as notificações. Somam-se aos e-mails dos usuários do perfil Equipe Pedagógica/NAE. |
+| `APP_URL` | Não | Endereço do sistema (frontend), usado no botão **Acessar o SIGEP-IFSC** dos e-mails de convocação. Sem ele, o botão é omitido. |
+
+Sem `SMTP_HOST` e `SMTP_FROM`, em desenvolvimento o código aparece no console do backend; em produção o pedido de código é recusado com uma mensagem de erro. As notificações continuam gravadas no sistema e, sem SMTP, só deixam de ir por e-mail. Uma falha no envio delas não interrompe a operação. Cada código vale por 10 minutos, aceita até 5 tentativas, e um novo código só pode ser pedido um minuto depois do anterior.
+
+**Etapas do conselho.** Ao criar um conselho, escolha a etapa: **Intermediário** (começa na hora; depois, no cartão dele, agende o conselho final) ou **Somente Final**, para cursos que fazem apenas o conselho final. O final criado diretamente pode **iniciar agora** ou ser **agendado** com data e horário, e segue as mesmas regras do final agendado a partir de um intermediário (encerramento só com parecer de todos os alunos).
+
+**Local da reunião.** Ao criar ou agendar um conselho, informe a modalidade: **presencial** (exige o local, como "Sala 203 – Bloco B"), **remota** (exige o link da sala virtual: Google Meet, Teams, Zoom, RNP etc., sempre `https://`) ou **híbrida** (os dois). O agendamento do conselho final sugere o local do intermediário de origem. O local aparece nos cartões da lista, no cabeçalho do conselho (com o botão **Entrar na sala virtual**), no e-mail de convocação e no convite da agenda. A ata registra onde a reunião aconteceu, mas não o link. Na API, os campos são `modalidade`, `local` e `linkReuniao`; as colunas são criadas automaticamente em bancos existentes.
+
+**Convocação para o conselho.** Ao criar ou agendar um conselho, cada servidor convocado recebe um e-mail próprio com o nome e a etapa do conselho, a data por extenso e o horário (de Brasília), as turmas e os cursos, o câmpus (`ATA_CAMPUS`), o número de participantes, quem convocou e orientações de preparo. Quando há data marcada, o e-mail leva um convite de calendário (`.ics`, com lembrete uma hora antes) que o Gmail e o Outlook oferecem para adicionar à agenda. Ao editar um conselho, só os servidores incluídos recebem a convocação; se a data mudar, os demais recebem o aviso de **Nova data**, com a data anterior; se só o local ou a sala virtual mudar, recebem o aviso de **Local alterado**. Marcar presença não dispara e-mails. Servidores sem e-mail cadastrado são ignorados, e uma falha de envio não impede a gravação do conselho. O modelo fica em `backend/src/utils/emailConvocacao.js`.
+
+Na Vercel, os arquivos `.env` não são enviados no deploy: cadastre as variáveis em *Settings → Environment Variables* do projeto e faça um novo deploy.
+
+A ata (`GET /api/conselhos/:id/ata`, emitida após o encerramento) tem um modelo único, com layout em cartões e tabelas, e sai preenchida com os dados do sistema: os horários de início e encerramento e o responsável pelo registro vêm do log de auditoria, a presidência vem da coordenação do curso e os encaminhamentos vêm dos abertos durante o conselho. Defina `ATA_CAMPUS` (ex.: `ATA_CAMPUS=Florianópolis`) para que o nome do câmpus apareça na ata; sem ela, o câmpus é omitido.
 
 Abra um terminal, acesse a pasta do servidor, instale as dependências e execute o serviço:
 ```bash
