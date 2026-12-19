@@ -1,6 +1,38 @@
 import { Search, Clock, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import type { LogAuditoria } from "../../types/logs";
 import { acaoColors, acaoLabels, formatarData, formatarHora, labelAcao, labelTabela } from "../../data/logsData";
+import { useTableSort, type SortValue } from "../../utils/useTableSort";
+import { SortableTh, Th } from "../ui/TablePrimitives";
+
+type LogSortKey = "data_hora" | "usuario" | "acao" | "modulo" | "registro" | "ip";
+
+function getLogSortValue(log: LogAuditoria, key: LogSortKey): SortValue {
+  switch (key) {
+    case "data_hora": {
+      const ts = Date.parse(log.data_hora);
+      return Number.isNaN(ts) ? log.data_hora : ts;
+    }
+    case "usuario":
+      return log.usuario_nome ?? "";
+    case "acao":
+      return labelAcao(log.acao);
+    case "modulo":
+      return labelTabela(log.tabela_afetada);
+    case "registro":
+      return log.registro_id ?? "";
+    case "ip":
+      return log.endereco_ip ?? "";
+  }
+}
+
+const LOG_COLUMNS: { key: LogSortKey; label: string }[] = [
+  { key: "data_hora", label: "Data / Hora" },
+  { key: "usuario", label: "Usuário" },
+  { key: "acao", label: "Ação" },
+  { key: "modulo", label: "Módulo" },
+  { key: "registro", label: "Registro" },
+  { key: "ip", label: "IP" },
+];
 
 interface LogsTabelaProps {
   logs: LogAuditoria[];
@@ -12,7 +44,7 @@ interface LogsTabelaProps {
   onVerDetalhes: (log: LogAuditoria) => void;
 }
 
-const COLUNAS = ["Data / Hora", "Usuário", "Ação", "Módulo", "Registro", "IP", "Detalhes"];
+const TOTAL_COLUNAS = LOG_COLUMNS.length + 1;
 
 export function AcaoBadge({ acao }: { acao: string }) {
   const c = acaoColors[acao] ?? acaoColors.LOGIN;
@@ -37,6 +69,7 @@ export default function LogsTabela({
   onVerDetalhes,
 }: LogsTabelaProps) {
   const primeiro = (pagina - 1) * porPagina + 1;
+  const { sortedItems, sort, toggleSort } = useTableSort(logs, getLogSortValue);
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -45,20 +78,23 @@ export default function LogsTabela({
           <table className="w-full">
             <thead>
               <tr className="bg-[#f7f8fa] border-b border-border">
-                {COLUNAS.map((col) => (
-                  <th
-                    key={col}
-                    className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap"
+                {LOG_COLUMNS.map((col) => (
+                  <SortableTh
+                    key={col.key}
+                    active={sort?.key === col.key}
+                    direction={sort?.direction}
+                    onSort={() => toggleSort(col.key)}
                   >
-                    {col}
-                  </th>
+                    {col.label}
+                  </SortableTh>
                 ))}
+                <Th>Detalhes</Th>
               </tr>
             </thead>
             <tbody>
-              {logs.length === 0 ? (
+              {sortedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={COLUNAS.length} className="px-4 py-12 text-center">
+                  <td colSpan={TOTAL_COLUNAS} className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <Search size={20} className="text-muted-foreground/40" />
                       <p className="text-sm text-muted-foreground">Nenhum log encontrado.</p>
@@ -66,7 +102,7 @@ export default function LogsTabela({
                   </td>
                 </tr>
               ) : (
-                logs.map((log) => (
+                sortedItems.map((log) => (
                   <tr
                     key={log.id_log}
                     className="border-b border-border last:border-0 hover:bg-[#f7f8fa] transition-colors"

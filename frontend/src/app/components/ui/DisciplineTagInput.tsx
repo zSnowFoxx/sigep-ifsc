@@ -82,7 +82,13 @@ export function DisciplineTagInput({ value, onChange }: DisciplineTagInputProps)
 
         {/* Dropdown de Resultados */}
         {search && filtered.length > 0 && (
-          <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-36 overflow-y-auto">
+          <div
+            className="absolute z-20 left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 max-h-44 overflow-y-auto"
+            style={{
+              boxShadow:
+                "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
+            }}
+          >
             {filtered.map((d) => (
               <button
                 key={d}
@@ -91,7 +97,7 @@ export function DisciplineTagInput({ value, onChange }: DisciplineTagInputProps)
                   onChange([...value, d]);
                   setSearch("");
                 }}
-                className="w-full text-left px-3 py-2 text-xs hover:bg-gray-50 transition-colors"
+                className="w-full text-left px-3 py-2 rounded-lg text-xs text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors"
               >
                 {d}
               </button>

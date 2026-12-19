@@ -50,9 +50,14 @@ export function useImportacaoPlanilha(onDadosAtualizados?: () => void) {
   const [syncErro, setSyncErro] = useState("");
   const [ultimaSync, setUltimaSync] = useState<UltimaSincronizacaoApi | null>(null);
 
+  // A sincronização automática via API do SIGAA ainda não está disponível no backend;
+  // evita disparar 404 desnecessário em /sincronizacao/ultima ao abrir o modal.
+  const apiSyncDisponivel = false;
+
   useEffect(() => {
+    if (!apiSyncDisponivel) return;
     buscarUltimaSincronizacao().then(setUltimaSync);
-  }, []);
+  }, [apiSyncDisponivel]);
 
   // ── Lógica Original de Planilha ──
   const recusar = useCallback((err: unknown, nomeArquivo?: string) => {

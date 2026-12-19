@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Check, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import { passwordMeetsRules } from "../../utils/authUtils";
 import { changePasswordApi } from "../../services/profileService";
+import { StatusBanner } from "../ui/StatusBanner";
 import { Card } from "./ProfileCard";
 import { PwInput } from "./ProfilePasswordInput";
 import { StrengthRule } from "./ProfilePasswordStrenght";
@@ -48,13 +49,13 @@ export function ProfilePassword() {
   return (
     <Card title="Segurança e Alterar Senha" icon={ShieldCheck}>
       {saveSuccess && (
-        <div
-          className="flex items-center gap-3 px-4 py-3 rounded-xl border mb-5 text-sm"
-          style={{ background: "#f0faf4", borderColor: "#bbf7d0", color: "#166534" }}
-        >
-          <CheckCircle2 size={15} className="shrink-0" />
-          <span className="font-semibold">Senha atualizada com sucesso!</span>
-        </div>
+        <StatusBanner
+          variant="success"
+          layout="card"
+          message="Senha atualizada com sucesso!"
+          onClose={() => setSaveSuccess(false)}
+          className="mb-5"
+        />
       )}
 
       <div className="space-y-4">

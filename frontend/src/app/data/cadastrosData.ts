@@ -110,12 +110,12 @@ export async function fetchAllInitialData() {
 
     return {
       ...d,
-      codigo: d.codigo || `DIR-2026-0${d.id}`,
+      codigo: d.codigo || "—",
       disciplina: discId ? (disciplinasMap.get(String(discId)) || d.disciplina) : "—",
       turma: turmaId ? (turmasMap.get(String(turmaId)) || d.turma) : "—",
       professor: profId ? (usuariosMap.get(String(profId)) || d.professor) : "Sem professor vinculado",
-      cargaHoraria: d.cargaHoraria || d.carga_horaria || "80h",
-      aulasPrevistas: d.aulasPrevistas || d.aulas_previstas || 96,
+      cargaHoraria: d.cargaHoraria || d.carga_horaria || "—",
+      aulasPrevistas: d.aulasPrevistas ?? d.aulas_previstas ?? 0,
     };
   });
 

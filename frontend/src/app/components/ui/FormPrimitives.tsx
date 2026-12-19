@@ -1,5 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, X, Plus, Check } from "lucide-react";
+import { CustomSelect } from "./CustomSelect";
+
+const DROPDOWN_SHADOW =
+  "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)";
 
 // ── Utilitários e Estilos Base ──────────────────────────────────────────────
 
@@ -111,32 +115,26 @@ export const FSelect: React.FC<FSelectProps> = ({
   placeholder = "Selecione...",
   disabled,
 }) => (
-  <div className="relative w-full">
-    <select
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
-      className={`${inputBase} appearance-none cursor-pointer pr-8`}
-      style={{
-        ...inputStyle,
-        color: value ? "#111827" : "#9ca3af",
-      }}
-      onFocus={focusCss}
-      onBlur={blurCss}
-    >
-      <option value="">{placeholder}</option>
-      {options.map((opt) => {
-        const val = typeof opt === "string" ? opt : opt.value;
-        const lbl = typeof opt === "string" ? opt : opt.label;
-        return (
-          <option key={val} value={val}>
-            {lbl}
-          </option>
-        );
-      })}
-    </select>
-    <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-  </div>
+  <CustomSelect
+    value={value}
+    onChange={onChange}
+    placeholder={placeholder}
+    disabled={disabled}
+    className="w-full"
+    triggerClassName="px-3 py-2.5 text-sm rounded-xl bg-gray-50"
+    triggerStyle={{
+      ...inputStyle,
+      color: value ? "#111827" : "#9ca3af",
+    }}
+    options={[
+      { value: "", label: placeholder },
+      ...options.map((opt) =>
+        typeof opt === "string"
+          ? { value: opt, label: opt }
+          : { value: opt.value, label: opt.label }
+      ),
+    ]}
+  />
 );
 
 export const FRow: React.FC<{ children: React.ReactNode; cols?: number }> = ({
@@ -256,13 +254,16 @@ export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
           onBlurCapture={blurCss}
         />
         {showMenu && (
-          <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-40 overflow-y-auto">
+          <div
+            className="absolute z-20 left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 max-h-44 overflow-y-auto"
+            style={{ boxShadow: DROPDOWN_SHADOW }}
+          >
             {suggestions.map((s) => (
               <button
                 key={s}
                 type="button"
                 onMouseDown={() => add(s)}
-                className="w-full text-left px-3 py-2 text-xs hover:bg-gray-50 transition-colors"
+                className="w-full text-left px-3 py-2 rounded-lg text-xs text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors"
               >
                 {s}
               </button>
@@ -271,7 +272,7 @@ export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
               <button
                 type="button"
                 onMouseDown={() => add(text.trim())}
-                className="w-full text-left px-3 py-2 text-xs hover:bg-purple-50 transition-colors flex items-center gap-2 border-t border-gray-100"
+                className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-purple-50 transition-colors flex items-center gap-2 border-t border-border mt-1 pt-2"
                 style={{ color: "#7e22ce" }}
               >
                 <Plus className="w-3 h-3" /> Criar nova função: &ldquo;{text.trim()}&rdquo;
@@ -300,13 +301,33 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
   placeholder,
 }) => {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   const toggle = (opt: string) =>
     value.includes(opt)
       ? onChange(value.filter((v) => v !== opt))
       : onChange([...value, opt]);
 
   return (
-    <div className="w-full">
+    <div ref={containerRef} className="w-full">
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
           {value.map((v) => (
@@ -335,9 +356,10 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-xl border bg-gray-50 transition-all"
+          className="w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-xl border bg-gray-50 transition-all cursor-pointer hover:border-primary/40"
           style={{
             borderColor: open ? "#15622f" : "#e5e7eb",
+            boxShadow: open ? "0 0 0 3px rgba(21,98,47,0.10)" : "inset 0 1px 2px rgba(0,0,0,0.03)",
             color: value.length ? "#111827" : "#9ca3af",
           }}
         >
@@ -346,31 +368,51 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
               ? `${value.length} turma(s) selecionada(s)`
               : placeholder || "Selecionar turmas..."}
           </span>
-          <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-muted-foreground transition-transform duration-150 ${
+              open ? "rotate-180 text-primary" : ""
+            }`}
+          />
         </button>
         {open && (
-          <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-44 overflow-y-auto">
-            {options.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => toggle(opt)}
-                className="w-full text-left px-3 py-2 text-xs hover:bg-gray-50 transition-colors flex items-center gap-2"
-              >
-                <div
-                  className={`w-4 h-4 rounded border flex items-center justify-center transition-all shrink-0 ${
-                    value.includes(opt)
-                      ? "bg-[#15622f] border-[#15622f]"
-                      : "border-gray-300"
-                  }`}
-                >
-                  {value.includes(opt) && (
-                    <Check className="w-2.5 h-2.5 text-white stroke-3" />
-                  )}
-                </div>
-                {opt}
-              </button>
-            ))}
+          <div
+            className="absolute z-20 left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 max-h-48 overflow-y-auto"
+            style={{ boxShadow: DROPDOWN_SHADOW }}
+          >
+            {options.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-muted-foreground text-center">
+                Nenhuma opção disponível.
+              </p>
+            ) : (
+              options.map((opt) => {
+                const selected = value.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => toggle(opt)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center gap-2 ${
+                      selected
+                        ? "bg-[#e8f0eb] text-[#0f4a23] font-semibold"
+                        : "text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23]"
+                    }`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded border flex items-center justify-center transition-all shrink-0 ${
+                        selected
+                          ? "bg-[#15622f] border-[#15622f]"
+                          : "border-gray-300 bg-white"
+                      }`}
+                    >
+                      {selected && (
+                        <Check className="w-2.5 h-2.5 text-white stroke-3" />
+                      )}
+                    </div>
+                    {opt}
+                  </button>
+                );
+              })
+            )}
           </div>
         )}
       </div>

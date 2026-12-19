@@ -1,4 +1,5 @@
-import { Search, X, Filter, ChevronDown } from "lucide-react";
+import { Search, X, Filter } from "lucide-react";
+import { CustomSelect } from "../ui/CustomSelect";
 
 interface AtendimentosFiltersProps {
   search: string;
@@ -46,29 +47,17 @@ export default function AtendimentosFilters({
         {/* Filtro por Motivo */}
         <div className="flex items-center gap-2">
           <Filter size={13} className="text-muted-foreground" />
-          <div className="relative">
-            <select
-              value={filterMotivo}
-              onChange={(e) => setFilterMotivo(e.target.value)}
-              className="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer transition-all min-w-55"
-              style={{
-                color: filterMotivo
-                  ? "var(--foreground)"
-                  : "var(--muted-foreground)",
-              }}
-            >
-              <option value="">Motivo do Atendimento</option>
-              {motivoOptions.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={12}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-            />
-          </div>
+          <CustomSelect
+            value={filterMotivo}
+            onChange={setFilterMotivo}
+            placeholder="Motivo do Atendimento"
+            className="min-w-56"
+            triggerClassName="px-3 py-2 text-sm rounded-lg bg-[#f7f8fa]"
+            options={[
+              { value: "", label: "Motivo do Atendimento" },
+              ...motivoOptions.map((o) => ({ value: o, label: o })),
+            ]}
+          />
           {filterMotivo && (
             <button
               onClick={() => setFilterMotivo("")}

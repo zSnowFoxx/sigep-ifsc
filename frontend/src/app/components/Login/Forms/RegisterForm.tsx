@@ -9,6 +9,7 @@ import {
 } from "../../../services/authService";
 import { HttpError } from "../../../services/apiClient";
 import { SIGAA_URL } from "../../../data/apiData";
+import { showAlert } from "../../ui/DialogProvider";
 import type { Role } from "../../../types/auth";
 import { StepDots } from "../../ui/StepDots";
 
@@ -121,7 +122,11 @@ export function RegisterForm({ onBack, onComplete }: RegisterFormProps) {
       if ((data as any).funcoes) setFuncoes((data as any).funcoes);
       setSigaaFetched(true);
     } catch (err: any) {
-      alert(err.message);
+      await showAlert({
+        title: "Consulta ao SIGAA indisponível",
+        message: err?.message || "Não foi possível consultar os dados no SIGAA.",
+        variant: "warning",
+      });
     } finally {
       setSigaaLoading(false);
     }

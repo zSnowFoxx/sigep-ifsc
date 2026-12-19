@@ -1,5 +1,6 @@
 import React from "react";
-import { Search, ChevronDown } from "lucide-react";
+import { Search } from "lucide-react";
+import { CustomSelect } from "./CustomSelect";
 
 export interface SearchInputProps {
   value: string;
@@ -49,26 +50,19 @@ export const FilterSelect: React.FC<FilterSelectProps> = ({
   options,
   placeholder,
 }) => (
-  <div className="relative shrink-0">
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="appearance-none pl-3 pr-8 py-2 text-xs rounded-xl border bg-gray-50 outline-none cursor-pointer font-medium"
-      style={{
-        borderColor: value ? "#15622f" : "#e5e7eb",
-        color: value ? "#0f4a23" : "#374151",
-      }}
-    >
-      <option value="">{placeholder}</option>
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
-    <ChevronDown
-      size={11}
-      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-    />
-  </div>
+  <CustomSelect
+    value={value}
+    onChange={onChange}
+    placeholder={placeholder}
+    className="shrink-0 min-w-36"
+    triggerClassName="px-3 py-2 text-xs rounded-xl bg-gray-50 font-medium"
+    triggerStyle={{
+      borderColor: value ? "#15622f" : "#e5e7eb",
+      color: value ? "#0f4a23" : "#374151",
+    }}
+    options={[
+      { value: "", label: placeholder },
+      ...options.map((o) => ({ value: o, label: o })),
+    ]}
+  />
 );

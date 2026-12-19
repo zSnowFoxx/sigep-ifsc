@@ -1,5 +1,6 @@
 import { Users, UserCheck } from "lucide-react";
 import type { TurmaData } from "../../../../types/conselho";
+import { CustomSelect } from "../../../ui/CustomSelect";
 
 interface DemandasTurmaProps {
   turmasData: TurmaData[];
@@ -19,16 +20,15 @@ export function DemandasTurma({
       {turmasData.length > 1 ? (
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-muted-foreground">Turma:</span>
-          <select
-            value={activeTurmaIdx}
-            onChange={(e) => setActiveTurmaIdx(Number(e.target.value))}
-            className="text-sm font-semibold border border-border rounded-lg px-3 py-1.5 bg-[#f7f8fa] outline-none focus:border-primary cursor-pointer"
-            style={{ color: "var(--primary)" }}
-          >
-            {turmasData.map((t, i) => (
-              <option key={i} value={i}>{t.nome}</option>
-            ))}
-          </select>
+          <CustomSelect
+            value={String(activeTurmaIdx)}
+            onChange={(v) => setActiveTurmaIdx(Number(v))}
+            searchable={false}
+            className="min-w-56"
+            triggerClassName="px-3 py-1.5 text-sm font-semibold rounded-lg bg-[#f7f8fa]"
+            triggerStyle={{ color: "var(--primary)" }}
+            options={turmasData.map((t, i) => ({ value: String(i), label: t.nome }))}
+          />
         </div>
       ) : (
         <span className="text-sm font-semibold" style={{ color: "var(--primary)" }}>{currentTurmaD.nome}</span>

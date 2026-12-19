@@ -1,6 +1,7 @@
-import { Search, X, ChevronDown } from "lucide-react";
+import { Search, X } from "lucide-react";
 import type { FiltrosLogs, OpcoesLogs } from "../../types/logs";
 import { labelAcao, labelTabela } from "../../data/logsData";
+import { CustomSelect } from "../ui/CustomSelect";
 
 interface LogsFiltrosProps {
   filtros: FiltrosLogs;
@@ -26,25 +27,14 @@ function Select({
   options: { value: string; label: string }[];
 }) {
   return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${controlClass} appearance-none pl-3 pr-8 cursor-pointer max-w-52`}
-        style={{ color: value ? "var(--foreground)" : "var(--muted-foreground)" }}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        size={12}
-        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-      />
-    </div>
+    <CustomSelect
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      className="min-w-40 max-w-56"
+      triggerClassName="px-3 py-2 text-sm rounded-lg bg-[#f7f8fa]"
+      options={[{ value: "", label: placeholder }, ...options]}
+    />
   );
 }
 

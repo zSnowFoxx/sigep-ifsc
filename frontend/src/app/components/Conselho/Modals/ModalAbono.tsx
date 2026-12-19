@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { Aluno, Disciplina } from "../../../types/conselho";
 import { TIPOS_ABONO, formatData } from "../../../services/conselhoService";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 interface ModalAbonoProps {
   abonomat: string | null;
@@ -119,15 +120,14 @@ export function ModalAbono({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-foreground mb-1.5">Tipo de justificativa</label>
-                  <select
+                  <CustomSelect
                     value={tipo}
-                    onChange={(e) => setTipo(e.target.value)}
-                    className="w-full appearance-none text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer"
-                  >
-                    {TIPOS_ABONO.map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
+                    onChange={setTipo}
+                    searchable={false}
+                    className="w-full"
+                    triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"
+                    options={TIPOS_ABONO.map((t) => ({ value: t, label: t }))}
+                  />
                 </div>
               </div>
               <p className="text-xs text-muted-foreground -mt-2">

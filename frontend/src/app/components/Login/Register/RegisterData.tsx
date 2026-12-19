@@ -3,6 +3,7 @@ import type { Role } from "../../../types/auth";
 import { FieldInput } from "../../ui/FieldInput";
 import { GreenBtn } from "../../ui/GreenBtn";
 import { OutlineBtn } from "../../ui/OutlineBtn";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 interface RegisterDataProps {
   name: string;
@@ -101,21 +102,19 @@ export function RegisterData({
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cargo / Função</label>
-            <div className="relative">
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as Role)}
-                disabled={loadingOptions}
-                className="w-full pl-3 pr-8 py-2.5 text-sm rounded-xl border bg-gray-50 outline-none appearance-none cursor-pointer disabled:opacity-50"
-                style={{ borderColor: "#e5e7eb", color: role ? "#111827" : "#9ca3af" }}
-              >
-                <option value="">{loadingOptions ? "Carregando cargos..." : "Selecione um cargo..."}</option>
-                {roleOptions.map((r) => (
-                  <option key={r} value={r}>{r}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
+            <CustomSelect
+              value={role}
+              onChange={(v) => setRole(v as Role)}
+              disabled={loadingOptions}
+              placeholder={loadingOptions ? "Carregando cargos..." : "Selecione um cargo..."}
+              className="w-full"
+              triggerClassName="px-3 py-2.5 text-sm rounded-xl bg-gray-50"
+              triggerStyle={{ borderColor: "#e5e7eb", color: role ? "#111827" : "#9ca3af" }}
+              options={[
+                { value: "", label: loadingOptions ? "Carregando cargos..." : "Selecione um cargo..." },
+                ...roleOptions.map((r) => ({ value: r, label: r })),
+              ]}
+            />
           </div>
         </div>
       )}

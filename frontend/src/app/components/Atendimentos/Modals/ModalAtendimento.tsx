@@ -6,11 +6,11 @@ import {
   Search,
   Calendar,
   User,
-  ChevronDown,
   AlertCircle,
   FileText,
 } from "lucide-react";
 import type { AlunoSugestao, ServidorOpcao } from "../../../types/atendimentos";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 interface ModalAtendimentoProps {
   onClose: () => void;
@@ -152,10 +152,12 @@ export default function ModalAtendimento({
                       setShowSugestoes(true);
                     }}
                     onFocus={() => setShowSugestoes(true)}
+                    onBlur={() => setTimeout(() => setShowSugestoes(false), 150)}
                     className="w-full pl-9 pr-8 py-2.5 text-sm rounded-xl border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
                   />
                   {fAlunoSelecionado && (
                     <button
+                      type="button"
                       onClick={() => {
                         setFAlunoSelecionado(null);
                         setFAlunoBusca("");
@@ -168,18 +170,26 @@ export default function ModalAtendimento({
                   {showSugestoes &&
                     sugestoesFiltradas.length > 0 &&
                     !fAlunoSelecionado && (
-                      <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded-xl shadow-lg z-10 overflow-hidden">
+                      <div
+                        className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-20 max-h-56 overflow-y-auto"
+                        style={{
+                          boxShadow:
+                            "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
+                        }}
+                      >
                         {sugestoesFiltradas.map((s) => (
                           <button
                             key={s.matricula}
-                            className="w-full text-left px-3 py-2.5 hover:bg-[#f7f8fa] transition-colors border-b border-border last:border-0"
-                            onClick={() => {
+                            type="button"
+                            className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f0fdf4] transition-colors group"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
                               setFAlunoSelecionado(s);
                               setFAlunoBusca("");
                               setShowSugestoes(false);
                             }}
                           >
-                            <p className="text-sm font-medium text-foreground">
+                            <p className="text-sm font-medium text-foreground group-hover:text-[#0f4a23]">
                               {s.nome}
                             </p>
                             <p className="text-xs text-muted-foreground">
@@ -227,28 +237,21 @@ export default function ModalAtendimento({
                   <div className="relative">
                     <User
                       size={13}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
                     />
-                    <select
+                    <CustomSelect
                       value={fServidor}
-                      onChange={(e) => setFServidor(e.target.value)}
-                      className="w-full appearance-none pl-9 pr-8 py-2.5 text-sm rounded-xl border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer transition-all"
-                      style={{
-                        color: fServidor
-                          ? "var(--foreground)"
-                          : "var(--muted-foreground)",
-                      }}
-                    >
-                      <option value="">Selecione...</option>
-                      {servidoresOptions.map((o) => (
-                        <option key={o.id} value={String(o.id)}>
-                          {o.cargo ? `${o.nome} (${o.cargo})` : o.nome}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      size={12}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                      onChange={setFServidor}
+                      placeholder="Selecione..."
+                      className="w-full"
+                      triggerClassName="pl-9 pr-3 py-2.5 text-sm rounded-xl bg-[#f7f8fa]"
+                      options={[
+                        { value: "", label: "Selecione..." },
+                        ...servidoresOptions.map((o) => ({
+                          value: String(o.id),
+                          label: o.cargo ? `${o.nome} (${o.cargo})` : o.nome,
+                        })),
+                      ]}
                     />
                   </div>
                 </div>
@@ -264,28 +267,18 @@ export default function ModalAtendimento({
                   <div className="relative">
                     <AlertCircle
                       size={13}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
                     />
-                    <select
+                    <CustomSelect
                       value={fMotivo}
-                      onChange={(e) => setFMotivo(e.target.value)}
-                      className="w-full appearance-none pl-9 pr-8 py-2.5 text-sm rounded-xl border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer transition-all"
-                      style={{
-                        color: fMotivo
-                          ? "var(--foreground)"
-                          : "var(--muted-foreground)",
-                      }}
-                    >
-                      <option value="">Selecione...</option>
-                      {motivoOptions.map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      size={12}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                      onChange={setFMotivo}
+                      placeholder="Selecione..."
+                      className="w-full"
+                      triggerClassName="pl-9 pr-3 py-2.5 text-sm rounded-xl bg-[#f7f8fa]"
+                      options={[
+                        { value: "", label: "Selecione..." },
+                        ...motivoOptions.map((o) => ({ value: o, label: o })),
+                      ]}
                     />
                   </div>
                 </div>
@@ -296,28 +289,18 @@ export default function ModalAtendimento({
                   <div className="relative">
                     <FileText
                       size={13}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
                     />
-                    <select
+                    <CustomSelect
                       value={fContato}
-                      onChange={(e) => setFContato(e.target.value)}
-                      className="w-full appearance-none pl-9 pr-8 py-2.5 text-sm rounded-xl border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer transition-all"
-                      style={{
-                        color: fContato
-                          ? "var(--foreground)"
-                          : "var(--muted-foreground)",
-                      }}
-                    >
-                      <option value="">Selecione...</option>
-                      {contatoOptions.map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      size={12}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                      onChange={setFContato}
+                      placeholder="Selecione..."
+                      className="w-full"
+                      triggerClassName="pl-9 pr-3 py-2.5 text-sm rounded-xl bg-[#f7f8fa]"
+                      options={[
+                        { value: "", label: "Selecione..." },
+                        ...contatoOptions.map((o) => ({ value: o, label: o })),
+                      ]}
                     />
                   </div>
                 </div>

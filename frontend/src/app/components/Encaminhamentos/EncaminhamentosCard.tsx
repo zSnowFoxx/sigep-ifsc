@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   X,
-  User,
   Sparkles,
   GraduationCap,
   MessageSquare,
@@ -18,6 +17,8 @@ import type { Encaminhamento } from "../../types/encaminhamentos";
 import type { ServidorRef } from "../../services/conselhoService";
 import { tipoConfig, categoriaColors } from "../../data/encaminhamentosData";
 import { atualizarMetaEncaminhamento } from "../../services/encaminhamentosService";
+import { CustomSelect } from "../ui/CustomSelect";
+import { StatusBanner } from "../ui/StatusBanner";
 
 interface EncaminhamentosCardProps {
   selected: Encaminhamento | null;
@@ -82,7 +83,6 @@ export default function EncaminhamentosCard({
   const [editPrazoIso, setEditPrazoIso] = useState("");
   const [salvandoMeta, setSalvandoMeta] = useState(false);
   const [savedMeta, setSavedMeta] = useState(false);
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [erroMeta, setErroMeta] = useState("");
 
   if (!selected) return null;
@@ -93,7 +93,6 @@ export default function EncaminhamentosCard({
     setEditPrazoIso(toISODate(selected.prazo ?? ""));
     setEditingMeta(true);
     setSavedMeta(false);
-    setShowSuggestions(false);
     setErroMeta("");
   };
 
@@ -155,7 +154,6 @@ export default function EncaminhamentosCard({
 
       setEditingMeta(false);
       setSavedMeta(true);
-      setShowSuggestions(false);
       if (onMetaSalvaSuccess) onMetaSalvaSuccess();
       setTimeout(() => setSavedMeta(false), 2500);
     } catch (err: unknown) {
@@ -259,53 +257,26 @@ export default function EncaminhamentosCard({
                   <Pencil size={11} /> Editar Atribuição e Prazo
                 </p>
                 <div className="grid grid-cols-2 gap-3">
-                  {/* Autocomplete de Servidores vindo do Backend */}
-                  <div className="relative">
+                  {/* Combobox de Servidores vindo do Backend */}
+                  <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
                       <UserCog size={11} /> Servidor Responsável
                     </label>
-                    <input
-                      type="text"
+                    <CustomSelect
                       value={editResponsavelNome}
-                      onChange={(e) => {
-                        setEditResponsavelNome(e.target.value);
-                        setShowSuggestions(true);
-                      }}
-                      onFocus={() => setShowSuggestions(true)}
-                      onBlur={() =>
-                        setTimeout(() => setShowSuggestions(false), 150)
-                      }
-                      placeholder="Buscar servidor no sistema..."
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 bg-white outline-none focus:border-primary focus:ring-2 focus:ring-(--primary)/10 placeholder:text-gray-400 text-gray-800 transition-all"
-                      autoComplete="off"
+                      onChange={setEditResponsavelNome}
+                      placeholder="Selecione um servidor..."
+                      searchable
+                      className="w-full"
+                      triggerClassName="px-3 py-2 text-sm rounded-lg bg-white border-gray-200 text-gray-800"
+                      options={[
+                        ...(editResponsavelNome &&
+                        !servidores.some((s) => s.nome === editResponsavelNome)
+                          ? [{ value: editResponsavelNome, label: editResponsavelNome }]
+                          : []),
+                        ...servidores.map((s) => ({ value: s.nome, label: s.nome })),
+                      ]}
                     />
-                    {showSuggestions && (() => {
-                      const q = editResponsavelNome.toLowerCase();
-                      const matches = servidores.filter(
-                        (s) =>
-                          s.nome.toLowerCase().includes(q) &&
-                          s.nome !== editResponsavelNome
-                      );
-                      return matches.length > 0 ? (
-                        <ul className="absolute z-50 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-44 overflow-y-auto divide-y divide-gray-100">
-                          {matches.map((s) => (
-                            <li key={s.id}>
-                              <button
-                                type="button"
-                                onMouseDown={() => {
-                                  setEditResponsavelNome(s.nome);
-                                  setShowSuggestions(false);
-                                }}
-                                className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-[#f0fdf4] hover:text-primary transition-colors flex items-center gap-2"
-                              >
-                                <User size={11} className="text-gray-400 shrink-0" />
-                                {s.nome}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null;
-                    })()}
                   </div>
 
                   {/* Input Date para Prazo */}
@@ -342,10 +313,7 @@ export default function EncaminhamentosCard({
                     {salvandoMeta ? "Salvando..." : "Salvar"}
                   </button>
                   <button
-                    onClick={() => {
-                      setEditingMeta(false);
-                      setShowSuggestions(false);
-                    }}
+                    onClick={() => setEditingMeta(false)}
                     disabled={salvandoMeta}
                     className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
                   >
@@ -495,11 +463,7 @@ export default function EncaminhamentosCard({
             </div>
           )}
 
-          {erro && (
-            <p className="mt-4 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-              {erro}
-            </p>
-          )}
+          {erro && <StatusBanner variant="error" layout="card" message={erro} className="mt-4" />}
         </div>
 
         {/* Rodapé */}

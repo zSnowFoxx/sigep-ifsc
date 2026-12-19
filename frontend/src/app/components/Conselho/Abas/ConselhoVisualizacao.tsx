@@ -1,5 +1,34 @@
+import { useMemo } from "react";
 import { BarChart2, ExternalLink, Search } from "lucide-react";
 import type { Aluno, TurmaData } from "../../../types/conselho";
+import { CustomSelect } from "../../ui/CustomSelect";
+import { SortableTh, Th } from "../../ui/TablePrimitives";
+import { useTableSort, type SortValue } from "../../../utils/useTableSort";
+
+type VizSortKey = "matricula" | "nome" | "turma" | "media" | "infreq";
+
+interface VizRow {
+  matricula: string;
+  nome: string;
+  email?: string | null;
+  turma: string;
+  atencao: boolean;
+  risco: boolean;
+  media: number;
+  infreq: number;
+}
+
+function getVizSortValue(row: VizRow, key: VizSortKey): SortValue {
+  return row[key];
+}
+
+const VIZ_COLUMNS: { key: VizSortKey; label: string }[] = [
+  { key: "matricula", label: "Matrícula" },
+  { key: "nome", label: "Nome" },
+  { key: "turma", label: "Turma" },
+  { key: "media", label: "Média Geral" },
+  { key: "infreq", label: "Infrequência" },
+];
 
 interface ConselhoVisualizacaoProps {
   alunos: Aluno[];
@@ -11,10 +40,10 @@ interface ConselhoVisualizacaoProps {
   getDisciplinas: (matricula: string, turma: string) => any[];
   computeMedia: (disciplinas: any[]) => number;
   computeInfreq: (disciplinas: any[]) => number;
-  emailFromNome: (nome: string) => string;
   setVizAlunoDetail: (aluno: {
     matricula: string;
     nome: string;
+    email?: string | null;
     turma: string;
     atencao: boolean;
     risco: boolean;
@@ -31,26 +60,42 @@ export default function ConselhoVisualizacao({
   getDisciplinas,
   computeMedia,
   computeInfreq,
-  emailFromNome,
   setVizAlunoDetail,
 }: ConselhoVisualizacaoProps) {
-  // Se o aluno tiver `a.turmaId` e você precisa buscar o nome em turmasData:
-const allStudents = [
-  ...alunos.map((a) => ({
-    ...a,
-    risco: a.risco ?? false,
-    turma: a.turma ?? "",
-  })),
-].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const vizRows = useMemo<VizRow[]>(() => {
+    const allStudents = alunos
+      .map((a) => ({
+        ...a,
+        risco: a.risco ?? false,
+        turma: a.turma ?? "",
+      }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
-  const vizFiltered = allStudents.filter((a) => {
-    const matchSearch =
-      !vizSearch ||
-      a.nome.toLowerCase().includes(vizSearch.toLowerCase()) ||
-      a.matricula.includes(vizSearch);
-    const matchTurma = !vizTurmaFilter || a.turma === vizTurmaFilter;
-    return matchSearch && matchTurma;
-  });
+    return allStudents
+      .filter((a) => {
+        const matchSearch =
+          !vizSearch ||
+          a.nome.toLowerCase().includes(vizSearch.toLowerCase()) ||
+          a.matricula.includes(vizSearch);
+        const matchTurma = !vizTurmaFilter || a.turma === vizTurmaFilter;
+        return matchSearch && matchTurma;
+      })
+      .map((a) => {
+        const discs = getDisciplinas(a.matricula, a.turma);
+        return {
+          matricula: a.matricula,
+          nome: a.nome,
+          email: a.email,
+          turma: a.turma,
+          atencao: a.atencao,
+          risco: a.risco,
+          media: computeMedia(discs),
+          infreq: computeInfreq(discs),
+        };
+      });
+  }, [alunos, vizSearch, vizTurmaFilter, getDisciplinas, computeMedia, computeInfreq]);
+
+  const { sortedItems: vizFiltered, sort, toggleSort } = useTableSort(vizRows, getVizSortValue);
 
   return (
     <div className="h-full overflow-y-auto px-6 py-6">
@@ -81,18 +126,17 @@ const allStudents = [
                 className="pl-8 pr-3 py-2 text-sm rounded-lg border border-border bg-card outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all w-72"
               />
             </div>
-            <select
+            <CustomSelect
               value={vizTurmaFilter}
-              onChange={(e) => setVizTurmaFilter(e.target.value)}
-              className="text-sm px-3 py-2 rounded-lg border border-border bg-card outline-none focus:border-primary cursor-pointer text-foreground"
-            >
-              <option value="">Todas as turmas</option>
-              {turmasData.map((t: any) => (
-                <option key={t.nome} value={t.nome}>
-                  {t.nome}
-                </option>
-              ))}
-            </select>
+              onChange={setVizTurmaFilter}
+              placeholder="Todas as turmas"
+              className="min-w-48"
+              triggerClassName="px-3 py-2 text-sm rounded-lg bg-card"
+              options={[
+                { value: "", label: "Todas as turmas" },
+                ...turmasData.map((t: any) => ({ value: t.nome, label: t.nome })),
+              ]}
+            />
           </div>
         </div>
 
@@ -102,23 +146,22 @@ const allStudents = [
             <table className="w-full">
               <thead>
                 <tr className="bg-[#f7f8fa] border-b border-border">
-                  {["Matrícula", "Nome", "Turma", "Média Geral", "Infrequência", ""].map(
-                    (col, i) => (
-                      <th
-                        key={i}
-                        className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap"
-                      >
-                        {col}
-                      </th>
-                    )
-                  )}
+                  {VIZ_COLUMNS.map((col) => (
+                    <SortableTh
+                      key={col.key}
+                      active={sort?.key === col.key}
+                      direction={sort?.direction}
+                      onSort={() => toggleSort(col.key)}
+                    >
+                      {col.label}
+                    </SortableTh>
+                  ))}
+                  <Th />
                 </tr>
               </thead>
               <tbody>
                 {vizFiltered.map((a) => {
-                  const discs = getDisciplinas(a.matricula, a.turma);
-                  const media = computeMedia(discs);
-                  const infreq = computeInfreq(discs);
+                  const { media, infreq } = a;
                   const mediaColor =
                     media < 6
                       ? "text-red-600"
@@ -174,7 +217,7 @@ const allStudents = [
                               {a.nome}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {emailFromNome(a.nome)}
+                              {a.email || "E-mail não cadastrado"}
                             </p>
                           </div>
                         </div>
@@ -211,6 +254,7 @@ const allStudents = [
                             setVizAlunoDetail({
                               matricula: a.matricula,
                               nome: a.nome,
+                              email: a.email,
                               turma: a.turma,
                               atencao: a.atencao,
                               risco: a.risco,

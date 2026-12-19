@@ -3,7 +3,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
-  Wifi,
+  WifiOff,
 } from "lucide-react";
 import { SYNC_META_INFO } from "../../data/importarDados";
 import type {
@@ -18,6 +18,7 @@ interface SincronizacaoCardProps {
   syncErro: string;
   ultimaSync: UltimaSincronizacaoApi | null;
   onSync: () => void;
+  apiDisponivel?: boolean;
 }
 
 export default function SincronizacaoCard({
@@ -27,51 +28,57 @@ export default function SincronizacaoCard({
   syncErro,
   ultimaSync,
   onSync,
+  apiDisponivel = false,
 }: SincronizacaoCardProps) {
   return (
     <div
       className="flex flex-col rounded-xl border-2 overflow-hidden transition-all"
       style={{
-        borderColor:
-          syncState === "success"
+        borderColor: !apiDisponivel
+          ? "var(--border)"
+          : syncState === "success"
             ? "#22c55e"
             : syncState === "error"
-            ? "#ef4444"
-            : "var(--primary)",
-        boxShadow: "0 0 0 4px rgba(21,98,47,0.07)",
+              ? "#ef4444"
+              : "var(--primary)",
       }}
     >
       {/* Header do Card */}
       <div
         className="px-5 py-3.5 flex items-center gap-3"
-        style={{ background: "var(--secondary)" }}
+        style={{ background: apiDisponivel ? "var(--secondary)" : "#f7f8fa" }}
       >
         <div
           className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: "var(--primary)" }}
+          style={{ background: apiDisponivel ? "var(--primary)" : "#9ca3af" }}
         >
-          <Wifi size={15} color="white" />
+          <WifiOff size={15} color="white" />
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-bold text-foreground">
             Sincronização automática
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Atualiza os dados carregados.
+            Integração direta com API do SIGAA.
           </p>
         </div>
-        <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
-          API Online
+        <span
+          className={`flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 border ${
+            apiDisponivel
+              ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+              : "text-amber-700 bg-amber-50 border-amber-200"
+          }`}
+        >
+          {apiDisponivel ? "API Online" : "Não configurada"}
         </span>
       </div>
 
       {/* Corpo do Card */}
       <div className="flex-1 px-5 py-4 space-y-4">
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Sincroniza os dados atualizados em tempo real diretamente do
-          servidor, incluindo matrículas, turmas, notas parciais e registros de
-          frequência.
+          {apiDisponivel
+            ? "Sincroniza os dados atualizados diretamente da API institucional do SIGAA."
+            : "A sincronização automática via API do SIGAA ainda não está credenciada neste ambiente. Utilize a importação manual por planilha CSV ao lado para carregar turmas, alunos, notas e frequências."}
         </p>
 
         {syncState === "syncing" && (
@@ -144,7 +151,7 @@ export default function SincronizacaoCard({
               <m.icon
                 size={12}
                 className="shrink-0"
-                style={{ color: "var(--primary)" }}
+                style={{ color: apiDisponivel ? "var(--primary)" : "#9ca3af" }}
               />
               {m.text}
             </div>
@@ -153,14 +160,21 @@ export default function SincronizacaoCard({
 
         {/* Botão de Ação */}
         <button
+          type="button"
           onClick={onSync}
-          disabled={syncState === "syncing" || syncState === "success"}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+          disabled={!apiDisponivel || syncState === "syncing" || syncState === "success"}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
           style={{
-            background: syncState === "success" ? "#22c55e" : "var(--primary)",
+            background: !apiDisponivel
+              ? "#6b7280"
+              : syncState === "success"
+                ? "#22c55e"
+                : "var(--primary)",
           }}
         >
-          {syncState === "syncing" ? (
+          {!apiDisponivel ? (
+            <>Integração SIGAA pendente</>
+          ) : syncState === "syncing" ? (
             <>
               <RefreshCw size={15} className="animate-spin" /> Sincronizando...
             </>

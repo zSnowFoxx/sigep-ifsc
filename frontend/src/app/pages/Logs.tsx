@@ -4,6 +4,7 @@ import LogsHeader from "../components/Logs/LogsHeader";
 import LogsFiltros from "../components/Logs/LogsFiltros";
 import LogsTabela from "../components/Logs/LogsTabela";
 import ModalLogDetalhes from "../components/Logs/Modals/ModalLogDetalhes";
+import { StatusBanner } from "../components/ui/StatusBanner";
 
 export default function Logs() {
   const {
@@ -29,14 +30,7 @@ export default function Logs() {
     <div className="flex flex-col h-full bg-background overflow-hidden relative">
       <LogsHeader onAtualizar={atualizar} loading={loading} />
 
-      {erro && (
-        <div className="shrink-0 px-6 py-2.5 bg-red-50 border-b border-red-200 flex items-center justify-between gap-4">
-          <p className="text-xs font-semibold text-red-700">{erro}</p>
-          <button onClick={() => setErro("")} className="text-xs text-red-700 hover:underline shrink-0">
-            Fechar
-          </button>
-        </div>
-      )}
+      {erro && <StatusBanner variant="error" message={erro} onClose={() => setErro("")} />}
 
       <LogsFiltros
         filtros={filtros}

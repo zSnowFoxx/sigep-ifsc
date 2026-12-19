@@ -13,6 +13,7 @@ import EncaminhamentosHeader from "../components/Encaminhamentos/Encaminhamentos
 import EncaminhamentosFiltros from "../components/Encaminhamentos/EncaminhamentosFiltros";
 import EncaminhamentosQuadros from "../components/Encaminhamentos/EncaminhamentosQuadros";
 import EncaminhamentosCard from "../components/Encaminhamentos/EncaminhamentosCard";
+import { StatusBanner } from "../components/ui/StatusBanner";
 
 // Prazo a partir do qual um encaminhamento em aberto conta como "vencendo" (inclui os vencidos).
 const DIAS_ALERTA_PRAZO = 7;
@@ -168,6 +169,8 @@ export default function Encaminhamentos({ podeRegistrar }: EncaminhamentosProps)
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <EncaminhamentosHeader cards={cards} />
 
+      {error && <StatusBanner variant="error" message={error} onClose={() => setError("")} />}
+
       <EncaminhamentosFiltros
         filterSearch={filterSearch}
         setFilterSearch={setFilterSearch}
@@ -189,10 +192,6 @@ export default function Encaminhamentos({ podeRegistrar }: EncaminhamentosProps)
       {loading ? (
         <p className="text-sm text-muted-foreground text-center py-16">
           Carregando encaminhamentos...
-        </p>
-      ) : error ? (
-        <p className="text-sm font-semibold text-red-600 text-center py-16">
-          {error}
         </p>
       ) : (
         <EncaminhamentosQuadros

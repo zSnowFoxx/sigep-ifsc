@@ -16,6 +16,7 @@ import Logs from "./pages/Logs";
 
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
+import { DialogProvider } from "./components/ui/DialogProvider";
 
 import type { UserSession } from "./types/auth";
 import type { StudentRisk } from "./types/dashboard";
@@ -121,17 +122,20 @@ export default function App() {
 
   if (!authenticated) {
     return (
-      <Login 
-        onLogin={(user) => {
-          setUserProfile(user);
-          setActiveNav(Math.max(telaInicial(user.permissoes), 0));
-          setAuthenticated(true);
-        }} 
-      />
+      <DialogProvider>
+        <Login
+          onLogin={(user) => {
+            setUserProfile(user);
+            setActiveNav(Math.max(telaInicial(user.permissoes), 0));
+            setAuthenticated(true);
+          }}
+        />
+      </DialogProvider>
     );
   }
 
   return (
+    <DialogProvider>
     <div
       className="flex h-screen w-full overflow-hidden bg-background"
       style={{ fontFamily: "'Inter', sans-serif" }}
@@ -189,6 +193,16 @@ export default function App() {
               totalRiskStudents={totalRiskStudents}
               hidden={activeNav !== 0}
               loggedUser={userProfile}
+              onVerTodosAlunos={() => {
+                if (filterCurso || filterFase || filterTurma || filterDisciplina) {
+                  setFilterCurso("");
+                  setFilterFase("");
+                  setFilterTurma("");
+                  setFilterDisciplina("");
+                } else if (pode(userProfile, "cadastros.ver")) {
+                  setActiveNav(5);
+                }
+              }}
             />
             )}
 
@@ -207,6 +221,11 @@ export default function App() {
                     mode={conselhoTipo}
                     podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
                     podeEncaminhar={pode(userProfile, "encaminhamentos.registrar")}
+                    onImportar={
+                      pode(userProfile, "importacao.executar")
+                        ? () => setImportarOpen(true)
+                        : undefined
+                    }
                   />
                 )
               )
@@ -254,5 +273,6 @@ export default function App() {
         )}
       </div>
     </div>
+    </DialogProvider>
   );
 }

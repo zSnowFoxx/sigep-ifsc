@@ -11,6 +11,7 @@ import {
 import { MODELOS_IMPORTACAO } from "../../data/importarDados";
 import type { ImportState } from "../../types/importarDados";
 import type { RecusaImportacao } from "../RelatorioImportacao";
+import { CustomSelect } from "../ui/CustomSelect";
 
 interface ImportacaoCardProps {
   importState: ImportState;
@@ -82,26 +83,22 @@ export default function ImportacaoCard({
           <div className="relative">
             <FileSpreadsheet
               size={13}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
             />
-            <select
+            <CustomSelect
               value={modeloImport}
-              onChange={(e) => onChangeModelo(e.target.value)}
-              className="w-full appearance-none text-sm font-medium pl-9 pr-8 py-2.5 rounded-lg border-2 bg-white outline-none cursor-pointer transition-all"
-              style={{
+              onChange={onChangeModelo}
+              searchable={false}
+              className="w-full"
+              triggerClassName="pl-9 pr-3 py-2.5 text-sm font-medium rounded-lg border-2 bg-white"
+              triggerStyle={{
                 borderColor: "var(--primary)",
                 color: "var(--foreground)",
               }}
-            >
-              {Object.entries(MODELOS_IMPORTACAO).map(([valor, m]) => (
-                <option key={valor} value={valor}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <ChevronRight
-              size={13}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none rotate-90"
+              options={Object.entries(MODELOS_IMPORTACAO).map(([valor, m]) => ({
+                value: valor,
+                label: m.label,
+              }))}
             />
           </div>
         </div>

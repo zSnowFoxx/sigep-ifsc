@@ -7,6 +7,7 @@ import {
   type MatrizPermissoes,
   type PermissaoCatalogo,
 } from "../services/permissoesService";
+import { StatusBanner } from "../components/ui/StatusBanner";
 
 interface PerfisPermissoesProps {
   // Chamado depois de salvar, para a sessão recarregar as permissões do próprio usuário.
@@ -161,22 +162,8 @@ export default function PerfisPermissoes({ onSalvo }: PerfisPermissoesProps) {
         </div>
       </div>
 
-      {erro && (
-        <div className="shrink-0 px-6 py-2.5 bg-red-50 border-b border-red-200 flex items-center justify-between gap-4">
-          <p className="text-xs font-semibold text-red-700">{erro}</p>
-          <button onClick={() => setErro("")} className="text-xs text-red-700 hover:underline shrink-0">
-            Fechar
-          </button>
-        </div>
-      )}
-      {aviso && (
-        <div className="shrink-0 px-6 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between gap-4">
-          <p className="text-xs font-semibold text-emerald-700">{aviso}</p>
-          <button onClick={() => setAviso("")} className="text-xs text-emerald-700 hover:underline shrink-0">
-            Fechar
-          </button>
-        </div>
-      )}
+      {erro && <StatusBanner variant="error" message={erro} onClose={() => setErro("")} />}
+      {aviso && <StatusBanner variant="success" message={aviso} onClose={() => setAviso("")} />}
 
       <div className="flex-1 overflow-auto p-6">
         {loading && !matriz ? (

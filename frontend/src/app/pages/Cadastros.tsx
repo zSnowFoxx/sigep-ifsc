@@ -7,6 +7,8 @@ import { entityServices } from "../services/cadastrosService";
 
 // Componentes da Página
 import { CadastrosHeader } from "../components/Cadastros/CadastrosHeader";
+import { showAlert, showConfirm } from "../components/ui/DialogProvider";
+import { StatusBanner } from "../components/ui/StatusBanner";
 import { CadastrosCards } from "../components/Cadastros/CadastrosCards";
 import { CadastrosFilters } from "../components/Cadastros/CadastrosFilters";
 
@@ -47,6 +49,7 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
   const [funcoesOptions, setFuncoesOptions] = useState<string[]>([]);
   const [periodosOptions, setPeriodosOptions] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string>("");
 
   // Navegação e Filtros
   const [activeTab, setActiveTab] = useState<CategoryKey>("alunos");
@@ -74,6 +77,7 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
   const loadInitialData = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError("");
       const data = await fetchAllInitialData();
       setAlunos(data.alunos);
       setServidores(data.servidores);
@@ -86,6 +90,9 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
       setPeriodosOptions(data.periodos);
     } catch (error) {
       console.error("Erro ao carregar dados do servidor:", error);
+      setLoadError(
+        error instanceof Error ? error.message : "Não foi possível carregar os cadastros do servidor."
+      );
     } finally {
       setLoading(false);
     }
@@ -227,13 +234,24 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
       handleCloseModal();
     } catch (error) {
       console.error("Erro ao salvar os dados:", error);
-      alert(`Não foi possível salvar os dados no servidor.\n${error instanceof Error ? error.message : ""}`);
+      await showAlert({
+        title: "Erro ao salvar cadastro",
+        message: `Não foi possível salvar os dados no servidor.\n${error instanceof Error ? error.message : ""}`.trim(),
+        variant: "error",
+      });
     }
   };
 
   const handleDelete = async () => {
     if (!recordKey(editingItem)) return;
-    if (!confirm("Tem certeza que deseja remover este cadastro?")) return;
+    const confirmado = await showConfirm({
+      title: `Excluir ${currentCategory.entity.toLowerCase()}`,
+      message: "Tem certeza que deseja remover este cadastro? Esta ação não poderá ser desfeita.",
+      variant: "danger",
+      confirmLabel: "Excluir cadastro",
+      cancelLabel: "Cancelar",
+    });
+    if (!confirmado) return;
 
     try {
       const service = entityServices[activeTab];
@@ -242,7 +260,11 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
       handleCloseModal();
     } catch (error) {
       console.error("Erro ao excluir o registro:", error);
-      alert(`Não foi possível excluir o registro no servidor.\n${error instanceof Error ? error.message : ""}`);
+      await showAlert({
+        title: "Erro ao excluir cadastro",
+        message: `Não foi possível excluir o registro no servidor.\n${error instanceof Error ? error.message : ""}`.trim(),
+        variant: "error",
+      });
     }
   };
 
@@ -250,15 +272,19 @@ export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastro
   const editar = podeEditar ? handleOpenEdit : undefined;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-background">
-      <div className="w-full px-6 py-6 space-y-5">
-        <CadastrosHeader entityName={currentCategory.entity} onOpenCreate={podeEditar ? handleOpenCreate : undefined} />
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      <CadastrosHeader entityName={currentCategory.entity} onOpenCreate={podeEditar ? handleOpenCreate : undefined} />
 
+      {loadError && (
+        <StatusBanner variant="error" message={loadError} onClose={() => setLoadError("")} />
+      )}
+
+      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
         <CadastrosCards activeTab={activeTab} onTabChange={handleTabChange} />
 
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-100 bg-[#fafbfc]">
-            <h2 className="text-sm font-bold text-gray-800">{currentCategory.entityPlural}</h2>
+        <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+          <div className="flex items-center gap-3 px-5 py-4 border-b border-border bg-[#fafbfc]">
+            <h2 className="text-sm font-bold text-foreground">{currentCategory.entityPlural}</h2>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#e8f0eb] text-[#0f4a23]">
               {loading ? "Carregando..." : countLabel}
             </span>

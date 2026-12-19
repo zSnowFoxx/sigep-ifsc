@@ -1,21 +1,68 @@
 import { AlertTriangle, UserCheck, ExternalLink } from "lucide-react";
 import { pode } from "../../utils/permissoes";
+import { useTableSort, type SortValue } from "../../utils/useTableSort";
 import type { UserSession } from "../../types/auth";
 import type { StudentRisk, NivelRisco } from "../../types/dashboard";
 import { riscoConfig } from "../../data/dashData";
 import {
   TableContainer,
   Th,
+  SortableTh,
   Td,
   TRow,
   EmptyState,
 } from "../ui/TablePrimitives";
+
+type RiscoSortKey =
+  | "matricula"
+  | "nome"
+  | "turma"
+  | "media"
+  | "infrequencia"
+  | "fatores"
+  | "risco";
+
+const RISCO_WEIGHT: Record<NivelRisco, number> = {
+  medio: 1,
+  alto: 2,
+  critico: 3,
+};
+
+function getRiscoSortValue(s: StudentRisk, key: RiscoSortKey): SortValue {
+  switch (key) {
+    case "matricula":
+      return s.matricula;
+    case "nome":
+      return s.nome;
+    case "turma":
+      return s.turma;
+    case "media":
+      return s.media;
+    case "infrequencia":
+      return s.infrequencia;
+    case "fatores":
+      return Array.isArray(s.fatores) ? s.fatores.join(", ") : "";
+    case "risco":
+      return RISCO_WEIGHT[s.risco] ?? 0;
+  }
+}
+
+const RISK_COLUMNS: { key: RiscoSortKey; label: string }[] = [
+  { key: "matricula", label: "Matrícula" },
+  { key: "nome", label: "Nome do Aluno" },
+  { key: "turma", label: "Turma" },
+  { key: "media", label: "Média Parcial" },
+  { key: "infrequencia", label: "% Infrequência" },
+  { key: "fatores", label: "Fatores de Alerta" },
+  { key: "risco", label: "Nível de Risco" },
+];
 
 interface PainelRiscoProps {
   filteredStudents: StudentRisk[];
   totalRiskStudents: number;
   selectedPeriod: string;
   onEncaminhar: (matricula: string) => void;
+  onVerTodosAlunos?: () => void;
   loggedUser?: UserSession | null;
 }
 
@@ -24,11 +71,13 @@ export default function PainelRisco({
   totalRiskStudents,
   selectedPeriod,
   onEncaminhar,
+  onVerTodosAlunos,
   loggedUser = null,
 }: PainelRiscoProps) {
 
   // A coluna "Encaminhar" só aparece para quem pode abrir encaminhamentos (RBAC).
   const semEncaminhar = !pode(loggedUser, "encaminhamentos.registrar");
+  const { sortedItems, sort, toggleSort } = useTableSort(filteredStudents, getRiscoSortValue);
 
   return (
     <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
@@ -62,27 +111,27 @@ export default function PainelRisco({
       <TableContainer>
         <thead>
           <tr>
-            {semEncaminhar ? (
-              ["Matrícula", "Nome do Aluno", "Turma", "Média Parcial", "% Infrequência", "Fatores de Alerta", "Nível de Risco"].map((col, idx) => (
-                <Th key={col} className={idx === 6 ? "text-right" : ""}>
-                  {col}
-                </Th>
-              ))
-            ) : (
-              // Com a coluna de ações
-              ["Matrícula", "Nome do Aluno", "Turma", "Média Parcial", "% Infrequência", "Fatores de Alerta", "Nível de Risco", "Ações"].map((col, idx) => (
-                <Th key={col} className={idx === 7 ? "text-right" : ""}>
-                  {col}
-                </Th>
-              ))
-            )}
+            {RISK_COLUMNS.map((col) => (
+              <SortableTh
+                key={col.key}
+                active={sort?.key === col.key}
+                direction={sort?.direction}
+                onSort={() => toggleSort(col.key)}
+              >
+                {col.label}
+              </SortableTh>
+            ))}
+            {!semEncaminhar && <Th className="text-right">Ações</Th>}
           </tr>
         </thead>
         <tbody>
-          {filteredStudents.length === 0 ? (
-            <EmptyState colSpan={8} message="Nenhum aluno encontrado para os filtros selecionados." />
+          {sortedItems.length === 0 ? (
+            <EmptyState
+              colSpan={semEncaminhar ? 7 : 8}
+              message="Nenhum aluno encontrado para os filtros selecionados."
+            />
           ) : (
-            filteredStudents.map((s, i) => {
+            sortedItems.map((s, i) => {
               const risco = s.risco as NivelRisco;
               const cfg = riscoConfig[risco] ?? {
                 rowClass: "",
@@ -211,9 +260,16 @@ export default function PainelRisco({
         <p className="text-xs text-muted-foreground">
           Exibindo {filteredStudents.length} de {totalRiskStudents} alunos em alerta
         </p>
-        <button className="text-xs font-medium flex items-center gap-1 hover:underline" style={{ color: "var(--primary)" }}>
-          Ver todos os alunos <ExternalLink size={11} />
-        </button>
+        {onVerTodosAlunos && (
+          <button
+            type="button"
+            onClick={onVerTodosAlunos}
+            className="text-xs font-medium flex items-center gap-1 hover:underline"
+            style={{ color: "var(--primary)" }}
+          >
+            Ver todos os alunos <ExternalLink size={11} />
+          </button>
+        )}
       </div>
     </div>
   );

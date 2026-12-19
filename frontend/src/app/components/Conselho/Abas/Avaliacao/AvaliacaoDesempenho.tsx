@@ -1,6 +1,6 @@
 import React from "react";
-import { ChevronDown } from "lucide-react";
 import type { Disciplina } from "../../../../types/conselho";
+import { CustomSelect } from "../../../ui/CustomSelect";
 import { PainelDisciplinas } from "./PainelDisciplinas";
 
 interface AvaliacaoDesempenhoProps {
@@ -90,21 +90,18 @@ export function AvaliacaoDesempenho({
         <label className="block text-xs font-semibold text-foreground mb-1.5">
           Selecione a Disciplina para Retificação:
         </label>
-        <div className="relative">
-          <select
-            value={discIdx}
-            onChange={(e) => setSelectedDisc((prev) => ({ ...prev, [selectedAluno]: Number(e.target.value) }))}
-            className="w-full appearance-none text-sm font-medium pl-3 pr-8 py-2 rounded-lg border border-border bg-white outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer transition-all"
-            style={{ color: "var(--foreground)" }}
-          >
-            {discs.map((d, i) => (
-              <option key={i} value={i}>
-                {d.nome} ({d.ch}h) — {d.professor}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-        </div>
+        <CustomSelect
+          value={String(discIdx)}
+          onChange={(v) => setSelectedDisc((prev) => ({ ...prev, [selectedAluno]: Number(v) }))}
+          searchable={false}
+          className="w-full"
+          triggerClassName="px-3 py-2 text-sm font-medium rounded-lg bg-white"
+          triggerStyle={{ color: "var(--foreground)" }}
+          options={discs.map((d, i) => ({
+            value: String(i),
+            label: `${d.nome} (${d.ch}h) — ${d.professor}`,
+          }))}
+        />
       </div>
 
       {/* Editor de Disciplina (PainelDisciplinas) */}

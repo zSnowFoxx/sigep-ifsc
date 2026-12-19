@@ -2,6 +2,7 @@ import { X, Calendar, Users, BookOpen } from "lucide-react";
 import { CATEGORIAS_REGISTRO } from "../../../data/conselhoData";
 import type { Aluno, Disciplina, EncItemData } from "../../../types/conselho";
 import type { ServidorRef } from "../../../services/conselhoService";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 interface ModalRegistroProps {
   setNovoRegOpen: (open: boolean) => void;
@@ -75,29 +76,31 @@ export default function ModalRegistro({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">Estudante <span className="text-red-500">*</span></label>
-              <select
+              <CustomSelect
                 value={nrMatricula}
-                onChange={(e) => setNrMatricula(e.target.value)}
-                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary cursor-pointer"
-              >
-                <option value="">— Selecione —</option>
-                {alunos.map((a) => (
-                  <option key={a.matricula} value={a.matricula}>{a.nome}</option>
-                ))}
-              </select>
+                onChange={setNrMatricula}
+                placeholder="— Selecione —"
+                className="w-full"
+                triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"
+                options={[
+                  { value: "", label: "— Selecione —" },
+                  ...alunos.map((a) => ({ value: a.matricula, label: a.nome })),
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">Docente relatante <span className="text-red-500">*</span></label>
-              <select
-                value={nrDocenteId ?? ""}
-                onChange={(e) => setNrDocenteId(e.target.value ? Number(e.target.value) : null)}
-                className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary cursor-pointer"
-              >
-                <option value="">— Selecione —</option>
-                {servidores.map((s) => (
-                  <option key={s.id} value={s.id}>{s.nome}</option>
-                ))}
-              </select>
+              <CustomSelect
+                value={nrDocenteId !== null ? String(nrDocenteId) : ""}
+                onChange={(v) => setNrDocenteId(v ? Number(v) : null)}
+                placeholder="— Selecione —"
+                className="w-full"
+                triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"
+                options={[
+                  { value: "", label: "— Selecione —" },
+                  ...servidores.map((s) => ({ value: String(s.id), label: s.nome })),
+                ]}
+              />
             </div>
           </div>
 
@@ -135,14 +138,17 @@ export default function ModalRegistro({
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1.5">Categoria <span className="text-red-500">*</span></label>
-            <select
+            <CustomSelect
               value={nrCategoria}
-              onChange={(e) => setNrCategoria(e.target.value)}
-              className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary cursor-pointer"
-            >
-              <option value="">— Selecione —</option>
-              {CATEGORIAS_REGISTRO.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+              onChange={setNrCategoria}
+              placeholder="— Selecione —"
+              className="w-full"
+              triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"
+              options={[
+                { value: "", label: "— Selecione —" },
+                ...CATEGORIAS_REGISTRO.map((c) => ({ value: c, label: c })),
+              ]}
+            />
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1">Registro Docente <span className="text-red-500">*</span></label>

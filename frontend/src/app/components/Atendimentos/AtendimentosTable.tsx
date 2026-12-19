@@ -1,6 +1,33 @@
 import { Search, Clock, HeartHandshake, ExternalLink } from "lucide-react";
 import type { AtendimentoItem } from "../../types/atendimentos";
 import { motivoIcons, motivoColors } from "../../data/atendimentosData";
+import { parseBrDateTime, useTableSort, type SortValue } from "../../utils/useTableSort";
+import { SortableTh, Th } from "../ui/TablePrimitives";
+
+type AtendimentoSortKey = "data" | "aluno" | "turma" | "servidor" | "motivo";
+
+function getAtendimentoSortValue(a: AtendimentoItem, key: AtendimentoSortKey): SortValue {
+  switch (key) {
+    case "data":
+      return parseBrDateTime(a.data, a.hora);
+    case "aluno":
+      return a.aluno;
+    case "turma":
+      return a.turma;
+    case "servidor":
+      return a.servidor;
+    case "motivo":
+      return a.motivo;
+  }
+}
+
+const ATENDIMENTO_COLUMNS: { key: AtendimentoSortKey; label: string }[] = [
+  { key: "data", label: "Data / Hora" },
+  { key: "aluno", label: "Aluno" },
+  { key: "turma", label: "Turma" },
+  { key: "servidor", label: "Servidor Responsável" },
+  { key: "motivo", label: "Motivo Principal" },
+];
 
 interface AtendimentosTableProps {
   filtered: AtendimentoItem[];
@@ -13,6 +40,8 @@ export default function AtendimentosTable({
   totalAtendimentos,
   onViewRelato,
 }: AtendimentosTableProps) {
+  const { sortedItems, sort, toggleSort } = useTableSort(filtered, getAtendimentoSortValue);
+
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-6 my-5 bg-card rounded-xl border border-border overflow-hidden">
@@ -20,25 +49,21 @@ export default function AtendimentosTable({
           <table className="w-full">
             <thead>
               <tr className="bg-[#f7f8fa] border-b border-border">
-                {[
-                  "Data / Hora",
-                  "Aluno",
-                  "Turma",
-                  "Servidor Responsável",
-                  "Motivo Principal",
-                  "Ações",
-                ].map((col) => (
-                  <th
-                    key={col}
-                    className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap"
+                {ATENDIMENTO_COLUMNS.map((col) => (
+                  <SortableTh
+                    key={col.key}
+                    active={sort?.key === col.key}
+                    direction={sort?.direction}
+                    onSort={() => toggleSort(col.key)}
                   >
-                    {col}
-                  </th>
+                    {col.label}
+                  </SortableTh>
                 ))}
+                <Th>Ações</Th>
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {sortedItems.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
@@ -50,7 +75,7 @@ export default function AtendimentosTable({
                   </td>
                 </tr>
               ) : (
-                filtered.map((a) => {
+                sortedItems.map((a) => {
                   const MotivoIcon = motivoIcons[a.motivo] ?? HeartHandshake;
                   const colors = motivoColors[a.motivo] ?? motivoColors["Outro"];
                   return (

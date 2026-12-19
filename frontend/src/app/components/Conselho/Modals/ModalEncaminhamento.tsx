@@ -2,6 +2,7 @@ import { X, Send } from "lucide-react";
 import { CATEGORIAS_REGISTRO } from "../../../data/conselhoData";
 import type { Aluno } from "../../../types/conselho";
 import type { ServidorRef } from "../../../services/conselhoService";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 interface ModalEncaminhamentoProps {
   setNovoEncOpen: (open: boolean) => void;
@@ -60,10 +61,17 @@ export default function ModalEncaminhamento({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">Estudante <span className="text-red-500">*</span></label>
-              <select value={neMatricula} onChange={(e) => setNeMatricula(e.target.value)} className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary cursor-pointer">
-                <option value="">— Selecione —</option>
-                {alunos.map((a) => <option key={a.matricula} value={a.matricula}>{a.nome}</option>)}
-              </select>
+              <CustomSelect
+                value={neMatricula}
+                onChange={setNeMatricula}
+                placeholder="— Selecione —"
+                className="w-full"
+                triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"
+                options={[
+                  { value: "", label: "— Selecione —" },
+                  ...alunos.map((a) => ({ value: a.matricula, label: a.nome })),
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">Turma</label>
@@ -78,17 +86,31 @@ export default function ModalEncaminhamento({
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1.5">Categoria <span className="text-red-500">*</span></label>
-            <select value={neCategoria} onChange={(e) => setNeCategoria(e.target.value)} className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary cursor-pointer">
-              <option value="">— Selecione —</option>
-              {CATEGORIAS_REGISTRO.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <CustomSelect
+              value={neCategoria}
+              onChange={setNeCategoria}
+              placeholder="— Selecione —"
+              className="w-full"
+              triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"
+              options={[
+                { value: "", label: "— Selecione —" },
+                ...CATEGORIAS_REGISTRO.map((c) => ({ value: c, label: c })),
+              ]}
+            />
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1.5">Servidor responsável</label>
-            <select value={neServidorId} onChange={(e) => setNeServidorId(e.target.value)} className="w-full text-sm px-3 py-2.5 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary cursor-pointer">
-              <option value="">— Selecione —</option>
-              {servidores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
-            </select>
+            <CustomSelect
+              value={neServidorId}
+              onChange={setNeServidorId}
+              placeholder="— Selecione —"
+              className="w-full"
+              triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"
+              options={[
+                { value: "", label: "— Selecione —" },
+                ...servidores.map((s) => ({ value: String(s.id), label: s.nome })),
+              ]}
+            />
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1.5">Descrição</label>

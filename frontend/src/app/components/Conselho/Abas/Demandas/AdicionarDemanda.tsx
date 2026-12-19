@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import type { GravidadeDemanda } from "../../../../types/conselho";
+import { CustomSelect } from "../../../ui/CustomSelect";
 
 interface AdicionarDemandaProps {
   addDemanda: (situacao: string, gravidade: GravidadeDemanda) => void;
@@ -58,15 +59,18 @@ export function AdicionarDemanda({ addDemanda }: AdicionarDemandaProps) {
       </div>
       <div>
         <label className="block text-xs font-semibold text-muted-foreground mb-1">Gravidade</label>
-        <select
+        <CustomSelect
           value={demandaGrav}
-          onChange={(e) => setDemandaGrav(e.target.value as GravidadeDemanda)}
-          className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-white outline-none focus:border-primary cursor-pointer"
-        >
-          <option value="nao-urgente">Não urgente</option>
-          <option value="urgente">Urgente</option>
-          <option value="critica">Crítica</option>
-        </select>
+          onChange={(v) => setDemandaGrav(v as GravidadeDemanda)}
+          searchable={false}
+          className="w-full"
+          triggerClassName="px-3 py-2 text-sm rounded-lg bg-white"
+          options={[
+            { value: "nao-urgente", label: "Não urgente" },
+            { value: "urgente", label: "Urgente" },
+            { value: "critica", label: "Crítica" },
+          ]}
+        />
       </div>
       <div className="flex justify-end gap-2 pt-1">
         <button
