@@ -27,6 +27,7 @@ Acompanhamento em tempo real de estudantes em situação de vulnerabilidade ou r
 * **Classificação de Risco:** Categorização visual em níveis **Médio**, **Alto** e **Crítico**.
 * **Fatores de Alerta:** Exibição detalhada dos motivos que geraram a sinalização.
 * **Fluxo de Atendimento:** Ação direta para iniciar o atendimento pedagógico/NAE com o aluno.
+* **Estatísticas dos alunos:** Indicadores (média geral, aprovação parcial, infrequência média e matrículas sem nota) e gráficos de distribuição por nível de risco, evolução do risco por período, faixas de média, faixas de infrequência, turmas com mais alunos em risco e disciplinas com mais médias abaixo de 6. Seguem os mesmos filtros do painel (período, curso, fase, turma e disciplina), cada gráfico tem a alternativa em tabela, e os dados vêm de `GET /api/dashboard/estatisticas`.
 
 ### 2. Autenticação e Controle de Acesso
 

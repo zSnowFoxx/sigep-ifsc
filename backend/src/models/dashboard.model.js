@@ -191,7 +191,165 @@ async function getFilterOptions(periodo) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Estatísticas dos alunos (gráficos do dashboard). Uma linha por aluno e turma, com a média e a
+// infrequência efetiva (já com abonos), inclusive de quem ainda não tem nota lançada.
+
+const FAIXAS_MEDIA = [
+  { faixa: '0 a 2', min: 0, max: 2 },
+  { faixa: '2 a 4', min: 2, max: 4 },
+  { faixa: '4 a 6', min: 4, max: 6 },
+  { faixa: '6 a 8', min: 6, max: 8 },
+  { faixa: '8 a 10', min: 8, max: Infinity }
+];
+const FAIXAS_INFREQUENCIA = [
+  { faixa: 'Até 5%', min: 0, max: 5 },
+  { faixa: '5% a 10%', min: 5, max: 10 },
+  { faixa: '10% a 15%', min: 10, max: 15 },
+  { faixa: '15% a 20%', min: 15, max: 20 },
+  { faixa: '20% ou mais', min: 20, max: Infinity }
+];
+const NIVEIS = ['baixo', 'medio', 'alto', 'critico'];
+
+const media = (valores) => (valores.length > 0 ? roundOne(valores.reduce((s, v) => s + v, 0) / valores.length) : null);
+const pct = (parte, total) => (total > 0 ? roundOne((parte * 100) / total) : 0);
+const contarFaixas = (valores, faixas) =>
+  faixas.map(({ faixa, min, max }) => ({ faixa, alunos: valores.filter((v) => v >= min && v < max).length }));
+
+// Classifica cada linha (aluno x turma) e resume. Pura, para ser testada sem banco.
+function resumirLinhas(linhas) {
+  const classificadas = linhas.map((l) => {
+    const m = roundOne(l.media);
+    const inf = roundOne(l.infrequencia);
+    const semDados = m === null && inf === null;
+    return { ...l, media: m, infrequencia: inf, risco: semDados ? null : classificarRisco(m, inf ?? 0).risco };
+  });
+  const comMedia = classificadas.filter((l) => l.media !== null);
+  const comFreq = classificadas.filter((l) => l.infrequencia !== null);
+  const emRisco = (l) => l.risco !== null && l.risco !== 'baixo';
+
+  return {
+    classificadas,
+    resumo: {
+      alunos: new Set(classificadas.map((l) => l.alunoId)).size,
+      matriculas: classificadas.length,
+      mediaGeral: media(comMedia.map((l) => l.media)),
+      infrequenciaMedia: media(comFreq.map((l) => l.infrequencia)),
+      aprovacaoParcial: pct(comMedia.filter((l) => l.media >= 6).length, comMedia.length),
+      acimaLimiteFaltas: pct(comFreq.filter((l) => l.infrequencia > 15).length, comFreq.length),
+      semNotas: classificadas.filter((l) => l.media === null).length,
+      emRisco: classificadas.filter(emRisco).length
+    },
+    risco: [
+      ...NIVEIS.map((nivel) => ({ nivel, alunos: classificadas.filter((l) => l.risco === nivel).length })),
+      { nivel: 'sem_dados', alunos: classificadas.filter((l) => l.risco === null).length }
+    ],
+    faixasMedia: contarFaixas(comMedia.map((l) => l.media), FAIXAS_MEDIA),
+    faixasInfrequencia: contarFaixas(comFreq.map((l) => l.infrequencia), FAIXAS_INFREQUENCIA),
+    emRisco
+  };
+}
+
+// Agrupa as linhas por uma chave e resume cada grupo (turmas, períodos).
+function porGrupo(classificadas, chave, rotulo, emRisco) {
+  const grupos = new Map();
+  for (const l of classificadas) {
+    if (!grupos.has(l[chave])) grupos.set(l[chave], []);
+    grupos.get(l[chave]).push(l);
+  }
+  return [...grupos.values()].map((ls) => {
+    const risco = ls.filter(emRisco).length;
+    return {
+      ...rotulo(ls[0]),
+      alunos: ls.length,
+      emRisco: risco,
+      percentualRisco: pct(risco, ls.length),
+      media: media(ls.filter((l) => l.media !== null).map((l) => l.media)),
+      infrequencia: media(ls.filter((l) => l.infrequencia !== null).map((l) => l.infrequencia))
+    };
+  });
+}
+
+const SQL_LINHAS = (where) => `
+  SELECT a.id AS alunoId, t.id AS turmaId, t.nome AS turma, c.nome AS curso,
+    CONCAT(p.ano, '.', p.semestre) AS periodo,
+    AVG(nf.media) AS media,
+    AVG(CASE WHEN nf.id IS NULL THEN NULL ELSE ${INFREQUENCIA_EFETIVA} END) AS infrequencia
+  FROM alunos a
+  JOIN matriculas m ON m.aluno_id = a.id
+  JOIN turmas t ON t.id = m.turma_id
+  JOIN cursos c ON c.id = t.curso_id
+  JOIN periodos p ON p.id = t.periodo_id
+  LEFT JOIN notas_frequencias nf ON nf.matricula_id = m.id
+  LEFT JOIN diarios di ON di.id = nf.diario_id
+  LEFT JOIN disciplinas d ON d.id = di.disciplina_id
+  LEFT JOIN (
+    SELECT nota_frequencia_id, SUM(horas) AS horas FROM conselhos_abonos GROUP BY nota_frequencia_id
+  ) ab ON ab.nota_frequencia_id = nf.id
+  ${where}
+  GROUP BY a.id, t.id, t.nome, c.nome, p.ano, p.semestre`;
+
+const numeroOuNulo = (v) => (v === null || v === undefined ? null : Number(v));
+const normalizar = (rows) =>
+  rows.map((r) => ({ ...r, media: numeroOuNulo(r.media), infrequencia: numeroOuNulo(r.infrequencia) }));
+
+// Filtros iguais aos do painel de risco. A evolução por período ignora período, turma e
+// disciplina (compara os semestres do mesmo curso e fase).
+async function getEstatisticas(filtros = {}) {
+  const atual = buildRiskFilters(filtros);
+  const historico = buildRiskFilters({ curso: filtros.curso, fase: filtros.fase });
+
+  const [[linhas], [linhasHistorico], [disciplinas]] = await Promise.all([
+    pool.query(SQL_LINHAS(atual.where), atual.params),
+    pool.query(SQL_LINHAS(historico.where), historico.params),
+    pool.query(
+      `SELECT d.id, d.nome AS disciplina,
+         COUNT(nf.media) AS alunos,
+         AVG(nf.media) AS media,
+         SUM(nf.media < 6) AS abaixoDeSeis
+       FROM notas_frequencias nf
+       JOIN matriculas m ON m.id = nf.matricula_id
+       JOIN alunos a ON a.id = m.aluno_id
+       JOIN turmas t ON t.id = m.turma_id
+       JOIN cursos c ON c.id = t.curso_id
+       JOIN periodos p ON p.id = t.periodo_id
+       JOIN diarios di ON di.id = nf.diario_id
+       JOIN disciplinas d ON d.id = di.disciplina_id
+       ${atual.where}
+       GROUP BY d.id, d.nome
+       HAVING COUNT(nf.media) > 0`,
+      atual.params
+    )
+  ]);
+
+  const { classificadas, resumo, risco, faixasMedia, faixasInfrequencia, emRisco } = resumirLinhas(normalizar(linhas));
+  const historicoClassificado = resumirLinhas(normalizar(linhasHistorico)).classificadas;
+
+  return {
+    resumo,
+    risco,
+    faixasMedia,
+    faixasInfrequencia,
+    turmas: porGrupo(classificadas, 'turmaId', (l) => ({ turma: l.turma, curso: l.curso, periodo: l.periodo }), emRisco)
+      .sort((a, b) => b.percentualRisco - a.percentualRisco || b.emRisco - a.emRisco),
+    disciplinas: disciplinas
+      .map((d) => ({
+        disciplina: d.disciplina,
+        alunos: Number(d.alunos),
+        media: roundOne(Number(d.media)),
+        abaixoDeSeis: Number(d.abaixoDeSeis),
+        percentualAbaixo: pct(Number(d.abaixoDeSeis), Number(d.alunos))
+      }))
+      .sort((a, b) => b.percentualAbaixo - a.percentualAbaixo || b.abaixoDeSeis - a.abaixoDeSeis),
+    periodos: porGrupo(historicoClassificado, 'periodo', (l) => ({ periodo: l.periodo }), emRisco).sort((a, b) =>
+      a.periodo.localeCompare(b.periodo, 'pt-BR', { numeric: true })
+    )
+  };
+}
+
 module.exports = {
+  getEstatisticas,
+  resumirLinhas,
   getStats,
   getFilterOptions,
   findRiskStudents

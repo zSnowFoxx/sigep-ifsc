@@ -3,6 +3,7 @@ import { LayoutDashboard } from "lucide-react";
 import Cards from "../components/Dashboard/Cards";
 import Filtros from "../components/Dashboard/Filtros";
 import PainelRisco from "../components/Dashboard/PainelRisco";
+import Estatisticas from "../components/Dashboard/Estatisticas";
 import ModalEncaminhamento from "../components/Conselho/Modals/ModalEncaminhamento";
 import { backend } from "../services/apiClient";
 import { criarEncaminhamentoNovo, type ServidorRef } from "../services/conselhoService";
@@ -127,6 +128,16 @@ export default function Dashboard({
           setFilterTurma={setFilterTurma}
           filterDisciplina={filterDisciplina}
           setFilterDisciplina={setFilterDisciplina}
+        />
+
+        <Estatisticas
+          filtros={{
+            periodo: selectedPeriod,
+            curso: filterCurso,
+            fase: filterFase,
+            turma: filterTurma,
+            disciplina: filterDisciplina,
+          }}
         />
 
         <PainelRisco

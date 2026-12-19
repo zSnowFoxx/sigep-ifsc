@@ -29,7 +29,19 @@ const getRiskStudents = asyncHandler(async (req, res) => {
   res.json({ success: true, data: students });
 });
 
+// Mesmos filtros do painel de risco: ?periodo=&curso=&fase=&turma=&disciplina=
+const getEstatisticas = asyncHandler(async (req, res) => {
+  const filters = Object.fromEntries(
+    RISK_FILTERS.filter((key) => typeof req.query[key] === 'string' && req.query[key].trim()).map((key) => [
+      key,
+      req.query[key].trim()
+    ])
+  );
+  res.json({ success: true, data: await dashboardModel.getEstatisticas(filters) });
+});
+
 module.exports = {
+  getEstatisticas,
   getStats,
   getFilterOptions,
   getRiskStudents
