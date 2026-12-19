@@ -2,7 +2,7 @@ const { Router } = require('express');
 
 const authenticate = require('../middlewares/authenticate');
 const { authenticateWrites } = authenticate;
-const { exigirGestaoNaEscrita } = require('../middlewares/exigirGestao');
+const { porMetodo, naEscrita, exigir } = require('../middlewares/autorizar');
 
 const router = Router();
 
@@ -13,30 +13,46 @@ router.get('/health', (req, res) => {
 
 router.use('/auth', require('./auth.routes'));
 
-// Listas lidas pelo formulário de autocadastro, antes do login.
-// Escrita só para os perfis de gestão (utils/permissoes.js).
-router.use('/perfis', authenticateWrites, exigirGestaoNaEscrita, require('./perfil.routes'));
-router.use('/funcoes', authenticateWrites, exigirGestaoNaEscrita, require('./funcao.routes'));
-router.use('/cursos', authenticateWrites, exigirGestaoNaEscrita, require('./curso.routes'));
-router.use('/disciplinas', authenticateWrites, exigirGestaoNaEscrita, require('./disciplina.routes'));
+// Listas lidas pelo formulário de autocadastro, antes do login: leitura pública, escrita autenticada
+// e autorizada pelo perfil (RBAC, ver utils/rbac.js).
+const cadastro = naEscrita(exigir('cadastros.gerenciar'));
+router.use('/perfis', authenticateWrites, naEscrita(exigir('permissoes.gerenciar')), require('./perfil.routes'));
+router.use('/funcoes', authenticateWrites, naEscrita(exigir('usuarios.gerenciar')), require('./funcao.routes'));
+router.use('/cursos', authenticateWrites, cadastro, require('./curso.routes'));
+router.use('/disciplinas', authenticateWrites, cadastro, require('./disciplina.routes'));
 
 // Daqui em diante, todas as rotas exigem token.
 router.use(authenticate);
 
-// Usuários: gestores alteram qualquer um; os demais, só o próprio nome e e-mail (ver user.routes).
+// Permissões e matriz de perfis (tela "Perfis e Permissões").
+router.use('/permissoes', require('./permissao.routes'));
+
+// Cadastros-base: a leitura alimenta as demais telas (conselhos, atendimentos...), então fica
+// liberada a qualquer usuário autenticado; a escrita exige cadastros.gerenciar.
+// Usuários: usuarios.gerenciar altera qualquer conta; os demais, só o próprio nome e e-mail.
 router.use('/users', require('./user.routes'));
-// Cadastros-base: escrita só para os perfis de gestão.
-router.use('/periodos', exigirGestaoNaEscrita, require('./periodo.routes'));
-router.use('/turmas', exigirGestaoNaEscrita, require('./turma.routes'));
-router.use('/diarios', exigirGestaoNaEscrita, require('./diario.routes'));
-router.use('/alunos', exigirGestaoNaEscrita, require('./aluno.routes'));
-router.use('/matriculas', exigirGestaoNaEscrita, require('./matricula.routes'));
-router.use('/notas-frequencias', exigirGestaoNaEscrita, require('./notaFrequencia.routes'));
+router.use('/periodos', cadastro, require('./periodo.routes'));
+router.use('/turmas', cadastro, require('./turma.routes'));
+router.use('/diarios', cadastro, require('./diario.routes'));
+router.use('/alunos', cadastro, require('./aluno.routes'));
+router.use('/matriculas', cadastro, require('./matricula.routes'));
+router.use('/notas-frequencias', cadastro, require('./notaFrequencia.routes'));
+router.use('/importacoes', exigir('importacao.executar'), require('./importacao.routes'));
+
+// Módulos. A tela do conselho também lê o painel de risco e os encaminhamentos, por isso
+// conselhos.ver basta para essas leituras.
 router.use('/conselhos', require('./conselho.routes'));
-router.use('/atendimentos', require('./atendimento.routes'));
-router.use('/encaminhamentos', require('./encaminhamento.routes'));
-router.use('/importacoes', exigirGestaoNaEscrita, require('./importacao.routes'));
-router.use('/logs-auditoria', require('./logAuditoria.routes'));
-router.use('/dashboard', require('./dashboard.routes'));
+router.use(
+  '/atendimentos',
+  porMetodo({ leitura: 'atendimentos.ver', escrita: 'atendimentos.registrar' }),
+  require('./atendimento.routes')
+);
+router.use(
+  '/encaminhamentos',
+  porMetodo({ leitura: ['encaminhamentos.ver', 'conselhos.ver'], escrita: 'encaminhamentos.registrar' }),
+  require('./encaminhamento.routes')
+);
+router.use('/logs-auditoria', exigir('auditoria.ver'), require('./logAuditoria.routes'));
+router.use('/dashboard', porMetodo({ leitura: ['dashboard.ver', 'conselhos.ver'] }), require('./dashboard.routes'));
 
 module.exports = router;

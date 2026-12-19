@@ -4,6 +4,9 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Cadastros from "./pages/Cadastros";
+import PerfisPermissoes from "./pages/PerfisPermissoes";
+import { telaInicial } from "./data/sideData";
+import { pode } from "./utils/permissoes";
 import Atendimentos from "./pages/Atendimentos";
 import ConselhosLista from "./pages/ConselhosLista";
 import ConselhoDeClasse from "./pages/ConselhoDeClasse";
@@ -48,6 +51,7 @@ export default function App() {
         const user = await fetchSessionUser();
         if (user) {
           setUserProfile(user);
+          setActiveNav(Math.max(telaInicial(user.permissoes), 0));
           setAuthenticated(true);
         } else {
           setAuthenticated(false);
@@ -91,7 +95,7 @@ export default function App() {
   // Painel de risco do período selecionado; com filtros, busca também o total do período
   // para o "Exibindo X de Y".
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated || !pode(userProfile, "dashboard.ver")) return;
     let mounted = true;
     const temFiltro = Boolean(filterCurso || filterFase || filterTurma || filterDisciplina);
     Promise.all([
@@ -113,13 +117,14 @@ export default function App() {
     return () => {
       mounted = false;
     };
-  }, [authenticated, selectedPeriod, filterCurso, filterFase, filterTurma, filterDisciplina]);
+  }, [authenticated, userProfile, selectedPeriod, filterCurso, filterFase, filterTurma, filterDisciplina]);
 
   if (!authenticated) {
     return (
       <Login 
         onLogin={(user) => {
           setUserProfile(user);
+          setActiveNav(Math.max(telaInicial(user.permissoes), 0));
           setAuthenticated(true);
         }} 
       />
@@ -158,8 +163,7 @@ export default function App() {
           setConselhoMode={setConselhoMode}
           setImportarOpen={setImportarOpen}
           setShowPerfil={setShowPerfil}
-          acessoAuditoria={userProfile?.acessoAuditoria ?? false}
-          acessoGestao={userProfile?.acessoGestao ?? false}
+          permissoes={userProfile?.permissoes ?? []}
           hidden={showPerfil || (activeNav === 1 && conselhoMode === "workspace")}
         />
 
@@ -170,6 +174,7 @@ export default function App() {
           />
         ) : (
           <main className="flex-1 overflow-auto relative">
+            {pode(userProfile, "dashboard.ver") && (
             <Dashboard
               selectedPeriod={selectedPeriod}
               filterCurso={filterCurso}
@@ -185,10 +190,12 @@ export default function App() {
               hidden={activeNav !== 0}
               loggedUser={userProfile}
             />
+            )}
 
-            {activeNav === 1 && (
+            {activeNav === 1 && pode(userProfile, "conselhos.ver") && (
               conselhoMode === "list" ? (
                 <ConselhosLista
+                  podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
                   onEnterConselho={(tipo, id) => { setConselhoTipo(tipo); setConselhoId(id); setConselhoMode("workspace"); }}
                 />
               ) : (
@@ -198,33 +205,51 @@ export default function App() {
                     conselhoId={conselhoId}
                     onBack={() => setConselhoMode("list")}
                     mode={conselhoTipo}
+                    podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
+                    podeEncaminhar={pode(userProfile, "encaminhamentos.registrar")}
                   />
                 )
               )
             )}
 
-            {activeNav === 2 && (
+            {activeNav === 2 && pode(userProfile, "atendimentos.ver") && (
               <Atendimentos
                 initialStudent={naeStudent}
                 onClearInitialStudent={() => setNaeStudent(null)}
+                podeRegistrar={pode(userProfile, "atendimentos.registrar")}
               />
             )}
 
-            {activeNav === 3 && <Encaminhamentos />}
+            {activeNav === 3 && pode(userProfile, "encaminhamentos.ver") && <Encaminhamentos podeRegistrar={pode(userProfile, "encaminhamentos.registrar")} />}
 
-            {(activeNav === 4 || importarOpen) && userProfile?.acessoGestao && (
+            {(activeNav === 4 || importarOpen) && pode(userProfile, "importacao.executar") && (
               <ImportarDados
                 isOpen={importarOpen || activeNav === 4}
                 onClose={() => {
                   setImportarOpen(false);
-                  if (activeNav === 4) setActiveNav(0);
+                  if (activeNav === 4) setActiveNav(Math.max(telaInicial(userProfile?.permissoes ?? []), 0));
                 }}
               />
             )}
 
-            {activeNav === 5 && <Cadastros podeEditar={userProfile?.acessoGestao ?? false} />}
+            {activeNav === 5 && pode(userProfile, "cadastros.ver") && (
+              <Cadastros
+                podeEditarCadastros={pode(userProfile, "cadastros.gerenciar")}
+                podeEditarUsuarios={pode(userProfile, "usuarios.gerenciar")}
+              />
+            )}
 
-            {activeNav === 6 && userProfile?.acessoAuditoria && <Logs />}
+            {activeNav === 6 && pode(userProfile, "auditoria.ver") && <Logs />}
+
+            {activeNav === 7 && pode(userProfile, "permissoes.gerenciar") && <PerfisPermissoes
+                onSalvo={() => fetchSessionUser().then((u) => u && setUserProfile(u)).catch(() => {})}
+              />}
+
+            {telaInicial(userProfile?.permissoes ?? []) === -1 && (
+              <div className="p-10 text-center text-sm text-muted-foreground">
+                Seu perfil ainda não tem acesso a nenhuma tela. Procure a coordenação.
+              </div>
+            )}
           </main>
         )}
       </div>

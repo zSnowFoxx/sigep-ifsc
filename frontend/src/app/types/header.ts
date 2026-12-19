@@ -1,7 +1,10 @@
+import type { Permissao } from "../utils/permissoes";
 import type { LucideIcon } from "lucide-react";
 
 export interface CommandItem {
   id: string;
+  // Permissão (RBAC) necessária para o item aparecer na busca; sem ela, aparece para todos.
+  permissao?: Permissao;
   icon: LucideIcon;
   title: string;
   subtitle: string;
@@ -15,8 +18,7 @@ export interface CommandActions {
   setConselhoMode: (mode: "list" | "workspace") => void;
   setImportarOpen: (open: boolean) => void;
   setShowPerfil: (show: boolean) => void;
-  acessoAuditoria: boolean;
-  acessoGestao: boolean;
+  permissoes: string[];
 }
 
 export interface Periodo {

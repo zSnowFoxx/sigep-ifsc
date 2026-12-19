@@ -1,6 +1,7 @@
 import { GraduationCap, ChevronLeft } from "lucide-react";
 import { navItems } from "../data/sideData";
 import type { UserSession } from "../types/auth";
+import { pode } from "../utils/permissoes";
 
 interface SidebarProps {
   sidebarCollapsed: boolean;
@@ -101,8 +102,7 @@ export default function Sidebar({
         style={{ padding: sidebarCollapsed ? "12px 0" : "16px 12px" }}
       >
         {navItems.map((item, i) => {
-          if (item.auditoria && !userProfile?.acessoAuditoria) return null;
-          if (item.gestao && !userProfile?.acessoGestao) return null;
+          if (!pode(userProfile, item.permissao)) return null;
           const isActive = !showPerfil && activeNav === i;
           return (
             <button

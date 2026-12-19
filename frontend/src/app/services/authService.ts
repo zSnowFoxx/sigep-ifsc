@@ -17,8 +17,7 @@ export interface BackendProfile {
   funcoes: string[];
   disciplinas: string[];
   cursosCoordenados: string[];
-  acessoAuditoria?: boolean;
-  acessoGestao?: boolean;
+  permissoes?: string[];
 }
 
 export const toUserSession = (p: BackendProfile): UserSession => ({
@@ -28,8 +27,7 @@ export const toUserSession = (p: BackendProfile): UserSession => ({
   role: p.perfil.nome as Role,
   course: p.cursosCoordenados.join(", ") || undefined,
   disciplines: p.disciplinas,
-  acessoAuditoria: p.acessoAuditoria ?? false,
-  acessoGestao: p.acessoGestao ?? false,
+  permissoes: p.permissoes ?? [],
 });
 
 // ==========================================
@@ -49,8 +47,8 @@ export async function fetchSystemOptions(): Promise<{
   ]);
 
   return {
-    // Perfis de gestão não entram no autocadastro: essas contas são criadas pela coordenação.
-    roles: perfis.filter((p) => !p.gestao).map((p) => p.nome),
+    // Só os perfis sem permissões sensíveis entram no autocadastro (o backend decide).
+    roles: perfis.filter((p) => p.autocadastro).map((p) => p.nome),
     courses: cursos.map((c) => c.nome),
     funcoes: funcoes.map((f) => f.nome),
   };

@@ -19,6 +19,8 @@ import { ListaHistorico } from "../components/Conselho/Lista/ListaHistorico";
 
 interface PropsConselhosLista {
   onEnterConselho: (tipo: ConselhoMode, conselhoId: number) => void;
+  // conselhos.gerenciar: criar, agendar e iniciar conselhos.
+  podeGerenciar: boolean;
 }
 
 const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [] };
@@ -26,6 +28,7 @@ const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [] };
 
 export default function ConselhosLista({
   onEnterConselho,
+  podeGerenciar,
 }: PropsConselhosLista) {
   const [activeTab, setActiveTab] = useState<"abertas" | "historico">("abertas");
   const [search, setSearch] = useState("");
@@ -178,7 +181,7 @@ export default function ConselhosLista({
       style={{ width: "100%" }}
     >
       {/* Page Header */}
-      <ListaHeader onOpenCriarConselho={() => setDrawerOpen(true)} />
+      <ListaHeader onOpenCriarConselho={podeGerenciar ? () => setDrawerOpen(true) : undefined} />
 
       {/* Filter Toolbar */}
       <ListaFiltros
@@ -222,7 +225,8 @@ export default function ConselhosLista({
                 filterEtapa={filterEtapa}
                 filteredInter={filteredInter}
                 filteredFinais={filteredFinais}
-                onAgendarFinal={handleOpenAgendar}
+                onAgendarFinal={podeGerenciar ? handleOpenAgendar : undefined}
+                podeIniciar={podeGerenciar}
                 onEnterConselho={handleEnter}
               />
             )}
@@ -231,7 +235,7 @@ export default function ConselhosLista({
             {activeTab === "historico" && (
               <ListaHistorico
                 filteredHistorico={filteredHistorico}
-                onOpenCriarConselho={() => setDrawerOpen(true)}
+                onOpenCriarConselho={podeGerenciar ? () => setDrawerOpen(true) : undefined}
               />
             )}
           </>

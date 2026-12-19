@@ -11,6 +11,7 @@ import ModalRelato from "../components/Atendimentos/Modals/ModalRelato";
 export default function Atendimentos({
   initialStudent,
   onClearInitialStudent,
+  podeRegistrar = true,
 }: AtendimentosProps) {
   const {
     loading,
@@ -55,10 +56,14 @@ export default function Atendimentos({
     <div className="flex flex-col h-full bg-background overflow-hidden relative">
       {/* Module Header Component */}
       <AtendimentosHeader
-        onNovoAtendimento={() => {
-          setDrawerOpen(true);
-          setFSaved(false);
-        }}
+        onNovoAtendimento={
+          podeRegistrar
+            ? () => {
+                setDrawerOpen(true);
+                setFSaved(false);
+              }
+            : undefined
+        }
       />
 
       {erro && !drawerOpen && (
@@ -92,7 +97,7 @@ export default function Atendimentos({
       )}
 
       {/* ── Registrar Novo Atendimento — Centered Modal Component ── */}
-      {drawerOpen && (
+      {drawerOpen && podeRegistrar && (
         <ModalAtendimento
           onClose={() => {
             setDrawerOpen(false);

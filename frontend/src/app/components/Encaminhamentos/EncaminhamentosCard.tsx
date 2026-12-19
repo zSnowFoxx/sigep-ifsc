@@ -38,6 +38,8 @@ interface EncaminhamentosCardProps {
   // Lista dinâmica de servidores buscada diretamente do servidor backend
   servidores?: ServidorRef[];
   onMetaSalvaSuccess?: () => void;
+  // Sem encaminhamentos.registrar: mostra o histórico sem relato, meta ou finalização.
+  somenteLeitura?: boolean;
 }
 
 const toISODate = (ddmmyyyy: string): string => {
@@ -73,6 +75,7 @@ export default function EncaminhamentosCard({
   erro = "",
   servidores = [],
   onMetaSalvaSuccess,
+  somenteLeitura = false,
 }: EncaminhamentosCardProps) {
   const [editingMeta, setEditingMeta] = useState(false);
   const [editResponsavelNome, setEditResponsavelNome] = useState("");
@@ -83,6 +86,7 @@ export default function EncaminhamentosCard({
   const [erroMeta, setErroMeta] = useState("");
 
   if (!selected) return null;
+  const editavel = selected.status !== "concluido" && !somenteLeitura;
 
   const startEditMeta = () => {
     setEditResponsavelNome(selected.responsavel ?? "");
@@ -234,7 +238,7 @@ export default function EncaminhamentosCard({
                   </div>
                 </div>
 
-                {selected.status !== "concluido" && (
+                {editavel && (
                   <>
                     <div className="w-px h-10 bg-white/15 shrink-0" />
                     <button
@@ -441,7 +445,7 @@ export default function EncaminhamentosCard({
           </div>
 
           {/* Adicionar Relato */}
-          {selected.status !== "concluido" && (
+          {editavel && (
             <div className="mt-6 pt-5 border-t border-border space-y-3">
               <label className="block text-xs font-semibold text-foreground">
                 Adicionar Novo Relato de Evolução / Acompanhamento
@@ -499,7 +503,7 @@ export default function EncaminhamentosCard({
         </div>
 
         {/* Rodapé */}
-        {selected.status !== "concluido" && (
+        {editavel && (
           <div className="px-6 py-4 border-t border-border bg-[#f7f8fa] flex items-center gap-2 shrink-0">
             <button
               onClick={saveRelato}

@@ -7,7 +7,7 @@ interface ConselhosRegistrosProps {
   encList: EncItemData[];
   turmasData: TurmaData[];
   setNovoRegOpen: (open: boolean) => void;
-  setNovoEncOpen: (open: boolean) => void;
+  setNovoEncOpen?: (open: boolean) => void;
   openEncDetail: (enc: EncItemData) => void;
 }
 

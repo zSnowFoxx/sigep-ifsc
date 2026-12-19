@@ -11,10 +11,9 @@ export interface UserSession {
   role: Role;
   course?: string;
   disciplines?: string[];
-  // Definido pelo backend (AUDITORIA_PERFIS): libera a tela de logs.
-  acessoAuditoria?: boolean;
-  // Definido pelo backend (GESTAO_PERFIS): libera a importação e a edição dos cadastros.
-  acessoGestao?: boolean;
+  // Permissões do perfil (RBAC), enviadas pelo backend no login e em /auth/me. Use pode() de
+  // utils/permissoes.ts para consultá-las.
+  permissoes: string[];
 }
 
 export type StoredUser = UserSession & { password: string };

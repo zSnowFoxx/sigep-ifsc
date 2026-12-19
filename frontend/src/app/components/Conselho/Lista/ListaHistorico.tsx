@@ -13,7 +13,7 @@ import { baixarAta } from "../../../services/conselhoService";
 
 interface ListaHistoricoProps {
   filteredHistorico: ReuniaoRealizada[];
-  onOpenCriarConselho: () => void;
+  onOpenCriarConselho?: () => void;
 }
 
 export function ListaHistorico({
@@ -86,7 +86,7 @@ export function ListaHistorico({
                   <Sparkles size={12} />
                   Ata Moderna (PDF)
                 </button>
-                {r.etapa !== "Final" && (
+                {r.etapa !== "Final" && onOpenCriarConselho && (
                   <button
                     onClick={onOpenCriarConselho}
                     className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white transition-all hover:opacity-90"

@@ -26,7 +26,12 @@ function estaVencendo(card: Encaminhamento) {
   return dias <= DIAS_ALERTA_PRAZO;
 }
 
-export default function Encaminhamentos() {
+interface EncaminhamentosProps {
+  // encaminhamentos.registrar: registrar relatos e alterar responsável, prazo e situação.
+  podeRegistrar: boolean;
+}
+
+export default function Encaminhamentos({ podeRegistrar }: EncaminhamentosProps) {
   const [cards, setCards] = useState<Encaminhamento[]>([]);
   const [selected, setSelected] = useState<Encaminhamento | null>(null);
   const [loading, setLoading] = useState(true);
@@ -213,6 +218,7 @@ export default function Encaminhamentos() {
         salvando={salvando}
         erro={erroModal}
         servidores={servidores}
+        somenteLeitura={!podeRegistrar}
       />
     </div>
   );

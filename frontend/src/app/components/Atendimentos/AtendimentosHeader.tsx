@@ -1,7 +1,8 @@
 import { HeartHandshake, Plus } from "lucide-react";
 
 interface AtendimentosHeaderProps {
-  onNovoAtendimento: () => void;
+  // Ausente sem atendimentos.registrar: o botão some.
+  onNovoAtendimento?: () => void;
 }
 
 export default function AtendimentosHeader({
@@ -21,6 +22,7 @@ export default function AtendimentosHeader({
             Registro de intervenções pedagógicas, psicológicas e sociais
           </p>
         </div>
+        {onNovoAtendimento && (
         <button
           onClick={onNovoAtendimento}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-95 shrink-0"
@@ -29,6 +31,7 @@ export default function AtendimentosHeader({
           <Plus size={15} />
           Registrar Novo Atendimento
         </button>
+        )}
       </div>
     </div>
   );

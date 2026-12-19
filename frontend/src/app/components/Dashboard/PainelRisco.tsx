@@ -1,4 +1,5 @@
 import { AlertTriangle, UserCheck, ExternalLink } from "lucide-react";
+import { pode } from "../../utils/permissoes";
 import type { UserSession } from "../../types/auth";
 import type { StudentRisk, NivelRisco } from "../../types/dashboard";
 import { riscoConfig } from "../../data/dashData";
@@ -26,10 +27,8 @@ export default function PainelRisco({
   loggedUser = null,
 }: PainelRiscoProps) {
 
-  const isServidor = loggedUser?.role === "Servidor Geral";
-  // const isProfessor = loggedUser?.role === "Professor";
-  // const isNAE = loggedUser?.role === "Equipe Pedagógica/NAE";
-  // const isCoordenador = loggedUser?.role === "Coordenador de Curso";
+  // A coluna "Encaminhar" só aparece para quem pode abrir encaminhamentos (RBAC).
+  const semEncaminhar = !pode(loggedUser, "encaminhamentos.registrar");
 
   return (
     <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
@@ -63,15 +62,14 @@ export default function PainelRisco({
       <TableContainer>
         <thead>
           <tr>
-            {isServidor ? (
-              // IF: Se for servidor
+            {semEncaminhar ? (
               ["Matrícula", "Nome do Aluno", "Turma", "Média Parcial", "% Infrequência", "Fatores de Alerta", "Nível de Risco"].map((col, idx) => (
                 <Th key={col} className={idx === 6 ? "text-right" : ""}>
                   {col}
                 </Th>
               ))
             ) : (
-              // ELSE: Se não for servidor
+              // Com a coluna de ações
               ["Matrícula", "Nome do Aluno", "Turma", "Média Parcial", "% Infrequência", "Fatores de Alerta", "Nível de Risco", "Ações"].map((col, idx) => (
                 <Th key={col} className={idx === 7 ? "text-right" : ""}>
                   {col}
@@ -189,7 +187,7 @@ export default function PainelRisco({
                       {cfg.label}
                     </span>
                   </Td>
-                  {!isServidor && (
+                  {!semEncaminhar && (
                     <Td className="text-right">
                       <button
                         onClick={() => onEncaminhar(s.matricula)}

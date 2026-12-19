@@ -4,7 +4,8 @@ import type { EncItemData, TurmaData } from "../../../../types/conselho";
 interface EncaminhamentosListaProps {
   encList: EncItemData[];
   turmasData: TurmaData[];
-  setNovoEncOpen: (open: boolean) => void;
+  // Ausente sem encaminhamentos.registrar: o botão de novo encaminhamento some.
+  setNovoEncOpen?: (open: boolean) => void;
   openEncDetail: (enc: EncItemData) => void;
 }
 
@@ -28,6 +29,7 @@ export function EncaminhamentosLista({
             Encaminhamentos ativos vinculados a estudantes das turmas deste conselho.
           </p>
         </div>
+        {setNovoEncOpen && (
         <button
           onClick={() => setNovoEncOpen(true)}
           className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98]"
@@ -35,6 +37,7 @@ export function EncaminhamentosLista({
         >
           <Plus size={13} />Novo Encaminhamento
         </button>
+        )}
       </div>
 
       {filteredEncs.length === 0 ? (

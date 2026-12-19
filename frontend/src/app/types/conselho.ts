@@ -119,6 +119,10 @@ export interface ConselhoDeClasseProps {
   conselhoId: number;
   onBack?: () => void;
   mode?: ConselhoMode;
+  // conselhos.gerenciar: encerrar o conselho e emitir a ata.
+  podeGerenciar?: boolean;
+  // encaminhamentos.registrar: abrir encaminhamentos e registrar relatos.
+  podeEncaminhar?: boolean;
 }
 
 export interface ReuniaoAberta {

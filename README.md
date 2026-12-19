@@ -92,7 +92,7 @@ Módulo centralizado em abas para gerenciamento completo (CRUD) de dados da inst
 * **Busca Inteligente:** Motor de busca global (`matchQ`) imune a variações de maiúsculas/minúsculas e preparado para ignorar prefixos numéricos ou artigos no termo pesquisado.
 * **Filtros Combinados:** Seletores dinâmicos por categoria que atuam de forma sincronizada com a barra de busca.
 * **Componentização Modular:** Tabela única padronizada (`TablePrimitives`), modais de criação/edição dinâmicos (`ModalShell`) e formulários especializados.
-* **Atribuição de Permições:** Padronização de permissões a acessos e funcionalidades para usuários de acordo com seu perfil, limitando o que podem ver e fazer
+* **Perfis e Permissões (RBAC):** Matriz editável de permissões por perfil, que define o que cada usuário pode ver e fazer, aplicada na API e na interface
 * **Aplicação do Modelo MVC Adaptado:** Organização do backend e do frontend de acordo com o modelo View-Controller, fazendo requisições ao backend pelos services no frontend.
 
 ---
@@ -185,9 +185,26 @@ Para gerar um segredo: `node -e "console.log(require('crypto').randomBytes(48).t
 
 Se o backend rodar atrás de um proxy reverso, defina `TRUST_PROXY` com o número de proxies (ex.: `TRUST_PROXY=1`) para que os logs de auditoria registrem o IP real do cliente. Na Vercel isso já é automático. Sem proxy, deixe a variável vazia.
 
-Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos e recusados), logouts e trocas de senha, é gravada em `logs_auditoria`, com os dados de antes e depois (senhas e códigos nunca são gravados). A tela **Logs de Auditoria** e as rotas `GET /api/logs-auditoria` (com filtros `usuarioId`, `acao`, `tabela`, `registroId`, `de`, `ate`, `busca`, `pagina` e `limite`) ficam restritas aos perfis de `AUDITORIA_PERFIS`, que recebe os nomes separados por vírgula. O padrão é `Coordenador de Curso,Equipe Pedagógica/NAE`.
+Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos e recusados), logouts e trocas de senha, é gravada em `logs_auditoria`, com os dados de antes e depois (senhas e códigos nunca são gravados). A tela **Logs de Auditoria** e as rotas `GET /api/logs-auditoria` (com filtros `usuarioId`, `acao`, `tabela`, `registroId`, `de`, `ate`, `busca`, `pagina` e `limite`) exigem a permissão `auditoria.ver`.
 
-**Permissões.** Só os perfis de `GESTAO_PERFIS` (padrão `Coordenador de Curso,Equipe Pedagógica/NAE`, nomes separados por vírgula) criam, alteram e excluem usuários e cadastros-base: perfis, funções, cursos, disciplinas, períodos, turmas, diários, alunos, matrículas, notas e importação. Os demais perfis consultam esses cadastros e podem alterar apenas o próprio nome e e-mail. Conselhos, atendimentos e encaminhamentos seguem abertos a todos os perfis. O autocadastro não oferece os perfis de gestão: essas contas são criadas pela coordenação em **Cadastros > Servidores**, e a pessoa define a senha por **Esqueci minha senha**.
+**Permissões (RBAC).** O acesso é controlado por perfil. Cada perfil tem um conjunto de permissões, gravado na tabela `perfis_permissoes` e editado na tela **Perfis e Permissões**, que só aparece para quem tem `permissoes.gerenciar`. O catálogo de permissões fica em `backend/src/utils/rbac.js`. A API confere as permissões a cada requisição pelo perfil atual do usuário (`backend/src/middlewares/autorizar.js`), então uma mudança vale na hora, sem novo login. O frontend esconde menus, telas e botões que o perfil não pode usar.
+
+| Permissão | Professor / Servidor Geral | Coordenador de Curso | Equipe Pedagógica/NAE |
+| --- | :---: | :---: | :---: |
+| `dashboard.ver`: painel de risco | ✓ | ✓ | ✓ |
+| `conselhos.ver`: ver conselhos e baixar atas | ✓ | ✓ | ✓ |
+| `conselhos.registrar`: presença, demandas, registros, pareceres, abonos | ✓ | ✓ | ✓ |
+| `conselhos.gerenciar`: criar, agendar, iniciar, encerrar e excluir conselhos | | ✓ | ✓ |
+| `atendimentos.ver` / `atendimentos.registrar`: atendimentos do NAE ¹ | | | ✓ |
+| `encaminhamentos.ver` / `encaminhamentos.registrar` | ✓ | ✓ | ✓ |
+| `cadastros.ver`: consultar cadastros | ✓ | ✓ | ✓ |
+| `cadastros.gerenciar`: cursos, disciplinas, períodos, turmas, alunos, notas ¹ | | ✓ | ✓ |
+| `usuarios.gerenciar`: criar e alterar contas de servidores ¹ | | ✓ | ✓ |
+| `importacao.executar`: importação do SIGAA ¹ | | ✓ | ✓ |
+| `auditoria.ver`: logs de auditoria ¹ | | ✓ | ✓ |
+| `permissoes.gerenciar`: perfis e permissões ¹ | | ✓ | |
+
+Essa é a matriz padrão, gravada automaticamente quando a tabela está vazia. ¹ Permissão sensível: um perfil com qualquer uma delas não aparece no autocadastro, e a conta é criada em **Cadastros > Servidores** por quem tem `usuarios.gerenciar`. A pessoa define a senha por **Esqueci minha senha**. Sem `usuarios.gerenciar`, cada usuário altera apenas o próprio nome e e-mail. Quem tem só `conselhos.registrar` pode marcar a presença dos convocados, mas não alterar os dados do conselho. Pelo menos um perfil em uso precisa manter `permissoes.gerenciar`, e a API recusa a alteração que tiraria essa permissão de todos.
 
 **E-mail.** Os códigos de confirmação do autocadastro e de **Esqueci minha senha** são enviados por SMTP (Gmail, Outlook ou o servidor de e-mail da instituição):
 ```env

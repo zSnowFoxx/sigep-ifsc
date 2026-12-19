@@ -1,57 +1,98 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { stub, executar } = require('./helpers');
+const { PADRAO, CHAVES, SENSIVEIS } = require('../src/utils/rbac');
 
-// Usuário 1 é gestor (Coordenador de Curso); usuário 2 é Professor.
-const PERFIS = { 1: 'Coordenador de Curso', 2: 'Professor' };
-stub('models/user.model.js', { findPerfilNomeById: async (id) => PERFIS[id] ?? null });
+// Usuários de teste com as permissões da matriz inicial de cada perfil.
+const PERMISSOES = {
+  1: PADRAO['Coordenador de Curso'],
+  2: PADRAO.Professor,
+  3: PADRAO['Equipe Pedagógica/NAE'],
+  4: ['conselhos.ver', 'conselhos.gerenciar'] // perfil personalizado: gerencia, mas não registra
+};
+const CONVOCADOS = [{ usuarioId: 1, presente: null }, { usuarioId: 2, presente: null }];
+stub('models/rbac.model.js', { findPermissoesDoUsuario: async (id) => PERMISSOES[id] ?? [] });
+stub('models/conselho.model.js', { findById: async (id) => (id === '9' ? { id: 9, servidores: CONVOCADOS } : null) });
 
-const { exigirGestaoNaEscrita, exigirGestaoOuProprioUsuario } = require('../src/middlewares/exigirGestao');
+const { exigir, porMetodo, naEscrita, autorizarCadastroUsuario } = require('../src/middlewares/autorizar');
+const autorizarAtualizacaoConselho = require('../src/middlewares/autorizarConselho');
 
-const gestor = { id: 1, siape: '1000' };
+const coordenador = { id: 1, siape: '1000' };
 const professor = { id: 2, siape: '2000' };
+const nae = { id: 3, siape: '3000' };
+const gestorSemRegistro = { id: 4, siape: '4000' };
 
-test('cadastros: leitura liberada para qualquer perfil', async () => {
-  assert.equal(await executar(exigirGestaoNaEscrita, { method: 'GET', user: professor }), undefined);
-});
+const status = async (middleware, req) => (await executar(middleware, { body: {}, params: {}, ...req }))?.statusCode;
 
-test('cadastros: escrita recusada para quem não é gestor', async () => {
-  for (const method of ['POST', 'PUT', 'DELETE']) {
-    const erro = await executar(exigirGestaoNaEscrita, { method, user: professor, body: {} });
-    assert.equal(erro?.statusCode, 403, method);
+test('matriz inicial só usa chaves do catálogo', () => {
+  for (const [perfil, chaves] of Object.entries(PADRAO)) {
+    for (const chave of chaves) assert.ok(CHAVES.has(chave), `${perfil}: ${chave}`);
   }
 });
 
-test('cadastros: escrita liberada para gestor', async () => {
-  assert.equal(await executar(exigirGestaoNaEscrita, { method: 'POST', user: gestor, body: {} }), undefined);
+test('matriz inicial: perfis do autocadastro não têm permissões sensíveis', () => {
+  for (const perfil of ['Professor', 'Servidor Geral']) {
+    assert.deepEqual(PADRAO[perfil].filter((c) => SENSIVEIS.has(c)), [], perfil);
+  }
 });
 
-test('usuários: não gestor edita o próprio nome e e-mail', async () => {
-  const req = { method: 'PUT', user: professor, params: { siape: '2000' }, body: { nome: 'Novo', email: 'a@b.c' } };
-  assert.equal(await executar(exigirGestaoOuProprioUsuario, req), undefined);
+test('exigir: recusa quem não tem a permissão e libera quem tem', async () => {
+  const auditoria = exigir('auditoria.ver');
+  assert.equal(await status(auditoria, { method: 'GET', user: professor }), 403);
+  assert.equal(await status(auditoria, { method: 'GET', user: coordenador }), undefined);
 });
 
-test('usuários: não gestor não muda o próprio perfil, funções ou senha', async () => {
+test('porMetodo: atendimentos são do NAE (leitura e escrita)', async () => {
+  const atendimentos = porMetodo({ leitura: 'atendimentos.ver', escrita: 'atendimentos.registrar' });
+  assert.equal(await status(atendimentos, { method: 'GET', user: professor }), 403);
+  assert.equal(await status(atendimentos, { method: 'GET', user: coordenador }), 403);
+  assert.equal(await status(atendimentos, { method: 'GET', user: nae }), undefined);
+  assert.equal(await status(atendimentos, { method: 'POST', user: nae }), undefined);
+});
+
+test('porMetodo: leitura com qualquer uma das permissões da lista', async () => {
+  const encaminhamentos = porMetodo({ leitura: ['encaminhamentos.ver', 'conselhos.ver'], escrita: 'encaminhamentos.registrar' });
+  assert.equal(await status(encaminhamentos, { method: 'GET', user: gestorSemRegistro }), undefined);
+  assert.equal(await status(encaminhamentos, { method: 'POST', user: gestorSemRegistro }), 403);
+  assert.equal(await status(encaminhamentos, { method: 'POST', user: professor }), undefined);
+});
+
+test('naEscrita: leitura pública, escrita exige a permissão', async () => {
+  const cursos = naEscrita(exigir('cadastros.gerenciar'));
+  assert.equal(await status(cursos, { method: 'GET' }), undefined);
+  assert.equal(await status(cursos, { method: 'POST', user: professor }), 403);
+  assert.equal(await status(cursos, { method: 'POST', user: coordenador }), undefined);
+});
+
+test('usuários: sem usuarios.gerenciar, só o próprio nome e e-mail', async () => {
+  const proprio = { method: 'PUT', user: professor, params: { siape: '2000' } };
+  assert.equal(await status(autorizarCadastroUsuario, { ...proprio, body: { nome: 'Novo', email: 'a@b.c' } }), undefined);
   for (const campo of ['perfilId', 'funcaoIds', 'senha']) {
-    const req = { method: 'PUT', user: professor, params: { siape: '2000' }, body: { [campo]: 1 } };
-    const erro = await executar(exigirGestaoOuProprioUsuario, req);
-    assert.equal(erro?.statusCode, 403, campo);
+    assert.equal(await status(autorizarCadastroUsuario, { ...proprio, body: { [campo]: 1 } }), 403, campo);
   }
+  assert.equal(await status(autorizarCadastroUsuario, { method: 'PUT', user: professor, params: { siape: '1000' } }), 403);
+  assert.equal(await status(autorizarCadastroUsuario, { method: 'POST', user: professor }), 403);
+  assert.equal(await status(autorizarCadastroUsuario, { method: 'DELETE', user: professor, params: { siape: '1000' } }), 403);
 });
 
-test('usuários: não gestor não altera, cria nem exclui outros usuários', async () => {
-  const outros = [
-    { method: 'PUT', params: { siape: '1000' }, body: { nome: 'X' } },
-    { method: 'POST', params: {}, body: {} },
-    { method: 'DELETE', params: { siape: '1000' }, body: {} }
-  ];
-  for (const req of outros) {
-    const erro = await executar(exigirGestaoOuProprioUsuario, { ...req, user: professor });
-    assert.equal(erro?.statusCode, 403, req.method);
-  }
+test('usuários: com usuarios.gerenciar, altera o perfil de qualquer conta', async () => {
+  const req = { method: 'PUT', user: nae, params: { siape: '2000' }, body: { perfilId: 1 } };
+  assert.equal(await status(autorizarCadastroUsuario, req), undefined);
 });
 
-test('usuários: gestor altera o perfil de qualquer usuário', async () => {
-  const req = { method: 'PUT', user: gestor, params: { siape: '2000' }, body: { perfilId: 1 } };
-  assert.equal(await executar(exigirGestaoOuProprioUsuario, req), undefined);
+test('conselho: conselhos.registrar grava só a presença dos convocados', async () => {
+  const presenca = { servidores: [{ usuarioId: 1, presente: true }, { usuarioId: 2, presente: false }] };
+  assert.equal(await status(autorizarAtualizacaoConselho, { method: 'PUT', user: professor, params: { id: '9' }, body: presenca }), undefined);
+});
+
+test('conselho: sem conselhos.gerenciar não encerra nem muda participantes', async () => {
+  const req = { method: 'PUT', user: professor, params: { id: '9' } };
+  assert.equal(await status(autorizarAtualizacaoConselho, { ...req, body: { status: 'encerrado' } }), 403);
+  const outros = { servidores: [{ usuarioId: 1 }, { usuarioId: 2 }, { usuarioId: 3 }] };
+  assert.equal(await status(autorizarAtualizacaoConselho, { ...req, body: outros }), 403);
+});
+
+test('conselho: conselhos.gerenciar altera tudo, mesmo sem conselhos.registrar', async () => {
+  const req = { method: 'PUT', user: gestorSemRegistro, params: { id: '9' }, body: { status: 'encerrado' } };
+  assert.equal(await status(autorizarAtualizacaoConselho, req), undefined);
 });

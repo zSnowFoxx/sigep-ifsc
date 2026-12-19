@@ -1,7 +1,8 @@
 import { BookOpen, Plus } from "lucide-react";
 
 interface ListaHeaderProps {
-  onOpenCriarConselho: () => void;
+  // Ausente para quem não pode gerenciar conselhos: o botão de criar some.
+  onOpenCriarConselho?: () => void;
 }
 
 export function ListaHeader({ onOpenCriarConselho }: ListaHeaderProps) {
@@ -19,6 +20,7 @@ export function ListaHeader({ onOpenCriarConselho }: ListaHeaderProps) {
             Agende, retome ou consulte as atas das reuniões colegiadas
           </p>
         </div>
+        {onOpenCriarConselho && (
         <button
           onClick={onOpenCriarConselho}
           className="flex items-center self-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] shrink-0"
@@ -27,6 +29,7 @@ export function ListaHeader({ onOpenCriarConselho }: ListaHeaderProps) {
           <Plus size={15} />
           Criar novo Conselho
         </button>
+        )}
       </div>
     </div>
   );

@@ -27,8 +27,15 @@ import { DisciplinaForm } from "../components/Cadastros/Forms/DisciplinaForm";
 import { TurmaForm } from "../components/Cadastros/Forms/TurmaForm";
 import { DiarioForm } from "../components/Cadastros/Forms/DiarioForm";
 
-// podeEditar: perfis de gestão (o backend recusa a escrita dos demais); sem ele, a tela é só leitura.
-export const CadastrosPage: React.FC<{ podeEditar?: boolean }> = ({ podeEditar = false }) => {
+// Permissões (RBAC): cadastros.gerenciar edita alunos, cursos, disciplinas, turmas e diários;
+// usuarios.gerenciar edita servidores. Sem a permissão da aba, ela fica só para leitura (o backend
+// recusa a escrita do mesmo jeito).
+interface CadastrosPageProps {
+  podeEditarCadastros?: boolean;
+  podeEditarUsuarios?: boolean;
+}
+
+export const CadastrosPage: React.FC<CadastrosPageProps> = ({ podeEditarCadastros = false, podeEditarUsuarios = false }) => {
   // Estados de Dados
   const [alunos, setAlunos] = useState<Aluno[]>([]);
   const [servidores, setServidores] = useState<Servidor[]>([]);
@@ -239,6 +246,9 @@ export const CadastrosPage: React.FC<{ podeEditar?: boolean }> = ({ podeEditar =
     }
   };
 
+  const podeEditar = activeTab === "servidores" ? podeEditarUsuarios : podeEditarCadastros;
+  const editar = podeEditar ? handleOpenEdit : undefined;
+
   return (
     <div className="flex-1 overflow-y-auto bg-background">
       <div className="w-full px-6 py-6 space-y-5">
@@ -274,12 +284,12 @@ export const CadastrosPage: React.FC<{ podeEditar?: boolean }> = ({ podeEditar =
             professoresList={professoresList}
           />
 
-          {activeTab === "alunos" && <AlunosTable data={filteredAlunos} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
-          {activeTab === "servidores" && <ServidoresTable data={filteredServidores} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
-          {activeTab === "cursos" && <CursosTable data={filteredCursos} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
-          {activeTab === "disciplinas" && <DisciplinasTable data={filteredDisciplinas} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
-          {activeTab === "turmas" && <TurmasTable data={filteredTurmas} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
-          {activeTab === "diarios" && <DiariosTable data={filteredDiarios} onEdit={podeEditar ? handleOpenEdit : undefined} onDelete={podeEditar ? handleOpenEdit : undefined} />}
+          {activeTab === "alunos" && <AlunosTable data={filteredAlunos} onEdit={editar} onDelete={editar} />}
+          {activeTab === "servidores" && <ServidoresTable data={filteredServidores} onEdit={editar} onDelete={editar} />}
+          {activeTab === "cursos" && <CursosTable data={filteredCursos} onEdit={editar} onDelete={editar} />}
+          {activeTab === "disciplinas" && <DisciplinasTable data={filteredDisciplinas} onEdit={editar} onDelete={editar} />}
+          {activeTab === "turmas" && <TurmasTable data={filteredTurmas} onEdit={editar} onDelete={editar} />}
+          {activeTab === "diarios" && <DiariosTable data={filteredDiarios} onEdit={editar} onDelete={editar} />}
         </div>
       </div>
 

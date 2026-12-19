@@ -13,7 +13,8 @@ import { formatData, formatHora } from "../../../services/conselhoService";
 interface ConselhoHeaderProps {
   onBack?: () => void;
   onSalvar: () => void;
-  onEncerrar: () => void;
+  // Ausente sem conselhos.gerenciar: o botão de encerrar some.
+  onEncerrar?: () => void;
   salvando: boolean;
   isInter: boolean;
   titulo: string;
@@ -140,6 +141,7 @@ export default function ConselhoHeader({
                   {salvando ? "Salvando..." : "Salvar Sessão"}
                 </button>
                 {/* Encerrar — só com parecer de todos os alunos (o backend aplica a mesma regra) */}
+                {onEncerrar && (
                 <button
                   onClick={onEncerrar}
                   disabled={salvando || savedCount < totalAlunos}
@@ -163,6 +165,7 @@ export default function ConselhoHeader({
                   </svg>
                   Encerrar Conselho e Emitir Ata
                 </button>
+                )}
                 {/* Progress chip */}
                 <div className="text-right pl-2 border-l border-border ml-1">
                   <p className="text-xs text-muted-foreground leading-none mb-1">

@@ -6,16 +6,23 @@ import {
   Upload,
   Database,
   ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 import type { NavItem } from "../types/sidebar";
 
-// Mantém apenas itens visuais de navegação
+// Itens de navegação. A posição na lista é o número da tela (activeNav) usado em App.tsx.
 export const navItems: NavItem[] = [
-  { icon: LayoutDashboard, label: "Dashboard", active: true },
-  { icon: ClipboardList, label: "Conselhos de Classe", active: false },
-  { icon: Users, label: "Atendimentos (NAE)", active: false },
-  { icon: Send, label: "Encaminhamentos", active: false },
-  { icon: Upload, label: "Importar Dados", active: false, gestao: true },
-  { icon: Database, label: "Cadastros", active: false },
-  { icon: ShieldCheck, label: "Logs de Auditoria", active: false, auditoria: true },
+  { icon: LayoutDashboard, label: "Dashboard", active: true, permissao: "dashboard.ver" },
+  { icon: ClipboardList, label: "Conselhos de Classe", active: false, permissao: "conselhos.ver" },
+  { icon: Users, label: "Atendimentos (NAE)", active: false, permissao: "atendimentos.ver" },
+  { icon: Send, label: "Encaminhamentos", active: false, permissao: "encaminhamentos.ver" },
+  { icon: Upload, label: "Importar Dados", active: false, permissao: "importacao.executar" },
+  { icon: Database, label: "Cadastros", active: false, permissao: "cadastros.ver" },
+  { icon: ShieldCheck, label: "Logs de Auditoria", active: false, permissao: "auditoria.ver" },
+  { icon: KeyRound, label: "Perfis e Permissões", active: false, permissao: "permissoes.gerenciar" },
 ];
+
+// Primeira tela que o usuário pode abrir (a tela inicial depois do login). Importar Dados abre
+// como modal, então não serve de tela inicial. -1: nenhuma tela liberada.
+export const telaInicial = (permissoes: string[]) =>
+  navItems.findIndex((item, i) => i !== 4 && permissoes.includes(item.permissao));

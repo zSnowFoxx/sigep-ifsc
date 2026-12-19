@@ -1,12 +1,19 @@
 const perfilModel = require('../models/perfil.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
-const { podeGerenciarCadastros } = require('../utils/permissoes');
+const rbacModel = require('../models/rbac.model');
+const { SENSIVEIS } = require('../utils/rbac');
 
 const getAll = asyncHandler(async (req, res) => {
-  // `gestao` marca os perfis que o autocadastro não oferece (criados pela coordenação).
-  const perfis = await perfilModel.findAll();
-  res.json({ success: true, data: perfis.map((p) => ({ ...p, gestao: podeGerenciarCadastros(p.nome) })) });
+  // `autocadastro`: perfil sem permissões sensíveis (utils/rbac.js), oferecido no autocadastro.
+  const [perfis, matriz] = await Promise.all([perfilModel.findAll(), rbacModel.findMatriz()]);
+  res.json({
+    success: true,
+    data: perfis.map((p) => ({
+      ...p,
+      autocadastro: !(matriz[p.id] ?? []).some((chave) => SENSIVEIS.has(chave))
+    }))
+  });
 });
 
 const getById = asyncHandler(async (req, res) => {

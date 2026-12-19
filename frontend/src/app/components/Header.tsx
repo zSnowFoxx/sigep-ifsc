@@ -23,8 +23,7 @@ interface HeaderProps {
   setConselhoMode: (mode: "list" | "workspace") => void;
   setImportarOpen: (open: boolean) => void;
   setShowPerfil: (show: boolean) => void;
-  acessoAuditoria: boolean;
-  acessoGestao: boolean;
+  permissoes: string[];
   hidden?: boolean;
 }
 
@@ -37,8 +36,7 @@ export default function Header({
   setConselhoMode,
   setImportarOpen,
   setShowPerfil,
-  acessoAuditoria,
-  acessoGestao,
+  permissoes,
   hidden = false,
 }: HeaderProps) {
   const [cmdQuery, setCmdQuery] = useState("");
@@ -81,8 +79,8 @@ export default function Header({
 
   // Chamada limpa delegando a lista para a função externa
   const cmdPalette = useMemo(
-    () => getCommandPalette({ setActiveNav, setConselhoMode, setImportarOpen, setShowPerfil, acessoAuditoria, acessoGestao }),
-    [setActiveNav, setConselhoMode, setImportarOpen, setShowPerfil, acessoAuditoria, acessoGestao]
+    () => getCommandPalette({ setActiveNav, setConselhoMode, setImportarOpen, setShowPerfil, permissoes }),
+    [setActiveNav, setConselhoMode, setImportarOpen, setShowPerfil, permissoes]
   );
 
   const cmdResults = useMemo(() => {

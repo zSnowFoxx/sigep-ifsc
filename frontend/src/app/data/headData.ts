@@ -6,7 +6,8 @@ import {
   Upload,
   Database,
   User,
-  ShieldCheck
+  ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 import type { CommandActions, CommandItem } from "../types/header";
 
@@ -15,11 +16,11 @@ export const getCommandPalette = ({
   setConselhoMode,
   setImportarOpen,
   setShowPerfil,
-  acessoAuditoria,
-  acessoGestao,
-}: CommandActions): CommandItem[] => [
+  permissoes,
+}: CommandActions): CommandItem[] => ([
   {
     id: "dashboard",
+    permissao: "dashboard.ver",
     icon: LayoutDashboard,
     title: "Painel de Risco Acadêmico",
     subtitle: "Visão geral de KPIs e alunos em atenção pedagógica",
@@ -32,6 +33,7 @@ export const getCommandPalette = ({
   },
   {
     id: "conselhos",
+    permissao: "conselhos.ver",
     icon: ClipboardList,
     title: "Conselho de Classe Intermediário",
     subtitle: "Registrar pareceres, pautas coletivas e emitir ata em PDF",
@@ -45,6 +47,7 @@ export const getCommandPalette = ({
   },
   {
     id: "nae",
+    permissao: "atendimentos.ver",
     icon: Users,
     title: "Atendimentos e Acompanhamento Individual (NAE)",
     subtitle: "Registrar ou consultar intervenções pedagógicas e psicológicas",
@@ -57,6 +60,7 @@ export const getCommandPalette = ({
   },
   {
     id: "encaminhamentos",
+    permissao: "encaminhamentos.ver",
     icon: Send,
     title: "Monitoramento de Encaminhamentos",
     subtitle: "Acompanhar ciclo de vida dos encaminhamentos e desfechos",
@@ -67,10 +71,9 @@ export const getCommandPalette = ({
       setActiveNav(3);
     },
   },
-  ...(acessoGestao
-    ? [
   {
     id: "importar",
+    permissao: "importacao.executar",
     icon: Upload,
     title: "Importação e Sincronização de Dados",
     subtitle: "Sincronizar via API do SIGAA ou enviar planilhas manuais",
@@ -80,10 +83,9 @@ export const getCommandPalette = ({
       setImportarOpen(true);
     },
   },
-      ]
-    : []),
   {
     id: "cadastros",
+    permissao: "cadastros.ver",
     icon: Database,
     title: "Cadastros Institucionais",
     subtitle: "Gerenciar alunos, servidores, turmas, cursos e diários",
@@ -94,22 +96,32 @@ export const getCommandPalette = ({
       setActiveNav(5);
     },
   },
-  ...(acessoAuditoria
-    ? [
-        {
-          id: "logs",
-          icon: ShieldCheck,
-          title: "Logs de Auditoria",
-          subtitle: "Consultar quem criou, alterou ou excluiu registros e os acessos ao sistema",
-          keywords: ["log", "logs", "auditoria", "histórico", "historico", "rastreio", "alterações", "alteracoes", "exclusões", "exclusoes", "acessos", "login"],
-          badge: "Ir para Página",
-          action: () => {
-            setShowPerfil(false);
-            setActiveNav(6);
-          },
-        },
-      ]
-    : []),
+  {
+    id: "logs",
+    permissao: "auditoria.ver",
+    icon: ShieldCheck,
+    title: "Logs de Auditoria",
+    subtitle: "Consultar quem criou, alterou ou excluiu registros e os acessos ao sistema",
+    keywords: ["log", "logs", "auditoria", "histórico", "historico", "rastreio", "alterações", "alteracoes", "exclusões", "exclusoes", "acessos", "login"],
+    badge: "Ir para Página",
+    action: () => {
+      setShowPerfil(false);
+      setActiveNav(6);
+    },
+  },
+  {
+    id: "permissoes",
+    permissao: "permissoes.gerenciar",
+    icon: KeyRound,
+    title: "Perfis e Permissões",
+    subtitle: "Definir o que cada perfil de usuário pode ver e fazer no sistema",
+    keywords: ["permissão", "permissao", "permissões", "permissoes", "perfil", "perfis", "acesso", "rbac", "papel", "papéis"],
+    badge: "Ir para Página",
+    action: () => {
+      setShowPerfil(false);
+      setActiveNav(7);
+    },
+  },
   {
     id: "perfil",
     icon: User,
@@ -121,4 +133,4 @@ export const getCommandPalette = ({
       setShowPerfil(true);
     },
   },
-];
+] satisfies CommandItem[]).filter((item: CommandItem) => !item.permissao || permissoes.includes(item.permissao));

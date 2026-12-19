@@ -1,17 +1,6 @@
 const logAuditoriaModel = require('../models/logAuditoria.model');
 const { isForeignKeyViolation } = require('./dbErrors');
 
-// Perfis (por nome) que podem consultar os logs. AUDITORIA_PERFIS substitui a lista padrão,
-// com os nomes separados por vírgula.
-const PERFIS_AUDITORIA = (process.env.AUDITORIA_PERFIS ?? 'Coordenador de Curso,Equipe Pedagógica/NAE')
-  .split(',')
-  .map((nome) => nome.trim())
-  .filter(Boolean);
-
-function podeConsultarAuditoria(perfilNome) {
-  return PERFIS_AUDITORIA.includes(perfilNome);
-}
-
 // Nunca vão para o log, em qualquer nível do objeto.
 const CAMPOS_SIGILOSOS = new Set(['senha', 'novaSenha', 'senhaAtual', 'passwordHash', 'codigo', 'token']);
 
@@ -64,7 +53,6 @@ async function registrarLog(req, { acao, tabela, registroId, anteriores, novos, 
 }
 
 module.exports = {
-  podeConsultarAuditoria,
   semDadosSigilosos,
   origemDaRequisicao,
   registrarLog

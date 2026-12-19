@@ -1,0 +1,104 @@
+// Controle de acesso por perfil (RBAC). Cada perfil tem um conjunto de permissões, gravado em
+// perfis_permissoes e editado na tela "Perfis e Permissões". Este catálogo é a lista completa de
+// permissões que o sistema conhece; as rotas exigem as chaves abaixo (middlewares/autorizar.js).
+//
+// `sensivel`: permissão que dá acesso administrativo ou a dados sigilosos. Um perfil com qualquer
+// permissão sensível não aparece no autocadastro: a conta é criada por quem gerencia usuários.
+const PERMISSOES = [
+  { chave: 'dashboard.ver', modulo: 'Dashboard', descricao: 'Ver o painel de risco acadêmico' },
+
+  { chave: 'conselhos.ver', modulo: 'Conselhos de Classe', descricao: 'Ver conselhos e baixar atas' },
+  {
+    chave: 'conselhos.registrar',
+    modulo: 'Conselhos de Classe',
+    descricao: 'Registrar presença, demandas, registros docentes, pareceres, abonos e retificações'
+  },
+  {
+    chave: 'conselhos.gerenciar',
+    modulo: 'Conselhos de Classe',
+    descricao: 'Criar, agendar, iniciar, encerrar, editar e excluir conselhos'
+  },
+
+  { chave: 'atendimentos.ver', modulo: 'Atendimentos (NAE)', descricao: 'Ver atendimentos individuais', sensivel: true },
+  {
+    chave: 'atendimentos.registrar',
+    modulo: 'Atendimentos (NAE)',
+    descricao: 'Registrar, editar e excluir atendimentos',
+    sensivel: true
+  },
+
+  { chave: 'encaminhamentos.ver', modulo: 'Encaminhamentos', descricao: 'Ver encaminhamentos e o histórico' },
+  {
+    chave: 'encaminhamentos.registrar',
+    modulo: 'Encaminhamentos',
+    descricao: 'Abrir encaminhamentos, registrar relatos e alterar responsável, prazo e situação'
+  },
+
+  { chave: 'cadastros.ver', modulo: 'Cadastros', descricao: 'Ver a tela de cadastros institucionais' },
+  {
+    chave: 'cadastros.gerenciar',
+    modulo: 'Cadastros',
+    descricao: 'Criar, editar e excluir cursos, disciplinas, períodos, turmas, diários, alunos, matrículas e notas',
+    sensivel: true
+  },
+  {
+    chave: 'usuarios.gerenciar',
+    modulo: 'Cadastros',
+    descricao: 'Criar, editar e excluir contas de servidores',
+    sensivel: true
+  },
+  {
+    chave: 'importacao.executar',
+    modulo: 'Importação',
+    descricao: 'Importar planilhas de dados acadêmicos',
+    sensivel: true
+  },
+
+  { chave: 'auditoria.ver', modulo: 'Administração', descricao: 'Consultar os logs de auditoria', sensivel: true },
+  {
+    chave: 'permissoes.gerenciar',
+    modulo: 'Administração',
+    descricao: 'Gerenciar perfis e as permissões de cada perfil',
+    sensivel: true
+  }
+];
+
+const CHAVES = new Set(PERMISSOES.map((p) => p.chave));
+const SENSIVEIS = new Set(PERMISSOES.filter((p) => p.sensivel).map((p) => p.chave));
+
+const BASE = [
+  'dashboard.ver',
+  'conselhos.ver',
+  'conselhos.registrar',
+  'encaminhamentos.ver',
+  'encaminhamentos.registrar',
+  'cadastros.ver'
+];
+
+// Matriz inicial, gravada na primeira vez que o sistema sobe com a tabela vazia (por nome do perfil).
+// Depois disso, vale o que estiver no banco.
+const PADRAO = {
+  'Coordenador de Curso': [
+    ...BASE,
+    'conselhos.gerenciar',
+    'cadastros.gerenciar',
+    'usuarios.gerenciar',
+    'importacao.executar',
+    'auditoria.ver',
+    'permissoes.gerenciar'
+  ],
+  'Equipe Pedagógica/NAE': [
+    ...BASE,
+    'conselhos.gerenciar',
+    'atendimentos.ver',
+    'atendimentos.registrar',
+    'cadastros.gerenciar',
+    'usuarios.gerenciar',
+    'importacao.executar',
+    'auditoria.ver'
+  ],
+  Professor: BASE,
+  'Servidor Geral': BASE
+};
+
+module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO };

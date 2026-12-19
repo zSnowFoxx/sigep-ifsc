@@ -15,7 +15,13 @@ import ModalEncaminhamento from "../components/Conselho/Modals/ModalEncaminhamen
 import EncaminhamentosCard from "../components/Encaminhamentos/EncaminhamentosCard";
 import ModalVizualizacao from "../components/Conselho/Modals/ModalVisualizacao";
 
-export default function ConselhoDeClasse({ conselhoId, onBack, mode = "final" }: ConselhoDeClasseProps) {
+export default function ConselhoDeClasse({
+  conselhoId,
+  onBack,
+  mode = "final",
+  podeGerenciar = true,
+  podeEncaminhar = true,
+}: ConselhoDeClasseProps) {
   const {
   // Base & Globais
   isInter, activeTab, setActiveTab, dados, loading, erro, setErro, salvando, executar,
@@ -74,7 +80,7 @@ export default function ConselhoDeClasse({ conselhoId, onBack, mode = "final" }:
       <ConselhoHeader
         onBack={onBack}
         onSalvar={salvarEVoltar}
-        onEncerrar={encerrar}
+        onEncerrar={podeGerenciar ? encerrar : undefined}
         salvando={salvando}
         isInter={isInter}
         titulo={conselho.nome}
@@ -166,7 +172,7 @@ export default function ConselhoDeClasse({ conselhoId, onBack, mode = "final" }:
             encList={encList}
             turmasData={turmas}
             setNovoRegOpen={setNovoRegOpen}
-            setNovoEncOpen={setNovoEncOpen}
+            setNovoEncOpen={podeEncaminhar ? setNovoEncOpen : undefined}
             openEncDetail={openEncDetail}
           />
         )}
@@ -247,7 +253,7 @@ export default function ConselhoDeClasse({ conselhoId, onBack, mode = "final" }:
       )}
 
       {/* ── Modal: Novo Encaminhamento ──────────────────────────────────────── */}
-      {novoEncOpen && (
+      {novoEncOpen && podeEncaminhar && (
         <ModalEncaminhamento
           setNovoEncOpen={setNovoEncOpen}
           alunos={alunos}
@@ -282,6 +288,7 @@ export default function ConselhoDeClasse({ conselhoId, onBack, mode = "final" }:
           parecerFinal={encParecerFinal}
           setParecerFinal={setEncParecerFinal}
           finalizar={finalizarEncDetail}
+          somenteLeitura={!podeEncaminhar}
         />
       )}
     </div>

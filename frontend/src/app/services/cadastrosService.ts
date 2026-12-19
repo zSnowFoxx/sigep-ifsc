@@ -2,8 +2,8 @@ import { backend, type Lookup } from "./apiClient";
 import type { Periodo } from "../types/header";
 
 export const perfisService = {
-  // gestao: perfil criado só pela coordenação (fora do autocadastro).
-  getAll: () => backend<(Lookup & { gestao?: boolean })[]>("/perfis"),
+  // autocadastro: perfil sem permissões sensíveis, oferecido no autocadastro.
+  getAll: () => backend<(Lookup & { autocadastro?: boolean })[]>("/perfis"),
 };
 
 export const funcoesService = {

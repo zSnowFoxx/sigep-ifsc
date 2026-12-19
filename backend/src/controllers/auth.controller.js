@@ -2,25 +2,24 @@ const bcrypt = require('bcryptjs');
 
 const userModel = require('../models/user.model');
 const funcaoModel = require('../models/funcao.model');
-const perfilModel = require('../models/perfil.model');
+const rbacModel = require('../models/rbac.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const otpStore = require('../utils/otpStore');
 const { enviarCodigo } = require('../utils/email');
-const { podeGerenciarCadastros, PERFIS_GESTAO } = require('../utils/permissoes');
 const { isForeignKeyViolation } = require('../utils/dbErrors');
 const { signToken } = require('../utils/jwt');
-const { registrarLog, podeConsultarAuditoria } = require('../utils/auditoria');
+const { registrarLog } = require('../utils/auditoria');
 
 const SALT_ROUNDS = 10;
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
-// O frontend mostra a tela de logs e as ações de cadastro só para quem o backend deixa usar.
-const comPermissoes = (profile) => ({
+// Permissões do perfil (RBAC): o frontend mostra telas e ações conforme essa lista; o backend
+// confere as mesmas permissões em cada rota (middlewares/autorizar.js).
+const comPermissoes = async (profile) => ({
   ...profile,
-  acessoAuditoria: podeConsultarAuditoria(profile.perfil.nome),
-  acessoGestao: podeGerenciarCadastros(profile.perfil.nome)
+  permissoes: await rbacModel.findPermissoesDoUsuario(profile.id)
 });
 
 // Gera o código e o envia por e-mail. Se o envio falhar, o código é descartado.
@@ -86,14 +85,10 @@ const register = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Confirme o e-mail com o código enviado antes de concluir o cadastro');
   }
 
-  // Contas de gestão (ver utils/permissoes.js) são criadas por um gestor em Cadastros > Servidores;
-  // o autocadastro não pode concedê-las.
-  const perfil = await perfilModel.findById(perfilId);
-  if (perfil && podeGerenciarCadastros(perfil.nome)) {
-    throw new ApiError(
-      403,
-      `Contas com perfil ${PERFIS_GESTAO.join(' ou ')} são criadas pela coordenação em Cadastros > Servidores`
-    );
+  // Perfis com permissões administrativas ou sigilosas (utils/rbac.js) não entram pelo
+  // autocadastro: a conta é criada em Cadastros > Servidores por quem gerencia usuários.
+  if (!(await rbacModel.perfilPermiteAutocadastro(perfilId))) {
+    throw new ApiError(403, 'Este perfil não está disponível no autocadastro. Solicite a conta à coordenação');
   }
 
   if (await userModel.findBySiape(siape.trim())) {
@@ -165,7 +160,7 @@ const login = asyncHandler(async (req, res) => {
 
   const profile = await userModel.findProfileBySiape(user.siape);
   await registrarLog(req, { acao: 'LOGIN', tabela: 'usuarios', registroId: user.id, usuarioId: user.id });
-  res.json({ success: true, data: { token: signToken(user), user: comPermissoes(profile) } });
+  res.json({ success: true, data: { token: signToken(user), user: await comPermissoes(profile) } });
 });
 
 // O token não é revogado (JWT sem estado): a saída só fica registrada no log.
@@ -181,7 +176,7 @@ const me = asyncHandler(async (req, res) => {
     throw new ApiError(401, 'Usuário da sessão não encontrado');
   }
 
-  res.json({ success: true, data: comPermissoes(profile) });
+  res.json({ success: true, data: await comPermissoes(profile) });
 });
 
 // Envia o código para redefinição de senha de um usuário já cadastrado.

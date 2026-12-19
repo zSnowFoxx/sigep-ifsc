@@ -1,11 +1,10 @@
 import type { LucideIcon } from "lucide-react";
+import type { Permissao } from "../utils/permissoes";
 
 export interface NavItem {
   icon: LucideIcon;
   label: string;
   active: boolean;
-  // Só aparece para quem tem acesso aos logs de auditoria.
-  auditoria?: boolean;
-  // Só aparece para os perfis de gestão.
-  gestao?: boolean;
+  // Permissão (RBAC) necessária para ver o item e a tela.
+  permissao: Permissao;
 }

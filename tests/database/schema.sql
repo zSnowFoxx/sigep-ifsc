@@ -20,6 +20,16 @@ CREATE TABLE IF NOT EXISTS perfis (
   UNIQUE KEY uq_perfis_nome (nome)
 );
 
+-- RBAC: permissões de cada perfil. As chaves válidas estão em backend/src/utils/rbac.js, que também
+-- define a matriz inicial (gravada pelo backend na primeira vez que a tabela estiver vazia).
+-- Editada na tela "Perfis e Permissões".
+CREATE TABLE IF NOT EXISTS perfis_permissoes (
+  perfil_id INT UNSIGNED NOT NULL,
+  permissao VARCHAR(60)  NOT NULL,
+  PRIMARY KEY (perfil_id, permissao),
+  CONSTRAINT fk_perfis_permissoes_perfil FOREIGN KEY (perfil_id) REFERENCES perfis (id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS funcoes (
   id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
   nome VARCHAR(150) NOT NULL,

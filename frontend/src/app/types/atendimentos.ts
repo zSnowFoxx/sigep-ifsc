@@ -50,4 +50,6 @@ export interface InitialStudent {
 export interface AtendimentosProps {
   initialStudent?: InitialStudent | null;
   onClearInitialStudent?: () => void;
+  // atendimentos.registrar: registrar novos atendimentos.
+  podeRegistrar?: boolean;
 }
