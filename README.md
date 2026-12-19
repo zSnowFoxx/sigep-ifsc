@@ -206,6 +206,28 @@ Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos
 
 Essa é a matriz padrão, gravada automaticamente quando a tabela está vazia. ¹ Permissão sensível: um perfil com qualquer uma delas não aparece no autocadastro, e a conta é criada em **Cadastros > Servidores** por quem tem `usuarios.gerenciar`. A pessoa define a senha por **Esqueci minha senha**. Sem `usuarios.gerenciar`, cada usuário altera apenas o próprio nome e e-mail. Quem tem só `conselhos.registrar` pode marcar a presença dos convocados, mas não alterar os dados do conselho. Pelo menos um perfil em uso precisa manter `permissoes.gerenciar`, e a API recusa a alteração que tiraria essa permissão de todos.
 
+Com essa matriz, os menus visíveis para cada perfil ficam assim (cada menu exige a permissão indicada):
+
+| Menu | Permissão | Professor / Servidor Geral | Coordenador de Curso | Equipe Pedagógica/NAE |
+| --- | --- | :---: | :---: | :---: |
+| Dashboard | `dashboard.ver` | ✓ | ✓ | ✓ |
+| Conselhos de Classe | `conselhos.ver` | ✓ | ✓ | ✓ |
+| Atendimentos (NAE) | `atendimentos.ver` | | | ✓ |
+| Encaminhamentos | `encaminhamentos.ver` | ✓ | ✓ | ✓ |
+| Importar Dados | `importacao.executar` | | ✓ | ✓ |
+| Cadastros | `cadastros.ver` | ✓ (só consulta) | ✓ | ✓ |
+| Logs de Auditoria | `auditoria.ver` | | ✓ | ✓ |
+| Perfis e Permissões | `permissoes.gerenciar` | | ✓ | |
+
+Dentro das telas, os botões seguem as demais permissões. Sem `conselhos.gerenciar`, o usuário participa do conselho (presença, demandas, registros e pareceres), mas não cria, agenda, inicia, encerra, edita nem exclui. Sem `cadastros.gerenciar` e `usuarios.gerenciar`, a tela **Cadastros** é só de consulta. Esconder o menu não é a única proteção: a API recusa com `403` a chamada feita direto, sem a permissão.
+
+Além do perfil, algumas regras protegem os registros oficiais:
+
+* Um registro docente só é alterado ou excluído pelo docente que o fez, ou por quem tem `conselhos.gerenciar`.
+* Um relato de acompanhamento só é alterado ou excluído pelo autor. Os relatos gerados pelo sistema não mudam.
+* Um conselho só é encerrado com ao menos um participante presente, porque só os presentes assinam a ata. Depois de encerrado, não é alterado nem excluído.
+* Um encaminhamento finalizado não é alterado nem excluído e não recebe novos relatos.
+
 **E-mail.** Os códigos de confirmação do autocadastro e de **Esqueci minha senha**, e as notificações enviadas à coordenação pedagógica, saem por SMTP (Gmail, Outlook ou o servidor de e-mail da instituição):
 ```env
 SMTP_HOST=smtp.gmail.com
