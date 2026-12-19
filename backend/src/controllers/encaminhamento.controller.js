@@ -48,6 +48,9 @@ const update = asyncHandler(async (req, res) => {
   if (!existing) {
     throw new ApiError(404, 'Encaminhamento não encontrado');
   }
+  if (existing.status === 'finalizado') {
+    throw new ApiError(409, 'Encaminhamento finalizado não pode mais ser alterado');
+  }
 
   const encaminhamento = await saveOrBadRequest(() =>
     encaminhamentoModel.update(req.params.id, pickFields(req.body))
@@ -56,6 +59,11 @@ const update = asyncHandler(async (req, res) => {
 });
 
 const remove = asyncHandler(async (req, res) => {
+  const existing = await encaminhamentoModel.findById(req.params.id);
+  if (existing?.status === 'finalizado') {
+    throw new ApiError(409, 'Encaminhamento finalizado não pode ser excluído: o histórico é preservado');
+  }
+
   const removed = await encaminhamentoModel.remove(req.params.id);
 
   if (!removed) {

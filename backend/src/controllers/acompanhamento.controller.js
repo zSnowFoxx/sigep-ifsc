@@ -9,8 +9,25 @@ function pickFields(body) {
 }
 
 async function ensureEncaminhamentoExists(encaminhamentoId) {
-  if (!(await encaminhamentoModel.findById(encaminhamentoId))) {
+  const encaminhamento = await encaminhamentoModel.findById(encaminhamentoId);
+  if (!encaminhamento) {
     throw new ApiError(404, 'Encaminhamento não encontrado');
+  }
+  return encaminhamento;
+}
+
+// O histórico de um encaminhamento finalizado não muda mais.
+async function ensureEncaminhamentoAberto(encaminhamentoId) {
+  const encaminhamento = await ensureEncaminhamentoExists(encaminhamentoId);
+  if (encaminhamento.status === 'finalizado') {
+    throw new ApiError(409, 'Encaminhamento finalizado: o histórico não pode mais ser alterado');
+  }
+}
+
+// Cada relato só é alterado ou excluído por quem o escreveu; os do sistema (sem autor), por ninguém.
+function exigirAutoria(req, acompanhamento) {
+  if (acompanhamento.autor_id === null || acompanhamento.autor_id !== req.user.id) {
+    throw new ApiError(403, 'Só o autor do relato pode alterá-lo ou excluí-lo');
   }
 }
 
@@ -49,7 +66,7 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  await ensureEncaminhamentoExists(req.params.encaminhamentoId);
+  await ensureEncaminhamentoAberto(req.params.encaminhamentoId);
 
   const acompanhamento = await saveOrBadRequest(() =>
     acompanhamentoModel.create(req.params.encaminhamentoId, { ...pickFields(req.body), autorId: req.user.id })
@@ -62,6 +79,8 @@ const update = asyncHandler(async (req, res) => {
   if (!existing) {
     throw new ApiError(404, 'Acompanhamento não encontrado');
   }
+  exigirAutoria(req, existing);
+  await ensureEncaminhamentoAberto(req.params.encaminhamentoId);
 
   const acompanhamento = await saveOrBadRequest(() =>
     acompanhamentoModel.update(req.params.encaminhamentoId, req.params.id, pickFields(req.body))
@@ -70,6 +89,12 @@ const update = asyncHandler(async (req, res) => {
 });
 
 const remove = asyncHandler(async (req, res) => {
+  const existing = await acompanhamentoModel.findOne(req.params.encaminhamentoId, req.params.id);
+  if (existing) {
+    exigirAutoria(req, existing);
+    await ensureEncaminhamentoAberto(req.params.encaminhamentoId);
+  }
+
   const removed = await acompanhamentoModel.remove(req.params.encaminhamentoId, req.params.id);
 
   if (!removed) {

@@ -7,15 +7,18 @@ let conselhos;
 let semParecer;
 let atualizados;
 let congelados;
+let removidos;
+const presente = () => [{ usuarioId: 10, presente: true }];
 beforeEach(() => {
   conselhos = {
-    1: { id: 1, tipo: 2, status: 'em_andamento' },
-    2: { id: 2, tipo: 2, status: 'encerrado' },
-    3: { id: 3, tipo: 1, status: 'em_andamento' }
+    1: { id: 1, tipo: 2, status: 'em_andamento', servidores: presente() },
+    2: { id: 2, tipo: 2, status: 'encerrado', servidores: presente() },
+    3: { id: 3, tipo: 1, status: 'em_andamento', servidores: presente() }
   };
   semParecer = 0;
   atualizados = [];
   congelados = [];
+  removidos = [];
 });
 
 stub('models/conselho.model.js', {
@@ -24,6 +27,10 @@ stub('models/conselho.model.js', {
   update: async (id, campos) => {
     atualizados.push(id);
     return { ...conselhos[id], ...campos };
+  },
+  remove: async (id) => {
+    removidos.push(id);
+    return true;
   }
 });
 stub('models/ata.model.js', {
@@ -110,6 +117,35 @@ test('conselho intermediário encerra sem exigir pareceres e congela o snapshot 
   semParecer = 5;
   assert.equal(await atualizar(3, { status: 'encerrado' }, { id: 7 }), undefined);
   assert.deepEqual(congelados, [{ id: 3, responsavelId: 7 }]);
+});
+
+test('conselho não encerra sem nenhum participante presente', async () => {
+  conselhos[3].servidores = [{ usuarioId: 10, presente: false }, { usuarioId: 11, presente: null }];
+  const erro = await atualizar(3, { status: 'encerrado' });
+  assert.equal(erro?.statusCode, 409);
+  assert.match(erro.message, /presença/);
+  assert.deepEqual(congelados, []);
+
+  // Presença enviada no mesmo PUT do encerramento vale.
+  assert.equal(await atualizar(3, { status: 'encerrado', servidores: [{ usuarioId: 10, presente: true }] }), undefined);
+});
+
+test('presente omitido no corpo mantém a presença já gravada ao encerrar', async () => {
+  assert.equal(await atualizar(3, { status: 'encerrado', servidores: [{ usuarioId: 10 }] }), undefined);
+  assert.deepEqual(congelados, [{ id: 3, responsavelId: 10 }]);
+});
+
+test('conselho encerrado não pode ser excluído; aberto pode', async () => {
+  const excluir = (id) =>
+    new Promise((resolve) => {
+      const res = { json: () => resolve(undefined), send: () => resolve(undefined), status: () => res, end: () => resolve(undefined) };
+      controller.remove({ params: { id }, user: { id: 10 } }, res, resolve);
+    });
+  const erro = await excluir(2);
+  assert.equal(erro?.statusCode, 409);
+  assert.deepEqual(removidos, []);
+  assert.equal(await excluir(3), undefined);
+  assert.deepEqual(removidos, [3]);
 });
 
 test('atualizar conselho sem encerrar não congela a ata', async () => {

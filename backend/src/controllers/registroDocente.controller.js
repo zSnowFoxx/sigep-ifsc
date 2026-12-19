@@ -3,6 +3,14 @@ const conselhoModel = require('../models/conselho.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation, isNullViolation } = require('../utils/dbErrors');
+const { permissoesDe } = require('../middlewares/autorizar');
+
+// Só o docente do registro altera ou exclui; quem gerencia conselhos pode corrigir qualquer um.
+async function exigirAutoria(req, registro) {
+  if (registro.docente_id === req.user.id) return;
+  if ((await permissoesDe(req)).has('conselhos.gerenciar')) return;
+  throw new ApiError(403, 'Só o docente que fez o registro (ou a coordenação) pode alterá-lo ou excluí-lo');
+}
 
 function pickFields(body) {
   return Object.fromEntries(registroModel.FIELDS.map((field) => [field, body[field]]));
@@ -57,6 +65,7 @@ const update = asyncHandler(async (req, res) => {
   if (!existing) {
     throw new ApiError(404, 'Registro docente não encontrado');
   }
+  await exigirAutoria(req, existing);
 
   const registro = await saveOrBadRequest(() =>
     registroModel.update(req.params.conselhoId, req.params.id, pickFields(req.body))
@@ -65,6 +74,11 @@ const update = asyncHandler(async (req, res) => {
 });
 
 const remove = asyncHandler(async (req, res) => {
+  const existing = await registroModel.findOne(req.params.conselhoId, req.params.id);
+  if (existing) {
+    await exigirAutoria(req, existing);
+  }
+
   const removed = await registroModel.remove(req.params.conselhoId, req.params.id);
 
   if (!removed) {

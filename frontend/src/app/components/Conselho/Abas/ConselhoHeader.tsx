@@ -183,15 +183,18 @@ export default function ConselhoHeader({
                   </svg>
                   {salvando ? "Salvando..." : "Salvar Sessão"}
                 </button>
-                {/* Encerrar — só com parecer de todos os alunos (o backend aplica a mesma regra) */}
+                {/* Encerrar — só com parecer de todos os alunos e ao menos um presente, que é quem
+                    assina a ata (o backend aplica as mesmas regras) */}
                 {onEncerrar && (
                 <button
                   onClick={onEncerrar}
-                  disabled={salvando || savedCount < totalAlunos}
+                  disabled={salvando || savedCount < totalAlunos || presentCount === 0}
                   title={
                     savedCount < totalAlunos
                       ? `Faltam ${totalAlunos - savedCount} parecer(es) na Avaliação Discente para encerrar`
-                      : undefined
+                      : presentCount === 0
+                        ? "Registre a presença na aba Participantes: só os membros presentes assinam a ata"
+                        : undefined
                   }
                   className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
                   style={{ background: "var(--primary)" }}

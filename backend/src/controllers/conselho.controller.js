@@ -80,6 +80,21 @@ const update = asyncHandler(async (req, res) => {
 
   // Conselho final só encerra com parecer de todos os alunos das turmas.
   const encerrando = req.body.status === 'encerrado' && existing.status !== 'encerrado';
+
+  // Só os presentes assinam a ata: sem nenhum presente registrado, ela nunca poderia ser assinada,
+  // e depois do encerramento a presença não muda mais.
+  // presente omitido no corpo mantém a presença já gravada (como em conselhoModel.setServidores).
+  const presencaGravada = new Map((existing.servidores ?? []).map((s) => [s.usuarioId, s.presente]));
+  const servidoresFinais = (req.body.servidores ?? existing.servidores ?? []).map((s) => ({
+    ...s,
+    presente: s.presente ?? presencaGravada.get(s.usuarioId) ?? null
+  }));
+  if (encerrando && !servidoresFinais.some((s) => s.presente === true)) {
+    throw new ApiError(
+      409,
+      'Registre a presença dos participantes antes de encerrar: só os membros presentes podem assinar a ata'
+    );
+  }
   if (encerrando && (req.body.tipo ?? existing.tipo) === 2) {
     const pendentes = await conselhoModel.countAlunosSemParecer(existing.id);
     if (pendentes > 0) {
@@ -106,6 +121,12 @@ const update = asyncHandler(async (req, res) => {
 });
 
 const remove = asyncHandler(async (req, res) => {
+  // A ata congelada e as assinaturas sairiam junto (ON DELETE CASCADE): o registro oficial fica.
+  const existing = await conselhoModel.findById(req.params.id);
+  if (existing?.status === 'encerrado') {
+    throw new ApiError(409, 'Conselho encerrado não pode ser excluído: a ata oficial e as assinaturas são preservadas');
+  }
+
   const removed = await conselhoModel.remove(req.params.id);
 
   if (!removed) {
