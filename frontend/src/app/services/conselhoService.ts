@@ -627,9 +627,12 @@ export async function finalizarEncaminhamento(encaminhamentoId: number, parecer:
 
 // ── Ata em PDF (o backend só emite depois do encerramento) ──
 
-export async function baixarAta(conselhoId: number): Promise<void> {
+// "institucional": formato tradicional das atas do IFSC; "moderno": layout em cartões e tabelas.
+export type ModeloAta = "institucional" | "moderno";
+
+export async function baixarAta(conselhoId: number, modelo: ModeloAta = "institucional"): Promise<void> {
   const token = getToken();
-  const response = await fetch(`${BACKEND_URL}/conselhos/${conselhoId}/ata`, {
+  const response = await fetch(`${BACKEND_URL}/conselhos/${conselhoId}/ata?modelo=${modelo}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
 
@@ -646,7 +649,7 @@ export async function baixarAta(conselhoId: number): Promise<void> {
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
-  link.download = `ata-conselho-${conselhoId}.pdf`;
+  link.download = modelo === "moderno" ? `ata-conselho-${conselhoId}-moderna.pdf` : `ata-conselho-${conselhoId}.pdf`;
   document.body.appendChild(link);
   link.click();
   link.remove();

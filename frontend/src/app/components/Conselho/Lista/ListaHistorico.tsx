@@ -5,6 +5,7 @@ import {
   FileText,
   Download,
   SkipForward,
+  Sparkles,
 } from "lucide-react";
 import type { ReuniaoRealizada } from "../../../types/conselho";
 import { etapaColors } from "../../../data/conselhoData";
@@ -76,6 +77,14 @@ export function ListaHistorico({
                 >
                   <Download size={12} />
                   Baixar Ata (PDF)
+                </button>
+                <button
+                  onClick={() => baixarAta(r.id, "moderno").catch((err) => window.alert(err.message))}
+                  title="Mesmo conteúdo, com layout moderno em cartões e tabelas"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                >
+                  <Sparkles size={12} />
+                  Ata Moderna (PDF)
                 </button>
                 {r.etapa !== "Final" && (
                   <button

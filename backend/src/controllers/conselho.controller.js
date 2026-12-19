@@ -3,6 +3,10 @@ const ataModel = require('../models/ata.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const gerarAtaPdf = require('../utils/ataPdf');
+const gerarAtaPdfModerno = require('../utils/ataPdfModerno');
+
+// Modelos de ata aceitos em ?modelo=; sem o parâmetro sai o institucional.
+const MODELOS_ATA = { institucional: gerarAtaPdf, moderno: gerarAtaPdfModerno };
 const { isForeignKeyViolation } = require('../utils/dbErrors');
 
 function pickFields(body) {
@@ -67,6 +71,12 @@ const remove = asyncHandler(async (req, res) => {
 
 // A ata é o registro final da reunião, então só sai depois do encerramento.
 const ata = asyncHandler(async (req, res) => {
+  const modelo = req.query.modelo ?? 'institucional';
+  const gerar = MODELOS_ATA[modelo];
+  if (!gerar) {
+    throw new ApiError(400, `Modelo de ata inválido. Use: ${Object.keys(MODELOS_ATA).join(', ')}`);
+  }
+
   const conselho = await conselhoModel.findById(req.params.id);
 
   if (!conselho) {
@@ -80,7 +90,7 @@ const ata = asyncHandler(async (req, res) => {
 
   // Gera o PDF antes de definir os cabeçalhos: se a geração falhar, o errorHandler responde
   // com JSON de erro, e não um "PDF" com conteúdo inválido.
-  const documento = gerarAtaPdf(dados);
+  const documento = gerar(dados);
 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="ata-conselho-${conselho.id}.pdf"`);
