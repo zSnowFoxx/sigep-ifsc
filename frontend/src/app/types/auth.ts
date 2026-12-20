@@ -20,4 +20,5 @@ export type StoredUser = UserSession & { password: string };
 
 export interface LoginProps {
   onLogin: (profile: UserSession) => void;
+  onVoltar?: () => void;
 }

@@ -1,4 +1,5 @@
 import { useState, type SetStateAction } from "react";
+import { ArrowLeft } from "lucide-react";
 import type { LoginProps } from "../types/auth";
 
 // Importações com default export
@@ -15,7 +16,7 @@ import { StatusBanner } from "../components/ui/StatusBanner";
 
 type Mode = "login" | "register" | "forgot";
 
-export default function Login({ onLogin }: LoginProps) {
+export default function Login({ onLogin, onVoltar }: LoginProps) {
   const [mode, setMode] = useState<Mode>("login");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [successMessage, setSuccessMessage] = useState<string>("");
@@ -106,6 +107,17 @@ export default function Login({ onLogin }: LoginProps) {
           <ForgotForm onBack={() => handleModeChange("login")} />
         )}
       </div>
+
+      {onVoltar && (
+        <button
+          type="button"
+          onClick={onVoltar}
+          className="absolute left-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-white hover:text-gray-900 sm:left-6 sm:top-6"
+        >
+          <ArrowLeft size={14} />
+          Página inicial
+        </button>
+      )}
     </div>
   );
 }

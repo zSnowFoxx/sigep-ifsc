@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 
 import Login from "./pages/Login";
+import PaginaInicial from "./pages/PaginaInicial";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Cadastros from "./pages/Cadastros";
@@ -41,8 +42,31 @@ export default function App() {
   return <AuthenticatedApp />;
 }
 
+// A página inicial é pública; o login fica em #login, para que o link possa ser aberto
+// direto e o botão Voltar do navegador retorne à página inicial.
+function useTelaLogin() {
+  const [naTelaLogin, setNaTelaLogin] = useState(() => window.location.hash === "#login");
+  useEffect(() => {
+    const sincronizar = () => setNaTelaLogin(window.location.hash === "#login");
+    window.addEventListener("hashchange", sincronizar);
+    return () => window.removeEventListener("hashchange", sincronizar);
+  }, []);
+  const irParaLogin = () => {
+    window.location.hash = "login";
+  };
+  const voltarAoInicio = () => {
+    history.pushState(null, "", window.location.pathname + window.location.search);
+    setNaTelaLogin(false);
+  };
+  return { naTelaLogin, irParaLogin, voltarAoInicio };
+}
+
 function AuthenticatedApp() {
+  const { naTelaLogin, irParaLogin, voltarAoInicio } = useTelaLogin();
   const [authenticated, setAuthenticated] = useState(false);
+  // Enquanto a sessão salva é verificada, não mostra nada: evita piscar a página inicial
+  // para quem já está logado.
+  const [verificandoSessao, setVerificandoSessao] = useState(true);
   const [userProfile, setUserProfile] = useState<UserSession | null>(null);
   // const [loading, setLoading] = useState(true);
   const [activeNav, setActiveNav] = useState(0);
@@ -80,7 +104,7 @@ function AuthenticatedApp() {
         setUserProfile(null);
         setAuthenticated(false);
       } finally {
-        // setLoading(false);
+        setVerificandoSessao(false);
       }
     };
 
@@ -90,6 +114,7 @@ function AuthenticatedApp() {
   // O próximo login começa do zero: Dashboard, período ativo e sem filtros.
   const logout = () => {
     logoutUser();
+    irParaLogin(); // ao sair ou com a sessão expirada, volta direto para o login
     setAuthenticated(false);
     setUserProfile(null);
     setShowPerfil(false);
@@ -139,10 +164,15 @@ function AuthenticatedApp() {
   }, [authenticated, userProfile, selectedPeriod, filterCurso, filterFase, filterTurma, filterDisciplina]);
 
   if (!authenticated) {
+    if (verificandoSessao) return null;
+    if (!naTelaLogin) return <PaginaInicial onEntrar={irParaLogin} />;
     return (
       <DialogProvider>
         <Login
+          onVoltar={voltarAoInicio}
           onLogin={(user) => {
+            // Tira o #login da barra de endereço depois de entrar.
+            history.replaceState(null, "", window.location.pathname + window.location.search);
             setUserProfile(user);
             setActiveNav(Math.max(telaInicial(user.permissoes), 0));
             setAuthenticated(true);
