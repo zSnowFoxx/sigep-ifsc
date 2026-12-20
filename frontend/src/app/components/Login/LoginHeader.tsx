@@ -26,7 +26,7 @@ export default function LoginHeader({ subtitle, hasError }: LoginHeaderProps) {
       </h1>
       <p className="text-xs text-gray-500 mt-1.5 leading-relaxed max-w-xs">
         Sistema de Gestão Estratégica Pedagógica<br />
-        <span className="font-semibold text-gray-600">IFSC Câmpus Lages</span>
+        <span className="font-semibold text-gray-600">IFSC – Câmpus Lages</span>
       </p>
       {subtitle && (
         <span

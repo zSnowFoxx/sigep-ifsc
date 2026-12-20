@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 
 import Login from "./pages/Login";
 import PaginaInicial from "./pages/PaginaInicial";
+import PaginaNaoEncontrada from "./pages/PaginaNaoEncontrada";
+import { enderecoValido } from "./utils/enderecos";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Cadastros from "./pages/Cadastros";
@@ -30,6 +32,9 @@ import { fetchSessionUser, logoutUser } from "./services/authService";
 import { SESSION_EXPIRED_EVENT } from "./services/session";
 
 export default function App() {
+  // O app tem uma só página; qualquer outro caminho é inválido.
+  if (!enderecoValido(window.location.pathname)) return <PaginaNaoEncontrada />;
+
   // Link externo anônimo de Pré-Conselho (?pre-conselho=<token>) — acessível sem login.
   const preConselhoToken = new URLSearchParams(window.location.search).get("pre-conselho")?.trim() || null;
   if (preConselhoToken) {

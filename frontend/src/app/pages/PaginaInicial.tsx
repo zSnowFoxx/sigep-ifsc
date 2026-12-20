@@ -128,7 +128,7 @@ export default function PaginaInicial({ onEntrar }: PaginaInicialProps) {
               <p className="text-lg font-bold tracking-tight" style={{ color: VERDE }}>
                 SIGEP
               </p>
-              <p className="hidden text-xs text-gray-500 sm:block">IFSC Câmpus Lages</p>
+              <p className="hidden text-xs text-gray-500 sm:block">IFSC – Câmpus Lages</p>
             </div>
           </div>
           <BotaoEntrar onClick={onEntrar} />
@@ -150,7 +150,7 @@ export default function PaginaInicial({ onEntrar }: PaginaInicialProps) {
             O acompanhamento pedagógico dos alunos em um só lugar
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg">
-            O SIGEP reúne notas, frequência, conselhos de classe, atendimentos e encaminhamentos do IFSC
+            O SIGEP reúne notas, frequência, conselhos de classe, atendimentos e encaminhamentos do IFSC –
             Câmpus Lages, para que a equipe pedagógica, os coordenadores e os professores identifiquem cedo
             os alunos que precisam de apoio e acompanhem cada caso até o fim.
           </p>
