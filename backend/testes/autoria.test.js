@@ -6,6 +6,7 @@ const { stub } = require('./helpers');
 // Encaminhamento 1 está aberto; o 2, finalizado.
 let alterados;
 let permissoes;
+let ultimoUpdate;
 beforeEach(() => {
   alterados = [];
   permissoes = [];
@@ -13,12 +14,26 @@ beforeEach(() => {
 });
 
 stub('models/rbac.model.js', { findPermissoesDoUsuario: async () => permissoes });
-stub('models/conselho.model.js', { findById: async (id) => ({ id }) });
+// Conselho 1: o usuário 10 foi convocado; o aluno 5 está em uma turma dele, o 6 não.
+stub('models/conselho.model.js', {
+  findById: async (id) => ({ id }),
+  usuarioVinculado: async (id, usuarioId) => (Number(id) === 1 ? usuarioId === 10 : null),
+  alunoNoConselho: async (id, alunoId) => Number(id) === 1 && Number(alunoId) === 5
+});
+// Turmas do usuário 10 têm o aluno 5; o aluno 6 é de outro curso.
+stub('models/aluno.model.js', {
+  usuarioPodeVer: async (alunoId, escopo) => escopo.usuarioId === 10 && Number(alunoId) === 5
+});
 stub('models/registroDocente.model.js', {
-  FIELDS: ['titulo'],
+  FIELDS: ['titulo', 'alunoId', 'docenteId'],
   findOne: async (conselhoId, id) => (Number(id) === 1 ? { id: 1, docente_id: 10 } : null),
-  update: async (conselhoId, id) => {
+  create: async (conselhoId, dados) => {
+    criados.push(dados);
+    return { id: 9, ...dados };
+  },
+  update: async (conselhoId, id, dados) => {
     alterados.push(['registro', id]);
+    ultimoUpdate = dados;
     return { id };
   },
   remove: async (conselhoId, id) => {
@@ -33,7 +48,7 @@ const encaminhamentos = { 1: { id: 1, status: 'em_andamento' }, 2: { id: 2, stat
 const envolvidos = { 1: [10], 2: [10, 20] };
 let criados;
 stub('models/encaminhamento.model.js', {
-  FIELDS: ['status'],
+  FIELDS: ['status', 'alunoId', 'conselhoId'],
   findById: async (id) => encaminhamentos[id] ?? null,
   findAll: async () => Object.values(encaminhamentos),
   findEnvolvidos: async (usuarioId) => Object.values(encaminhamentos).filter((e) => envolvidos[e.id].includes(usuarioId)),
@@ -152,4 +167,38 @@ test('encaminhamento: 403 sem envolvimento, inexistente segue para o 404, ver_to
 test('encaminhamento novo guarda quem o abriu, que não vem do corpo', async () => {
   await chamar(encaminhamentoCtrl.create, {}, { id: 20 }, { criadoPor: 1 });
   assert.equal(criados[0].criadoPor, 20);
+});
+
+test('registro docente: autor é quem está logado; só a coordenação registra por outro docente', async () => {
+  await chamar(registros.create, { conselhoId: 1 }, { id: 10 }, { alunoId: 5, docenteId: 77 });
+  assert.equal(criados[0].docenteId, 10);
+
+  permissoes = ['conselhos.gerenciar'];
+  await chamar(registros.create, { conselhoId: 1 }, { id: 10 }, { alunoId: 5, docenteId: 77 });
+  assert.equal(criados[1].docenteId, 77);
+});
+
+test('registro docente: não troca o autor na edição sem gerenciar', async () => {
+  assert.equal(await chamar(registros.update, { conselhoId: 1, id: 1 }, { id: 10 }, { docenteId: 77 }), undefined);
+  assert.equal(ultimoUpdate.docenteId, undefined);
+});
+
+test('registro docente: aluno precisa estar em uma turma do conselho', async () => {
+  const erro = await chamar(registros.create, { conselhoId: 1 }, { id: 10 }, { alunoId: 6, docenteId: 10 });
+  assert.equal(erro?.statusCode, 400);
+  assert.deepEqual(criados, []);
+});
+
+test('encaminhamento novo: só para aluno que o usuário enxerga', async () => {
+  // Fora de conselho: aluno das turmas do usuário.
+  assert.equal(await chamar(encaminhamentoCtrl.create, {}, { id: 10 }, { alunoId: 5 }), undefined);
+  assert.equal((await chamar(encaminhamentoCtrl.create, {}, { id: 10 }, { alunoId: 6 }))?.statusCode, 403);
+  // Pelo conselho: precisa poder abri-lo, e o aluno estar nas turmas dele.
+  assert.equal(await chamar(encaminhamentoCtrl.create, {}, { id: 10 }, { alunoId: 5, conselhoId: 1 }), undefined);
+  assert.equal((await chamar(encaminhamentoCtrl.create, {}, { id: 10 }, { alunoId: 6, conselhoId: 1 }))?.statusCode, 400);
+  assert.equal((await chamar(encaminhamentoCtrl.create, {}, { id: 20 }, { alunoId: 5, conselhoId: 1 }))?.statusCode, 403);
+  // alunos.ver_todos libera qualquer aluno fora de conselho.
+  permissoes = ['alunos.ver_todos'];
+  assert.equal(await chamar(encaminhamentoCtrl.create, {}, { id: 20 }, { alunoId: 6 }), undefined);
+  assert.equal(criados.length, 3);
 });

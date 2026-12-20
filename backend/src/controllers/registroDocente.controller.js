@@ -12,6 +12,19 @@ async function exigirAutoria(req, registro) {
   throw new ApiError(403, 'Só o docente que fez o registro (ou a coordenação) pode alterá-lo ou excluí-lo');
 }
 
+// O autor do registro é quem está logado; só quem gerencia conselhos registra (ou corrige) em nome
+// de outro docente. O aluno precisa estar matriculado em uma turma do conselho.
+async function camposPermitidos(req, { criando }) {
+  const campos = pickFields(req.body);
+  if (!(await permissoesDe(req)).has('conselhos.gerenciar')) {
+    campos.docenteId = criando ? req.user.id : undefined;
+  }
+  if (campos.alunoId !== undefined && !(await conselhoModel.alunoNoConselho(req.params.conselhoId, campos.alunoId))) {
+    throw new ApiError(400, 'O aluno não está matriculado em nenhuma turma deste conselho');
+  }
+  return campos;
+}
+
 function pickFields(body) {
   return Object.fromEntries(registroModel.FIELDS.map((field) => [field, body[field]]));
 }
@@ -56,7 +69,8 @@ const getById = asyncHandler(async (req, res) => {
 const create = asyncHandler(async (req, res) => {
   await ensureConselhoExists(req.params.conselhoId);
 
-  const registro = await saveOrBadRequest(() => registroModel.create(req.params.conselhoId, pickFields(req.body)));
+  const campos = await camposPermitidos(req, { criando: true });
+  const registro = await saveOrBadRequest(() => registroModel.create(req.params.conselhoId, campos));
   res.status(201).json({ success: true, data: registro });
 });
 
@@ -66,10 +80,9 @@ const update = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Registro docente não encontrado');
   }
   await exigirAutoria(req, existing);
+  const campos = await camposPermitidos(req, { criando: false });
 
-  const registro = await saveOrBadRequest(() =>
-    registroModel.update(req.params.conselhoId, req.params.id, pickFields(req.body))
-  );
+  const registro = await saveOrBadRequest(() => registroModel.update(req.params.conselhoId, req.params.id, campos));
   res.json({ success: true, data: registro });
 });
 

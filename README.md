@@ -193,10 +193,11 @@ Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos
 | Permissão | Professor / Servidor Geral | Coordenador de Curso | Equipe Pedagógica/NAE |
 | --- | :---: | :---: | :---: |
 | `dashboard.ver`: painel de risco | ✓ | ✓ | ✓ |
+| `alunos.ver_todos`: alunos, notas e dashboard de todas as turmas | | | ✓ |
 | `conselhos.ver`: ver os conselhos a que está vinculado e baixar atas | ✓ | ✓ | ✓ |
 | `conselhos.ver_todos`: ver todos os conselhos, mesmo sem estar convocado | | | ✓ |
 | `conselhos.registrar`: presença, demandas, registros, pareceres, abonos | ✓ | ✓ | ✓ |
-| `conselhos.gerenciar`: criar, agendar, iniciar, encerrar e excluir conselhos | | ✓ | ✓ |
+| `conselhos.gerenciar`: iniciar, encerrar, editar e excluir conselhos; criar e agendar só nas turmas dos cursos que coordena | | ✓ | ✓ ² |
 | `atendimentos.ver` / `atendimentos.registrar`: atendimentos do NAE ¹ | | | ✓ |
 | `encaminhamentos.ver` / `encaminhamentos.registrar`: os encaminhamentos em que está envolvido | ✓ | ✓ | ✓ |
 | `encaminhamentos.ver_todos`: ver todos os encaminhamentos, mesmo sem estar envolvido | | | ✓ |
@@ -207,7 +208,7 @@ Toda inclusão, alteração e exclusão feita pela API, além de logins (aceitos
 | `auditoria.ver`: logs de auditoria ¹ | | ✓ | ✓ |
 | `permissoes.gerenciar`: perfis e permissões ¹ | | ✓ | ✓ |
 
-Essa é a matriz padrão, gravada automaticamente quando a tabela está vazia. ¹ Permissão sensível: um perfil com qualquer uma delas não aparece no autocadastro, e a conta é criada em **Cadastros > Servidores** por quem tem `usuarios.gerenciar`. A pessoa define a senha por **Esqueci minha senha**. Sem `usuarios.gerenciar`, cada usuário altera apenas o próprio nome e e-mail. Quem tem só `conselhos.registrar` pode marcar a presença dos convocados, mas não alterar os dados do conselho. Pelo menos um perfil em uso precisa manter `permissoes.gerenciar`, e a API recusa a alteração que tiraria essa permissão de todos.
+Essa é a matriz padrão, gravada automaticamente quando a tabela está vazia. ² A Equipe Pedagógica/NAE inicia, encerra e edita os conselhos, mas não cria nem agenda: isso cabe ao coordenador do curso das turmas, e a Equipe é convocada automaticamente. ¹ Permissão sensível: um perfil com qualquer uma delas não aparece no autocadastro, e a conta é criada em **Cadastros > Servidores** por quem tem `usuarios.gerenciar`. A pessoa define a senha por **Esqueci minha senha**. Sem `usuarios.gerenciar`, cada usuário altera apenas o próprio nome e e-mail. Quem tem só `conselhos.registrar` pode marcar a presença dos convocados, mas não alterar os dados do conselho. Pelo menos um perfil em uso precisa manter `permissoes.gerenciar`, e a API recusa a alteração que tiraria essa permissão de todos.
 
 Com essa matriz, os menus visíveis para cada perfil ficam assim (cada menu exige a permissão indicada):
 
@@ -222,19 +223,24 @@ Com essa matriz, os menus visíveis para cada perfil ficam assim (cada menu exig
 | Logs de Auditoria | `auditoria.ver` | | ✓ | ✓ |
 | Perfis e Permissões | `permissoes.gerenciar` | | ✓ | ✓ |
 
+Sem `alunos.ver_todos`, alunos, matrículas, notas, turmas e diários (em **Cadastros**) e o **Dashboard** mostram só as turmas do usuário. É a mesma regra em todos esses lugares (`turmasDoUsuarioSubquery` em `backend/src/utils/escopoCurso.js`): turmas dos cursos que coordena, turmas em que tem diário e turmas com diário de uma disciplina que leciona. Dentro dessas turmas, o professor vê todas as notas do aluno, como na tela do conselho, e o nível de risco usa a média de todas as disciplinas, igual para todos os perfis. Ao abrir um conselho que pode ver (convocado, coordenador do curso ou com `conselhos.ver_todos`), vê os alunos e as notas de todas as turmas dele. Por padrão, só a Equipe Pedagógica/NAE vê todos.
+
 Sem `conselhos.ver_todos`, a lista de **Conselhos de Classe** mostra só os conselhos a que o usuário está vinculado: aqueles em que foi convocado como participante e, para o coordenador de curso, também os que têm turmas do curso que coordena (`cursos.coordenador_id`). Abrir, baixar a ata ou registrar em um conselho fora dessa lista é recusado com `403`. Quem cria um conselho sem se convocar e sem turmas do próprio curso deixa de vê-lo depois de criado. Por padrão, só a Equipe Pedagógica/NAE vê todos.
 
 Da mesma forma, sem `encaminhamentos.ver_todos`, a tela **Encaminhamentos** (e o histórico de cada um) mostra só aqueles em que o usuário está envolvido: abertos por ele, sob sua responsabilidade, com algum registro seu no histórico, criados em um conselho em que foi convocado, ou de turmas do curso que coordena. Os demais respondem `403`. Encaminhamentos criados antes desta regra não guardam quem os abriu; para eles, conta o autor do registro de criação no histórico. Por padrão, só a Equipe Pedagógica/NAE vê todos.
 
-**Conteúdo sigiloso.** Os atendimentos do NAE (motivo, forma de contato e o relato) são restritos à Equipe Pedagógica/NAE. `atendimentos.ver` e `atendimentos.registrar` só podem ser concedidas a esse perfil: a tela **Perfis e Permissões** bloqueia a caixa nos demais, a API recusa a alteração com `400`, e uma concessão gravada direto no banco para outro perfil é ignorada. No log de auditoria, quem não tem `atendimentos.ver` vê o evento (quem, o quê, quando), mas não os dados, e a busca por texto não olha dentro deles. A restrição é pelo nome do perfil: renomear o perfil Equipe Pedagógica/NAE tira dele o acesso aos atendimentos.
+**Conteúdo sigiloso.** Os atendimentos do NAE (motivo, forma de contato e o relato) são restritos à Equipe Pedagógica/NAE. `atendimentos.ver` e `atendimentos.registrar` só podem ser concedidas a esse perfil: a tela **Perfis e Permissões** bloqueia a caixa nos demais, a API recusa a alteração com `400`, e uma concessão gravada direto no banco para outro perfil é ignorada. No log de auditoria, quem não tem `atendimentos.ver` vê o evento (quem, o quê, quando), mas não os dados. A restrição é pelo nome do perfil: renomear o perfil Equipe Pedagógica/NAE tira dele o acesso aos atendimentos.
 
-Bancos que já tinham a matriz gravada recebem, uma única vez na subida do backend, as concessões feitas depois (`CONCESSOES` em `backend/src/utils/rbac.js`): `conselhos.ver_todos`, `encaminhamentos.ver_todos` e `permissoes.gerenciar` para a Equipe Pedagógica/NAE. Retirá-las depois na tela não faz elas voltarem.
+**Log de auditoria.** O log segue as mesmas regras de visibilidade das telas: o conteúdo de atendimentos exige `atendimentos.ver`; o de encaminhamentos e do histórico deles, `encaminhamentos.ver_todos`; o de conselhos e do que é registrado neles (demandas, deliberações, abonos, retificações e registros docentes), `conselhos.ver_todos`; e o de alunos, matrículas e notas, `alunos.ver_todos` (`CONTEUDO_NO_LOG` em `backend/src/utils/rbac.js`). Sem a permissão, o evento aparece (quem, o quê, quando), sem os dados, e a busca por texto não olha dentro deles.
+
+Bancos que já tinham a matriz gravada recebem, uma única vez na subida do backend, as concessões feitas depois (`CONCESSOES` em `backend/src/utils/rbac.js`): `alunos.ver_todos`, `conselhos.ver_todos`, `encaminhamentos.ver_todos` e `permissoes.gerenciar` para a Equipe Pedagógica/NAE. Retirá-las depois na tela não faz elas voltarem.
 
 Dentro das telas, os botões seguem as demais permissões. Sem `conselhos.gerenciar`, o usuário participa do conselho (presença, demandas, registros e pareceres), mas não cria, agenda, inicia, encerra, edita nem exclui. Sem `cadastros.gerenciar` e `usuarios.gerenciar`, a tela **Cadastros** é só de consulta. Esconder o menu não é a única proteção: a API recusa com `403` a chamada feita direto, sem a permissão.
 
 Além do perfil, algumas regras protegem os registros oficiais:
 
-* Um registro docente só é alterado ou excluído pelo docente que o fez, ou por quem tem `conselhos.gerenciar`.
+* Um registro docente fica em nome de quem o fez, e só ele o altera ou exclui. Quem tem `conselhos.gerenciar` pode registrar em nome de outro docente e corrigir qualquer registro. O aluno precisa estar matriculado em uma turma do conselho.
+* Um encaminhamento só é aberto para um aluno que o usuário enxerga: pelo conselho, um aluno das turmas do conselho; fora dele, um aluno das turmas do usuário (ou qualquer um, com `alunos.ver_todos`).
 * Um relato de acompanhamento só é alterado ou excluído pelo autor. Os relatos gerados pelo sistema não mudam.
 * Um conselho só é encerrado com ao menos um participante presente, porque só os presentes assinam a ata. Depois de encerrado, não é alterado nem excluído.
 * Um encaminhamento finalizado não é alterado nem excluído e não recebe novos relatos.

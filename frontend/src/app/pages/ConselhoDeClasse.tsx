@@ -323,6 +323,8 @@ export default function ConselhoDeClasse({
       {/* ── Modal: Novo Registro Docente ────────────────────────────────────── */}
       {novoRegOpen && (
         <ModalRegistro
+          // Só quem gerencia conselhos registra em nome de outro docente (a API confere).
+          podeEscolherDocente={podeGerenciar}
           setNovoRegOpen={setNovoRegOpen}
           alunos={alunos}
           servidores={dados.servidores}

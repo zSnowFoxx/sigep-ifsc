@@ -2,20 +2,26 @@ const logAuditoriaModel = require('../models/logAuditoria.model');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { permissoesDe } = require('../middlewares/autorizar');
-const { TABELAS_SIGILOSAS } = require('../utils/rbac');
+const { CONTEUDO_NO_LOG, SIGILOSAS } = require('../utils/rbac');
 
-// Tabelas sigilosas cujo conteúdo este usuário não pode ver (ex.: atendimentos sem atendimentos.ver).
+// Tabelas cujo conteúdo este usuário não pode ver no log (utils/rbac.js: CONTEUDO_NO_LOG).
 async function tabelasOcultas(req) {
   const permissoes = await permissoesDe(req);
-  return Object.entries(TABELAS_SIGILOSAS)
+  return Object.entries(CONTEUDO_NO_LOG)
     .filter(([, permissao]) => !permissoes.has(permissao))
     .map(([tabela]) => tabela);
 }
 
-// O evento continua visível (quem, o quê, quando), mas sem os dados do registro sigiloso.
+// O evento continua visível (quem, o quê, quando), mas sem os dados do registro.
 function ocultarConteudo(log, ocultas) {
   if (!ocultas.includes(log.tabela_afetada)) return log;
-  return { ...log, dados_anteriores: null, dados_novos: null, sigiloso: true };
+  return {
+    ...log,
+    dados_anteriores: null,
+    dados_novos: null,
+    conteudoRestrito: true,
+    sigiloso: SIGILOSAS.has(log.tabela_afetada)
+  };
 }
 
 // Filtros e paginação validados em validateQuery (req.filtros).

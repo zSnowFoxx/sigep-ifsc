@@ -1,5 +1,5 @@
 const pool = require('../config/database');
-const { cursosDoUsuarioSubquery } = require('../utils/escopoCurso');
+const { turmasDoUsuarioSubquery } = require('../utils/escopoCurso');
 
 // Quantidade de alunos: sempre contada nas matrículas ativas, para não divergir delas.
 // (A coluna turmas.alunos_qtd não é mais lida nem gravada.)
@@ -23,13 +23,13 @@ async function findAll(escopo = {}) {
     );
     return rows;
   }
-  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const turmas = turmasDoUsuarioSubquery(escopo.usuarioId);
   const [rows] = await pool.query(
     `SELECT ${COLUMNS}
      FROM turmas t
-     WHERE t.curso_id IN (${cursos.sql})
+     WHERE t.id IN (${turmas.sql})
      ORDER BY t.nome`,
-    cursos.params
+    turmas.params
   );
   return rows;
 }
@@ -44,11 +44,11 @@ async function usuarioPodeVer(turmaId, escopo = {}) {
     return rows.length > 0;
   }
   if (!escopo.usuarioId) return false;
-  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
-  const [rows] = await pool.query(
-    `SELECT 1 FROM turmas WHERE id = ? AND curso_id IN (${cursos.sql}) LIMIT 1`,
-    [turmaId, ...cursos.params]
-  );
+  const turmas = turmasDoUsuarioSubquery(escopo.usuarioId);
+  const [rows] = await pool.query(`SELECT 1 FROM turmas WHERE id = ? AND id IN (${turmas.sql}) LIMIT 1`, [
+    turmaId,
+    ...turmas.params
+  ]);
   return rows.length > 0;
 }
 

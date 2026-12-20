@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { turmasDoUsuarioSubquery } = require('../utils/escopoCurso');
 
 const COLUMNS = 'id, aluno_id, turma_id, status';
 
@@ -20,14 +21,11 @@ async function findAll(escopo = {}) {
     return rows;
   }
   const [rows] = await pool.query(
-    `SELECT DISTINCT m.id, m.aluno_id, m.turma_id, m.status
+    `SELECT m.id, m.aluno_id, m.turma_id, m.status
      FROM matriculas m
-     JOIN turmas t ON t.id = m.turma_id
-     JOIN cursos c ON c.id = t.curso_id
-     WHERE c.coordenador_id = ?
-        OR EXISTS (SELECT 1 FROM diarios di WHERE di.turma_id = t.id AND di.professor_id = ?)
+     WHERE m.turma_id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
      ORDER BY m.id`,
-    [escopo.usuarioId, escopo.usuarioId]
+    turmasDoUsuarioSubquery(escopo.usuarioId).params
   );
   return rows;
 }
@@ -47,15 +45,9 @@ async function usuarioPodeVer(matriculaId, escopo = {}) {
   if (!escopo.usuarioId) return false;
   const [rows] = await pool.query(
     `SELECT 1 FROM matriculas m
-     JOIN turmas t ON t.id = m.turma_id
-     JOIN cursos c ON c.id = t.curso_id
-     WHERE m.id = ?
-       AND (
-         c.coordenador_id = ?
-         OR EXISTS (SELECT 1 FROM diarios di WHERE di.turma_id = t.id AND di.professor_id = ?)
-       )
+     WHERE m.id = ? AND m.turma_id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
      LIMIT 1`,
-    [matriculaId, escopo.usuarioId, escopo.usuarioId]
+    [matriculaId, ...turmasDoUsuarioSubquery(escopo.usuarioId).params]
   );
   return rows.length > 0;
 }

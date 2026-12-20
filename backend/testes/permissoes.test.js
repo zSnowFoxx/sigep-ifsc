@@ -12,7 +12,10 @@ const PERMISSOES = {
 };
 const CONVOCADOS = [{ usuarioId: 1, presente: null }, { usuarioId: 2, presente: null }];
 stub('models/rbac.model.js', { findPermissoesDoUsuario: async (id) => PERMISSOES[id] ?? [] });
-stub('models/conselho.model.js', { findById: async (id) => (id === '9' ? { id: 9, servidores: CONVOCADOS } : null) });
+stub('models/conselho.model.js', {
+  findById: async (id) => (id === '9' ? { id: 9, servidores: CONVOCADOS } : null),
+  usuarioVinculado: async () => false
+});
 
 const { exigir, porMetodo, naEscrita, autorizarCadastroUsuario } = require('../src/middlewares/autorizar');
 const autorizarAtualizacaoConselho = require('../src/middlewares/autorizarConselho');
@@ -124,4 +127,20 @@ test('permissões de atendimento (conteúdo sigiloso) só cabem na Equipe Pedag�
   for (const [perfil, chaves] of Object.entries(PADRAO)) {
     assert.ok(chaves.every((c) => permitidaNoPerfil(c, perfil)), perfil);
   }
+});
+
+test('escopo acadêmico: ?conselhoId abre os dados de quem é convocado ou tem conselhos.ver_todos', async () => {
+  const { resolverEscopoAcademico } = require('../src/middlewares/acessoAluno');
+  const req = (perms, conselhoId) => ({
+    user: { id: 99 },
+    query: { conselhoId: String(conselhoId) },
+    permissoesPromise: Promise.resolve(new Set(perms))
+  });
+  // Usuário 99 não é convocado no conselho 1 (stub de conselho.model deste arquivo).
+  await assert.rejects(resolverEscopoAcademico(req(['conselhos.ver'], 1)), { statusCode: 403 });
+  assert.deepEqual(await resolverEscopoAcademico(req(['conselhos.ver', 'conselhos.ver_todos'], 1)), {
+    verTodos: false,
+    usuarioId: 99,
+    conselhoId: 1
+  });
 });

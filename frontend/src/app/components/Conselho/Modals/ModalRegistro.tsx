@@ -12,6 +12,7 @@ interface ModalRegistroProps {
   nrMatricula: string;
   setNrMatricula: (matricula: string) => void;
   nrDocenteId: number | null;
+  podeEscolherDocente?: boolean;
   setNrDocenteId: (id: number | null) => void;
   nrTitulo: string;
   setNrTitulo: (titulo: string) => void;
@@ -36,6 +37,7 @@ export default function ModalRegistro({
   nrMatricula,
   setNrMatricula,
   nrDocenteId,
+  podeEscolherDocente = false,
   setNrDocenteId,
   nrTitulo,
   setNrTitulo,
@@ -93,6 +95,7 @@ export default function ModalRegistro({
               <CustomSelect
                 value={nrDocenteId !== null ? String(nrDocenteId) : ""}
                 onChange={(v) => setNrDocenteId(v ? Number(v) : null)}
+                disabled={!podeEscolherDocente}
                 placeholder="— Selecione —"
                 className="w-full"
                 triggerClassName="px-3 py-2.5 text-sm rounded-lg bg-[#f7f8fa]"

@@ -6,6 +6,7 @@ const validateIdParam = require('../middlewares/validateIdParam');
 const cursoModel = require('../models/curso.model');
 const cursoPedagogicoModel = require('../models/cursoPedagogico.model');
 const auditar = require('../middlewares/auditar');
+const authenticate = require('../middlewares/authenticate');
 
 const router = Router();
 
@@ -16,7 +17,9 @@ const auditPedagogico = auditar('cursos_equipe_pedagogica', (req) =>
 
 router.param('id', validateIdParam);
 
-router.get('/equipe-pedagogica', controller.listEquipePedagogica);
+// A leitura de /cursos é pública (autocadastro), mas a equipe pedagógica traz nome, SIAPE e
+// e-mail dos servidores: só com login.
+router.get('/equipe-pedagogica', authenticate, controller.listEquipePedagogica);
 router.get('/', controller.getAll);
 router.get('/:id', controller.getById);
 router.post('/', validateCreate, audit, controller.create);

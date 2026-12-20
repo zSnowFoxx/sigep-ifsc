@@ -33,7 +33,8 @@ const PERMISSOES = [
   {
     chave: 'conselhos.gerenciar',
     modulo: 'Conselhos de Classe',
-    descricao: 'Criar, agendar, iniciar, encerrar, editar e excluir conselhos'
+    descricao:
+      'Iniciar, encerrar, editar e excluir conselhos e registrar em nome de outro docente; criar e agendar só nas turmas dos cursos que coordena'
   },
 
   {
@@ -146,9 +147,24 @@ const PADRAO = {
 // uma, os perfis indicados recebem a permissão uma única vez (o id fica registrado em
 // perfis_permissoes_aplicadas); depois vale o que estiver na tela "Perfis e Permissões", e
 // retirar a permissão não faz ela voltar. Os ids não mudam depois de publicados.
-// Tabelas com conteúdo sigiloso e a permissão que dá acesso a ele. Quem não a tem não vê os dados
-// desses registros em nenhum outro lugar (ex.: o log de auditoria mostra o evento, sem o conteúdo).
-const TABELAS_SIGILOSAS = { atendimentos: 'atendimentos.ver' };
+// Conteúdo de cada tabela no log de auditoria: a permissão que o libera. Quem não a tem vê o
+// evento (quem, o quê, quando), sem os dados, e a busca por texto não olha dentro deles. Segue as
+// regras de visibilidade das telas: o log não pode mostrar o que o perfil não veria nelas.
+const SIGILOSAS = new Set(['atendimentos']);
+const CONTEUDO_NO_LOG = {
+  atendimentos: 'atendimentos.ver',
+  encaminhamentos: 'encaminhamentos.ver_todos',
+  encaminhamentos_acompanhamento: 'encaminhamentos.ver_todos',
+  conselhos_lista: 'conselhos.ver_todos',
+  conselhos_demandas: 'conselhos.ver_todos',
+  conselhos_deliberacoes: 'conselhos.ver_todos',
+  conselhos_abonos: 'conselhos.ver_todos',
+  conselhos_retificacoes: 'conselhos.ver_todos',
+  registros_docentes: 'conselhos.ver_todos',
+  alunos: 'alunos.ver_todos',
+  matriculas: 'alunos.ver_todos',
+  notas_frequencias: 'alunos.ver_todos'
+};
 
 const CONCESSOES = [
   { id: 'alunos.ver_todos', chave: 'alunos.ver_todos', perfis: ['Equipe Pedagógica/NAE'] },
@@ -157,4 +173,4 @@ const CONCESSOES = [
   { id: 'permissoes.gerenciar:equipe', chave: 'permissoes.gerenciar', perfis: ['Equipe Pedagógica/NAE'] }
 ];
 
-module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, CONCESSOES, TABELAS_SIGILOSAS, permitidaNoPerfil };
+module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, CONCESSOES, CONTEUDO_NO_LOG, SIGILOSAS, permitidaNoPerfil };

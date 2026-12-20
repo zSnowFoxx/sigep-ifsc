@@ -1,4 +1,7 @@
 const pool = require('../config/database');
+const { turmasDoUsuarioSubquery } = require('../utils/escopoCurso');
+
+const numeroOuNulo = (v) => (v === null || v === undefined ? null : Number(v));
 
 function roundOne(value) {
   return value === null || value === undefined ? null : Math.round(value * 10) / 10;
@@ -37,8 +40,9 @@ function classificarRisco(media, infrequencia) {
 
 // Filtros do painel de risco (todos opcionais). Com disciplina, o risco é calculado só com
 // as notas dessa disciplina. A fase chega como "2ª Fase" ou "2" e é comparada com turmas.fase.
-// Com escopo restrito (sem alunos.ver_todos), limita ao coordenador do curso, professor do diário
-// ou às turmas do conselho convocado.
+// Com escopo restrito (sem alunos.ver_todos), limita às turmas do usuário (a mesma regra dos
+// cadastros) ou às do conselho convocado. O risco usa a média de todas as disciplinas do aluno,
+// igual para todos os perfis; o filtro de disciplina continua restringindo às notas dela.
 function buildRiskFilters({ periodo, curso, fase, turma, disciplina } = {}, escopo = {}) {
   const conditions = [];
   const params = [];
@@ -68,8 +72,9 @@ function buildRiskFilters({ periodo, curso, fase, turma, disciplina } = {}, esco
       conditions.push('t.id IN (SELECT ct.turma_id FROM conselhos_turmas ct WHERE ct.conselho_id = ?)');
       params.push(escopo.conselhoId);
     } else if (escopo.usuarioId) {
-      conditions.push('(c.coordenador_id = ? OR di.professor_id = ?)');
-      params.push(escopo.usuarioId, escopo.usuarioId);
+      const turmas = turmasDoUsuarioSubquery(escopo.usuarioId);
+      conditions.push(`t.id IN (${turmas.sql})`);
+      params.push(...turmas.params);
     }
   }
 
@@ -85,7 +90,7 @@ const INFREQUENCIA_EFETIVA = `GREATEST(nf.infrequencia - COALESCE(ab.horas, 0) *
     NULLIF(nf.presencas + nf.faltas_justificadas + nf.faltas_nao_justificadas, 0),
     1), 0)`;
 
-// Um item por aluno e turma: média abaixo de 6 ou infrequência acima de 15%.
+// Um item por aluno e turma: média abaixo de 6 ou infrequência acima de 15% (risco médio ou maior).
 async function findRiskStudents(filters, escopo = {}) {
   const { where, params } = buildRiskFilters(filters, escopo);
   const [rows] = await pool.query(
@@ -105,26 +110,27 @@ async function findRiskStudents(filters, escopo = {}) {
      ) ab ON ab.nota_frequencia_id = nf.id
      ${where}
      GROUP BY a.id, a.matricula, a.nome, t.id, t.nome
+     -- Os mesmos limites de classificarRisco: média abaixo de 6 ou infrequência acima de 15%.
      HAVING
       AVG(nf.media) < 6
-      OR (AVG(${INFREQUENCIA_EFETIVA}) > 15 AND AVG(nf.media) < 7)
-      OR AVG(${INFREQUENCIA_EFETIVA}) >= 20
+      OR AVG(${INFREQUENCIA_EFETIVA}) > 15
      ORDER BY a.nome`,
     params
   );
 
   return rows.map((row) => {
-    const media = roundOne(row.media);
-    const infrequencia = roundOne(row.infrequencia);
+    // Classifica pelo valor exato, como o HAVING acima (média 5,97 é risco, mesmo exibida como 6,0).
+    const media = numeroOuNulo(row.media);
+    const infrequencia = numeroOuNulo(row.infrequencia);
 
     return {
       id: row.id,
       matricula: row.matricula,
       nome: row.nome,
       turma: row.turma,
-      media,
-      infrequencia,
-      ...classificarRisco(media, infrequencia)
+      media: roundOne(media),
+      infrequencia: roundOne(infrequencia),
+      ...classificarRisco(media, infrequencia ?? 0)
     };
   });
 }
@@ -139,10 +145,9 @@ function turmasDoPeriodo(periodo, escopo = {}) {
     params.push(periodo);
   }
   if (escopo && !escopo.verTodos && escopo.usuarioId) {
-    conditions.push(
-      '(c.coordenador_id = ? OR EXISTS (SELECT 1 FROM diarios di WHERE di.turma_id = t.id AND di.professor_id = ?))'
-    );
-    params.push(escopo.usuarioId, escopo.usuarioId);
+    const turmas = turmasDoUsuarioSubquery(escopo.usuarioId);
+    conditions.push(`t.id IN (${turmas.sql})`);
+    params.push(...turmas.params);
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -195,14 +200,10 @@ async function getFilterOptions(periodo, escopo = {}) {
     ? pool.query(
         `SELECT DISTINCT c.nome, c.fases
          FROM cursos c
-         WHERE c.coordenador_id = ?
-            OR EXISTS (
-              SELECT 1 FROM diarios di
-              JOIN turmas t ON t.id = di.turma_id
-              WHERE t.curso_id = c.id AND di.professor_id = ?
-            )
+         JOIN turmas t ON t.curso_id = c.id
+         WHERE t.id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
          ORDER BY c.nome`,
-        [escopo.usuarioId, escopo.usuarioId]
+        turmasDoUsuarioSubquery(escopo.usuarioId).params
       )
     : pool.query('SELECT nome, fases FROM cursos ORDER BY nome');
 
@@ -211,12 +212,10 @@ async function getFilterOptions(periodo, escopo = {}) {
       ? pool.query(
           `SELECT DISTINCT d.nome
            FROM disciplinas d
-           JOIN cursos c ON c.id = d.curso_id
            JOIN diarios di ON di.disciplina_id = d.id
            WHERE di.turma_id IN (${turmasPeriodo.sql})
-             AND (c.coordenador_id = ? OR di.professor_id = ?)
            ORDER BY d.nome`,
-          [...turmasPeriodo.params, escopo.usuarioId, escopo.usuarioId]
+          turmasPeriodo.params
         )
       : pool.query(
           `SELECT DISTINCT d.nome FROM disciplinas d
@@ -229,11 +228,10 @@ async function getFilterOptions(periodo, escopo = {}) {
       ? pool.query(
           `SELECT DISTINCT d.nome
            FROM disciplinas d
-           JOIN cursos c ON c.id = d.curso_id
-           LEFT JOIN diarios di ON di.disciplina_id = d.id
-           WHERE c.coordenador_id = ? OR di.professor_id = ?
+           JOIN diarios di ON di.disciplina_id = d.id
+           WHERE di.turma_id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
            ORDER BY d.nome`,
-          [escopo.usuarioId, escopo.usuarioId]
+          turmasDoUsuarioSubquery(escopo.usuarioId).params
         )
       : pool.query('SELECT nome FROM disciplinas ORDER BY nome');
 
@@ -282,10 +280,10 @@ const contarFaixas = (valores, faixas) =>
 // Classifica cada linha (aluno x turma) e resume. Pura, para ser testada sem banco.
 function resumirLinhas(linhas) {
   const classificadas = linhas.map((l) => {
-    const m = roundOne(l.media);
-    const inf = roundOne(l.infrequencia);
-    const semDados = m === null && inf === null;
-    return { ...l, media: m, infrequencia: inf, risco: semDados ? null : classificarRisco(m, inf ?? 0).risco };
+    // Classifica pelo valor exato (igual ao painel de risco) e arredonda só para exibir.
+    const semDados = l.media === null && l.infrequencia === null;
+    const risco = semDados ? null : classificarRisco(l.media, l.infrequencia ?? 0).risco;
+    return { ...l, media: roundOne(l.media), infrequencia: roundOne(l.infrequencia), risco };
   });
   const comMedia = classificadas.filter((l) => l.media !== null);
   const comFreq = classificadas.filter((l) => l.infrequencia !== null);
@@ -352,7 +350,6 @@ const SQL_LINHAS = (where) => `
   ${where}
   GROUP BY a.id, t.id, t.nome, c.nome, p.ano, p.semestre`;
 
-const numeroOuNulo = (v) => (v === null || v === undefined ? null : Number(v));
 const normalizar = (rows) =>
   rows.map((r) => ({ ...r, media: numeroOuNulo(r.media), infrequencia: numeroOuNulo(r.infrequencia) }));
 

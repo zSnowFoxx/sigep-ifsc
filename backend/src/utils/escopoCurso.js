@@ -20,4 +20,24 @@ function cursosDoUsuarioSubquery(usuarioId) {
   };
 }
 
-module.exports = { cursosDoUsuarioSubquery };
+// Subquery com os IDs das turmas do usuário: a regra única de escopo acadêmico (alunos,
+// matrículas, notas, diários, turmas e dashboard) para quem não tem alunos.ver_todos.
+// - turmas dos cursos que coordena (cursos.coordenador_id, espelhado em usuarios.curso_id)
+// - turmas em que tem diário (diarios.professor_id)
+// - turmas com diário de uma disciplina que leciona (usuarios_disciplinas)
+function turmasDoUsuarioSubquery(usuarioId) {
+  return {
+    sql: `SELECT t.id FROM turmas t JOIN cursos c ON c.id = t.curso_id WHERE c.coordenador_id = ?
+          UNION
+          SELECT t.id FROM turmas t JOIN usuarios u ON u.curso_id = t.curso_id WHERE u.id = ?
+          UNION
+          SELECT di.turma_id FROM diarios di WHERE di.professor_id = ?
+          UNION
+          SELECT di.turma_id FROM diarios di
+          JOIN usuarios_disciplinas ud ON ud.disciplina_id = di.disciplina_id
+          WHERE ud.usuario_id = ?`,
+    params: [usuarioId, usuarioId, usuarioId, usuarioId]
+  };
+}
+
+module.exports = { cursosDoUsuarioSubquery, turmasDoUsuarioSubquery };

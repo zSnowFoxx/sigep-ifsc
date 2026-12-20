@@ -180,6 +180,18 @@ async function findVinculados(usuarioId) {
   return attachRelacoes(rows);
 }
 
+// O aluno está matriculado em alguma turma do conselho?
+async function alunoNoConselho(conselhoId, alunoId) {
+  const [rows] = await pool.query(
+    `SELECT 1 FROM matriculas m
+     JOIN conselhos_turmas ct ON ct.turma_id = m.turma_id
+     WHERE ct.conselho_id = ? AND m.aluno_id = ?
+     LIMIT 1`,
+    [conselhoId, alunoId]
+  );
+  return rows.length > 0;
+}
+
 // null: o conselho não existe; true/false: o usuário está ou não vinculado a ele.
 async function usuarioVinculado(conselhoId, usuarioId) {
   const [rows] = await pool.query(
@@ -263,6 +275,7 @@ module.exports = {
   findAll,
   findVinculados,
   usuarioVinculado,
+  alunoNoConselho,
   findById,
   create,
   update,

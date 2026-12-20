@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { turmasDoUsuarioSubquery } = require('../utils/escopoCurso');
 const withTransaction = require('../utils/transaction');
 
 const COLUMNS = 'id, matricula, nome, email, status';
@@ -18,8 +19,8 @@ async function attachTurmas(aluno) {
 }
 
 // Duas consultas no total (em vez de uma por aluno): as matrículas ativas vêm de uma vez.
-// Com escopo restrito (sem alunos.ver_todos), limita aos alunos de cursos coordenados pelo
-// usuário, turmas com diários lecionados por ele, ou turmas do conselho convocado.
+// Com escopo restrito (sem alunos.ver_todos), limita aos alunos das turmas do usuário
+// (utils/escopoCurso.js: turmasDoUsuarioSubquery) ou às turmas do conselho convocado.
 async function findAll(escopo = {}) {
   const restrito = Boolean(escopo && !escopo.verTodos && (escopo.conselhoId || escopo.usuarioId));
   let alunosQuery;
@@ -40,15 +41,9 @@ async function findAll(escopo = {}) {
       `SELECT DISTINCT a.id, a.matricula, a.nome, a.email, a.status
        FROM alunos a
        JOIN matriculas m ON m.aluno_id = a.id
-       JOIN turmas t ON t.id = m.turma_id
-       JOIN cursos c ON c.id = t.curso_id
-       WHERE c.coordenador_id = ?
-          OR EXISTS (
-            SELECT 1 FROM diarios di
-            WHERE di.turma_id = t.id AND di.professor_id = ?
-          )
+       WHERE m.turma_id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
        ORDER BY a.nome`,
-      [escopo.usuarioId, escopo.usuarioId]
+      turmasDoUsuarioSubquery(escopo.usuarioId).params
     );
   }
 
@@ -81,15 +76,9 @@ async function usuarioPodeVer(alunoId, escopo = {}) {
   if (!escopo.usuarioId) return false;
   const [rows] = await pool.query(
     `SELECT 1 FROM matriculas m
-     JOIN turmas t ON t.id = m.turma_id
-     JOIN cursos c ON c.id = t.curso_id
-     WHERE m.aluno_id = ?
-       AND (
-         c.coordenador_id = ?
-         OR EXISTS (SELECT 1 FROM diarios di WHERE di.turma_id = t.id AND di.professor_id = ?)
-       )
+     WHERE m.aluno_id = ? AND m.turma_id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
      LIMIT 1`,
-    [alunoId, escopo.usuarioId, escopo.usuarioId]
+    [alunoId, ...turmasDoUsuarioSubquery(escopo.usuarioId).params]
   );
   return rows.length > 0;
 }

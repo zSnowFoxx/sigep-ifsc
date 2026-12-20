@@ -1,5 +1,5 @@
 const pool = require('../config/database');
-const { cursosDoUsuarioSubquery } = require('../utils/escopoCurso');
+const { turmasDoUsuarioSubquery } = require('../utils/escopoCurso');
 
 const COLUMNS =
   'id, codigo, disciplina_id, turma_id, professor_id, carga_horaria AS cargaHoraria, aulas_previstas AS aulasPrevistas';
@@ -23,14 +23,14 @@ async function findAll(escopo = {}) {
     );
     return rows;
   }
-  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const turmas = turmasDoUsuarioSubquery(escopo.usuarioId);
   const [rows] = await pool.query(
     `SELECT ${ALIASED_COLUMNS}
      FROM diarios di
      JOIN turmas t ON t.id = di.turma_id
-     WHERE t.curso_id IN (${cursos.sql})
+     WHERE di.turma_id IN (${turmas.sql})
      ORDER BY di.codigo`,
-    cursos.params
+    turmas.params
   );
   return rows;
 }
@@ -48,13 +48,10 @@ async function usuarioPodeVer(diarioId, escopo = {}) {
     return rows.length > 0;
   }
   if (!escopo.usuarioId) return false;
-  const cursos = cursosDoUsuarioSubquery(escopo.usuarioId);
+  const turmas = turmasDoUsuarioSubquery(escopo.usuarioId);
   const [rows] = await pool.query(
-    `SELECT 1 FROM diarios di
-     JOIN turmas t ON t.id = di.turma_id
-     WHERE di.id = ? AND t.curso_id IN (${cursos.sql})
-     LIMIT 1`,
-    [diarioId, ...cursos.params]
+    `SELECT 1 FROM diarios di WHERE di.id = ? AND di.turma_id IN (${turmas.sql}) LIMIT 1`,
+    [diarioId, ...turmas.params]
   );
   return rows.length > 0;
 }

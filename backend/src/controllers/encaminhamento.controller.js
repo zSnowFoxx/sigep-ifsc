@@ -4,6 +4,31 @@ const ApiError = require('../utils/ApiError');
 const { isForeignKeyViolation, isNullViolation } = require('../utils/dbErrors');
 const { notificarEncaminhamentoCriado } = require('../utils/notificacoes');
 const { podeVerTodos } = require('../middlewares/acessoEncaminhamento');
+const { permissoesDe } = require('../middlewares/autorizar');
+const alunoModel = require('../models/aluno.model');
+const conselhoModel = require('../models/conselho.model');
+
+// Só abre encaminhamento para aluno que o usuário enxerga: com conselhoId, um conselho que ele
+// pode abrir e em cujas turmas o aluno está; sem, um aluno das turmas dele (ou alunos.ver_todos).
+async function exigirAlunoNoEscopo(req, { alunoId, conselhoId }) {
+  if (alunoId === undefined || alunoId === null) return;
+  const permissoes = await permissoesDe(req);
+  if (conselhoId) {
+    const podeAbrir =
+      permissoes.has('conselhos.ver_todos') || (await conselhoModel.usuarioVinculado(conselhoId, req.user.id));
+    if (podeAbrir === false) {
+      throw new ApiError(403, 'Você só pode abrir encaminhamentos nos conselhos em que foi convocado');
+    }
+    if (podeAbrir && !(await conselhoModel.alunoNoConselho(conselhoId, alunoId))) {
+      throw new ApiError(400, 'O aluno não está matriculado em nenhuma turma deste conselho');
+    }
+    return;
+  }
+  if (permissoes.has('alunos.ver_todos')) return;
+  if (!(await alunoModel.usuarioPodeVer(alunoId, { verTodos: false, usuarioId: req.user.id }))) {
+    throw new ApiError(403, 'Você só pode abrir encaminhamentos para alunos das suas turmas');
+  }
+}
 
 function pickFields(body) {
   return Object.fromEntries(encaminhamentoModel.FIELDS.map((field) => [field, body[field]]));
@@ -41,7 +66,9 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const encaminhamento = await saveOrBadRequest(() => encaminhamentoModel.create({ ...pickFields(req.body), criadoPor: req.user.id }));
+  const campos = pickFields(req.body);
+  await exigirAlunoNoEscopo(req, campos);
+  const encaminhamento = await saveOrBadRequest(() => encaminhamentoModel.create({ ...campos, criadoPor: req.user.id }));
   await notificarEncaminhamentoCriado(encaminhamento);
   res.status(201).json({ success: true, data: encaminhamento });
 });

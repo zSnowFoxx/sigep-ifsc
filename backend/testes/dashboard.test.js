@@ -34,3 +34,11 @@ test('estatísticas: média 10 e infrequência 0 entram nas faixas das pontas', 
   assert.equal(faixasMedia.at(-1).alunos, 1);
   assert.equal(faixasInfrequencia[0].alunos, 1);
 });
+
+test('estatísticas: classifica pelo valor exato (média 5,97 é risco, embora exibida como 6,0)', () => {
+  const { classificadas, resumo } = resumirLinhas([{ alunoId: 1, media: 5.97, infrequencia: 15.04 }]);
+  assert.equal(classificadas[0].media, 6);
+  assert.equal(classificadas[0].infrequencia, 15);
+  assert.equal(classificadas[0].risco, 'medio');
+  assert.equal(resumo.emRisco, 1);
+});

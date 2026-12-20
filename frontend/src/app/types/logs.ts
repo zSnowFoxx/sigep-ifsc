@@ -14,7 +14,9 @@ export interface LogAuditoria {
   data_hora: string;
   endereco_ip: string | null;
   user_agent: string | null;
-  // Registro sigiloso (ex.: atendimento do NAE) que o perfil não pode ver: os dados vêm nulos.
+  // O perfil não pode ver o conteúdo deste registro: os dados vêm nulos. sigiloso marca os
+  // atendimentos do NAE (restritos à Equipe Pedagógica/NAE).
+  conteudoRestrito?: boolean;
   sigiloso?: boolean;
 }
 

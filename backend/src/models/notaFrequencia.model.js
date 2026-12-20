@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { turmasDoUsuarioSubquery } = require('../utils/escopoCurso');
 
 const COLUMNS =
   'id, matricula_id, diario_id, media, infrequencia, presencas, faltas_justificadas, faltas_nao_justificadas';
@@ -38,12 +39,10 @@ async function findAll(escopo = {}) {
     `SELECT nf.id, nf.matricula_id, nf.diario_id, nf.media, nf.infrequencia,
             nf.presencas, nf.faltas_justificadas, nf.faltas_nao_justificadas
      FROM notas_frequencias nf
-     JOIN diarios di ON di.id = nf.diario_id
-     JOIN turmas t ON t.id = di.turma_id
-     JOIN cursos c ON c.id = t.curso_id
-     WHERE c.coordenador_id = ? OR di.professor_id = ?
+     JOIN matriculas m ON m.id = nf.matricula_id
+     WHERE m.turma_id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
      ORDER BY nf.id`,
-    [escopo.usuarioId, escopo.usuarioId]
+    turmasDoUsuarioSubquery(escopo.usuarioId).params
   );
   return rows;
 }
@@ -64,12 +63,10 @@ async function usuarioPodeVer(notaId, escopo = {}) {
   if (!escopo.usuarioId) return false;
   const [rows] = await pool.query(
     `SELECT 1 FROM notas_frequencias nf
-     JOIN diarios di ON di.id = nf.diario_id
-     JOIN turmas t ON t.id = di.turma_id
-     JOIN cursos c ON c.id = t.curso_id
-     WHERE nf.id = ? AND (c.coordenador_id = ? OR di.professor_id = ?)
+     JOIN matriculas m ON m.id = nf.matricula_id
+     WHERE nf.id = ? AND m.turma_id IN (${turmasDoUsuarioSubquery(escopo.usuarioId).sql})
      LIMIT 1`,
-    [notaId, escopo.usuarioId, escopo.usuarioId]
+    [notaId, ...turmasDoUsuarioSubquery(escopo.usuarioId).params]
   );
   return rows.length > 0;
 }
