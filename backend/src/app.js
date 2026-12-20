@@ -34,11 +34,14 @@ app.get('/', (req, res) => {
     message: 'SIGEP Backend API',
     version: '1.0.0',
     endpoints: {
-      health: '/api/health'
+      health: '/api/health',
+      docs: '/api/docs/'
     }
   });
 });
 
+// Documentação da API (Swagger UI e especificação OpenAPI), pública.
+app.use('/api/docs', require('./routes/docs.routes'));
 app.use('/api', routes);
 
 app.use('/api/importacoes', recusaImportacao);

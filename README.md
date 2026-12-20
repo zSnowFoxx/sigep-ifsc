@@ -285,6 +285,8 @@ npm start
 ```
 Para reiniciar o servidor automaticamente a cada alteração, use `npx nodemon src/server.js`. Os testes automatizados do backend rodam com `npm test`.
 
+**Documentação da API (Swagger).** Com o backend rodando, abra `http://localhost:3001/api/docs/` (em produção, `https://sigep-ifsc.vercel.app/api/docs/`). A página lista todas as rotas por módulo, com os campos aceitos, os filtros, as respostas e a permissão exigida em cada operação. Para testar uma rota protegida, chame `POST /api/auth/login`, copie o `token` da resposta e cole no botão **Authorize**. A especificação OpenAPI 3 fica em `/api/docs/openapi.json` (para importar no Postman ou Insomnia) e é escrita em `backend/src/docs/openapi.js`. O teste `backend/testes/openapi.test.js` falha se uma rota do Express não estiver documentada ou se a documentação citar uma rota que não existe: ao criar ou remover uma rota, atualize o `openapi.js`.
+
 A consulta ao SIGAA no autocadastro ainda é simulada por um servidor de exemplo. Para usá-la em desenvolvimento, rode em outro terminal `cd sigep-ifsc/tests/server`, `npm install` e `npm start` (porta 3002). O frontend usa `VITE_BACKEND_URL` como endereço da API; sem ela, usa `http://localhost:3001/api` em desenvolvimento e `https://sigep-ifsc.vercel.app/api` no build de produção (`frontend/src/app/data/apiData.ts`). Lembre que `APP_URL`, no backend, é o endereço do frontend, e não o da API. No build de produção, o botão do SIGAA só aparece se `VITE_SIGAA_URL` estiver definida; sem ela, o cadastro é preenchido manualmente.
 
 
