@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -140,8 +141,13 @@ export default function PreConselhoPublico({ token }: PreConselhoPublicoProps) {
     };
   }, [token]);
 
-  const toggleMulti = (lista: string[], setLista: (v: string[]) => void, item: string) => {
-    setLista(lista.includes(item) ? lista.filter((x) => x !== item) : [...lista, item]);
+  // Atualização funcional: cliques rápidos seguidos não perdem a marcação anterior.
+  const toggleMulti = (
+    _lista: string[],
+    setLista: (atualizar: (atual: string[]) => string[]) => void,
+    item: string
+  ) => {
+    setLista((atual) => (atual.includes(item) ? atual.filter((x) => x !== item) : [...atual, item]));
   };
 
   const validarSecao = (idx: number): string | null => {
@@ -594,6 +600,56 @@ function CardPergunta({
   );
 }
 
+// Opção clicável do questionário (rádio ou caixa de seleção). O indicador fica alinhado à
+// primeira linha do texto, e o peso da fonte não muda ao marcar, para o texto não "pular".
+function OpcaoCard({
+  tipo,
+  texto,
+  marcada,
+  onClick,
+}: {
+  tipo: "radio" | "checkbox";
+  texto: string;
+  marcada: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role={tipo}
+      aria-checked={marcada}
+      onClick={onClick}
+      className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium leading-snug transition-colors flex items-start gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+        marcada
+          ? "border-primary bg-[#e8f0eb]/60 text-[#0f4a23] shadow-[inset_0_0_0_1px_var(--primary)]"
+          : "border-border bg-[#fafbfc] text-foreground hover:bg-[#f0fdf4] hover:border-primary/40"
+      }`}
+    >
+      {/* Altura da primeira linha (leading-snug), para centralizar o indicador nela. */}
+      <span className="flex h-[1.1rem] sm:h-[1.25rem] shrink-0 items-center">
+        {tipo === "radio" ? (
+          <span
+            className={`flex h-4 w-4 items-center justify-center rounded-full border-2 bg-white transition-colors ${
+              marcada ? "border-primary" : "border-gray-300"
+            }`}
+          >
+            {marcada && <span className="h-2 w-2 rounded-full bg-primary" />}
+          </span>
+        ) : (
+          <span
+            className={`flex h-4 w-4 items-center justify-center rounded-[4px] border-2 transition-colors ${
+              marcada ? "border-primary bg-primary" : "border-gray-300 bg-white"
+            }`}
+          >
+            {marcada && <Check size={9} color="white" />}
+          </span>
+        )}
+      </span>
+      <span>{texto}</span>
+    </button>
+  );
+}
+
 function RadioCard({
   titulo,
   opcoes,
@@ -607,31 +663,10 @@ function RadioCard({
 }) {
   return (
     <CardPergunta titulo={titulo} obrigatoria>
-      <div className="space-y-2">
-        {opcoes.map((opt) => {
-          const checked = valor === opt;
-          return (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => onChange(opt)}
-              className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-all flex items-start gap-3 cursor-pointer ${
-                checked
-                  ? "border-primary bg-[#e8f0eb]/60 text-[#0f4a23] font-semibold"
-                  : "border-border bg-[#fafbfc] text-foreground hover:bg-[#f0fdf4] hover:border-primary/40"
-              }`}
-            >
-              <span
-                className={`mt-0.5 w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center ${
-                  checked ? "border-primary" : "border-gray-300 bg-white"
-                }`}
-              >
-                {checked && <span className="w-2 h-2 rounded-full bg-primary" />}
-              </span>
-              <span className="leading-snug">{opt}</span>
-            </button>
-          );
-        })}
+      <div className="space-y-2" role="radiogroup" aria-label={titulo}>
+        {opcoes.map((opt) => (
+          <OpcaoCard key={opt} tipo="radio" texto={opt} marcada={valor === opt} onClick={() => onChange(opt)} />
+        ))}
       </div>
     </CardPergunta>
   );
@@ -654,31 +689,16 @@ function CheckboxCard({
 }) {
   return (
     <CardPergunta titulo={titulo} obrigatoria>
-      <div className="space-y-2">
-        {opcoes.map((opt) => {
-          const checked = valores.includes(opt);
-          return (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => onToggle(opt)}
-              className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-all flex items-start gap-3 cursor-pointer ${
-                checked
-                  ? "border-primary bg-[#e8f0eb]/60 text-[#0f4a23] font-semibold"
-                  : "border-border bg-[#fafbfc] text-foreground hover:bg-[#f0fdf4] hover:border-primary/40"
-              }`}
-            >
-              <span
-                className={`mt-0.5 w-4 h-4 rounded border-2 shrink-0 flex items-center justify-center ${
-                  checked ? "border-primary bg-primary text-white" : "border-gray-300 bg-white"
-                }`}
-              >
-                {checked && <CheckCircle2 size={10} />}
-              </span>
-              <span className="leading-snug">{opt}</span>
-            </button>
-          );
-        })}
+      <div className="space-y-2" role="group" aria-label={titulo}>
+        {opcoes.map((opt) => (
+          <OpcaoCard
+            key={opt}
+            tipo="checkbox"
+            texto={opt}
+            marcada={valores.includes(opt)}
+            onClick={() => onToggle(opt)}
+          />
+        ))}
         {onOutroChange && (
           <div className="pt-1">
             <input

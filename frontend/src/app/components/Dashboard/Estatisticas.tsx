@@ -324,10 +324,11 @@ function Tabela({ cabecalho, linhas }: { cabecalho: string[]; linhas: string[][]
   return (
     <div className="max-h-64 overflow-y-auto rounded-lg border border-border">
       <table className="w-full text-xs">
-        <thead className="bg-muted/40 sticky top-0">
+        {/* Cabeçalho fixo ao rolar: fundo opaco e acima das linhas, para não sobrepor o texto. */}
+        <thead className="sticky top-0 z-10 bg-[#f7f8fa] shadow-[inset_0_-1px_0_var(--border)]">
           <tr>
             {cabecalho.map((c, i) => (
-              <th key={c} className={`px-3 py-2 font-semibold text-muted-foreground ${i === 0 ? "text-left" : "text-right"}`}>
+              <th key={c} className={`px-3 py-2 font-semibold text-muted-foreground bg-[#f7f8fa] ${i === 0 ? "text-left" : "text-right"}`}>
                 {c}
               </th>
             ))}
