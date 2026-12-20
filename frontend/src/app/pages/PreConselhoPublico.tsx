@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -625,24 +624,45 @@ function OpcaoCard({
           : "border-border bg-[#fafbfc] text-foreground hover:bg-[#f0fdf4] hover:border-primary/40"
       }`}
     >
-      {/* Altura da primeira linha (leading-snug), para centralizar o indicador nela. */}
-      <span className="flex h-[1.1rem] sm:h-[1.25rem] shrink-0 items-center">
+      {/* Caixa com a altura exata da primeira linha (1lh): o indicador fica centrado nela em
+          qualquer tamanho de fonte. Desenhado em SVG para o círculo e o ponto ficarem
+          concêntricos também com zoom ou escala de tela fracionária. */}
+      <span className="flex h-[1lh] shrink-0 items-center">
         {tipo === "radio" ? (
-          <span
-            className={`flex h-4 w-4 items-center justify-center rounded-full border-2 bg-white transition-colors ${
-              marcada ? "border-primary" : "border-gray-300"
-            }`}
-          >
-            {marcada && <span className="h-2 w-2 rounded-full bg-primary" />}
-          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="block">
+            <circle
+              cx="8"
+              cy="8"
+              r="7"
+              fill="white"
+              stroke={marcada ? "var(--primary)" : "#d1d5db"}
+              strokeWidth="2"
+            />
+            {marcada && <circle cx="8" cy="8" r="3.5" fill="var(--primary)" />}
+          </svg>
         ) : (
-          <span
-            className={`flex h-4 w-4 items-center justify-center rounded-[4px] border-2 transition-colors ${
-              marcada ? "border-primary bg-primary" : "border-gray-300 bg-white"
-            }`}
-          >
-            {marcada && <Check size={9} color="white" />}
-          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="block">
+            <rect
+              x="1"
+              y="1"
+              width="14"
+              height="14"
+              rx="3.5"
+              fill={marcada ? "var(--primary)" : "white"}
+              stroke={marcada ? "var(--primary)" : "#d1d5db"}
+              strokeWidth="2"
+            />
+            {marcada && (
+              <path
+                d="M4.5 8.2 7 10.6 11.5 5.6"
+                fill="none"
+                stroke="white"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+          </svg>
         )}
       </span>
       <span>{texto}</span>
