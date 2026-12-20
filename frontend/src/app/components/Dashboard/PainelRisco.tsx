@@ -79,7 +79,7 @@ export default function PainelRisco({
   // A coluna "Encaminhar" só aparece para quem pode abrir encaminhamentos (RBAC).
   const semEncaminhar = !pode(loggedUser, "encaminhamentos.registrar");
   const { sortedItems, sort, toggleSort } = useTableSort(filteredStudents, getRiscoSortValue);
-  const pag = usePagination(sortedItems, 15);
+  const pag = usePagination(sortedItems);
 
   return (
     <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">

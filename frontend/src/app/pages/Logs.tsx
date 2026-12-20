@@ -1,4 +1,4 @@
-import { LOGS_POR_PAGINA, useLogsData } from "../data/logsData";
+import { useLogsData } from "../data/logsData";
 
 import LogsHeader from "../components/Logs/LogsHeader";
 import LogsFiltros from "../components/Logs/LogsFiltros";
@@ -12,6 +12,8 @@ export default function Logs() {
     total,
     pagina,
     setPagina,
+    porPagina,
+    setPorPagina,
     totalPaginas,
     filtros,
     setFiltro,
@@ -49,8 +51,9 @@ export default function Logs() {
           total={total}
           pagina={pagina}
           totalPaginas={totalPaginas}
-          porPagina={LOGS_POR_PAGINA}
+          porPagina={porPagina}
           setPagina={setPagina}
+          setPorPagina={setPorPagina}
           onVerDetalhes={setSelecionado}
         />
       )}

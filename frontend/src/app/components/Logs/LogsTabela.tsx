@@ -1,8 +1,9 @@
-import { Search, Clock, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Clock, ExternalLink } from "lucide-react";
 import type { LogAuditoria } from "../../types/logs";
 import { acaoColors, acaoLabels, formatarData, formatarHora, labelAcao, labelTabela } from "../../data/logsData";
 import { useTableSort, type SortValue } from "../../utils/useTableSort";
 import { SortableTh, Th } from "../ui/TablePrimitives";
+import { PaginationBar } from "../ui/Pagination";
 
 type LogSortKey = "data_hora" | "usuario" | "acao" | "modulo" | "registro" | "ip";
 
@@ -41,6 +42,7 @@ interface LogsTabelaProps {
   totalPaginas: number;
   porPagina: number;
   setPagina: (pagina: number) => void;
+  setPorPagina: (tamanho: number) => void;
   onVerDetalhes: (log: LogAuditoria) => void;
 }
 
@@ -66,9 +68,10 @@ export default function LogsTabela({
   totalPaginas,
   porPagina,
   setPagina,
+  setPorPagina,
   onVerDetalhes,
 }: LogsTabelaProps) {
-  const primeiro = (pagina - 1) * porPagina + 1;
+  const primeiro = (pagina - 1) * porPagina;
   const { sortedItems, sort, toggleSort } = useTableSort(logs, getLogSortValue);
 
   return (
@@ -161,32 +164,17 @@ export default function LogsTabela({
           </table>
         </div>
         {logs.length > 0 && (
-          <div className="px-4 py-3 bg-[#f7f8fa] border-t border-border flex items-center justify-between gap-4">
-            <p className="text-xs text-muted-foreground">
-              Exibindo {primeiro}–{primeiro + logs.length - 1} de {total} registros
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPagina(pagina - 1)}
-                disabled={pagina <= 1}
-                className="p-1.5 rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
-                title="Página anterior"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <span className="text-xs text-muted-foreground">
-                Página {pagina} de {totalPaginas}
-              </span>
-              <button
-                onClick={() => setPagina(pagina + 1)}
-                disabled={pagina >= totalPaginas}
-                className="p-1.5 rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
-                title="Próxima página"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
+          <PaginationBar
+            page={pagina}
+            totalPages={totalPaginas}
+            totalItems={total}
+            startIndex={primeiro}
+            endIndex={primeiro + logs.length}
+            pageSize={porPagina}
+            onPageChange={setPagina}
+            onPageSizeChange={setPorPagina}
+            itemLabel="registros"
+          />
         )}
       </div>
     </div>

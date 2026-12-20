@@ -56,7 +56,7 @@ interface Props {
 
 export const CursosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getCursoSortValue);
-  const pag = usePagination(sortedItems, 15);
+  const pag = usePagination(sortedItems);
 
   return (
     <div>

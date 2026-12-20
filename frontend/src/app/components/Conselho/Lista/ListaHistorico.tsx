@@ -32,7 +32,7 @@ export function ListaHistorico({
   onAbrirAssinaturas,
   onAbrirPreConselho,
 }: ListaHistoricoProps) {
-  const pag = usePagination(filteredHistorico, 10);
+  const pag = usePagination(filteredHistorico);
 
   return (
     <div className="space-y-3">

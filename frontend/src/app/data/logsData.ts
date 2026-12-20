@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import type { FiltrosLogs, LogAuditoria, OpcoesLogs } from "../types/logs";
 import { fetchLogs, fetchOpcoesLogs } from "../services/logsService";
-
-export const LOGS_POR_PAGINA = 50;
+import { DEFAULT_PAGE_SIZE } from "../utils/paginacao";
 
 export const acaoLabels: Record<string, string> = {
   INSERT: "Criação",
@@ -100,6 +99,7 @@ export function useLogsData() {
   const [logs, setLogs] = useState<LogAuditoria[]>([]);
   const [total, setTotal] = useState(0);
   const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPaginaState] = useState<number>(DEFAULT_PAGE_SIZE);
   const [filtros, setFiltros] = useState<FiltrosLogs>(filtrosVazios);
   // A busca digitada só vai para a API depois de uma pausa na digitação.
   const [buscaAplicada, setBuscaAplicada] = useState("");
@@ -125,7 +125,7 @@ export function useLogsData() {
   useEffect(() => {
     let ativo = true;
     setLoading(true);
-    fetchLogs({ busca: buscaAplicada, acao, tabela, usuarioId, de, ate }, pagina, LOGS_POR_PAGINA)
+    fetchLogs({ busca: buscaAplicada, acao, tabela, usuarioId, de, ate }, pagina, porPagina)
       .then((res) => {
         if (!ativo) return;
         setLogs(res.itens);
@@ -144,7 +144,7 @@ export function useLogsData() {
     return () => {
       ativo = false;
     };
-  }, [buscaAplicada, acao, tabela, usuarioId, de, ate, pagina, recarregar]);
+  }, [buscaAplicada, acao, tabela, usuarioId, de, ate, pagina, porPagina, recarregar]);
 
   // Mudar um filtro volta para a primeira página.
   const setFiltro = (campo: keyof FiltrosLogs, valor: string) => {
@@ -158,13 +158,20 @@ export function useLogsData() {
     setPagina(1);
   };
 
-  const totalPaginas = Math.max(1, Math.ceil(total / LOGS_POR_PAGINA));
+  const setPorPagina = (tamanho: number) => {
+    setPorPaginaState(tamanho);
+    setPagina(1);
+  };
+
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
 
   return {
     logs,
     total,
     pagina,
     setPagina,
+    porPagina,
+    setPorPagina,
     totalPaginas,
     filtros,
     setFiltro,

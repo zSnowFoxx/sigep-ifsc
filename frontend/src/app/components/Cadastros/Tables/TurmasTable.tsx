@@ -39,7 +39,7 @@ interface Props {
 
 export const TurmasTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getTurmaSortValue);
-  const pag = usePagination(sortedItems, 15);
+  const pag = usePagination(sortedItems);
 
   return (
     <div>

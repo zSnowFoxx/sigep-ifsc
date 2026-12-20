@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BookOpen, Plus, ExternalLink, X, Calendar, User, Link2 } from "lucide-react";
 import type { EncItemData, RegistroDocente } from "../../../../types/conselho";
+import { PaginationBar, usePagination } from "../../../ui/Pagination";
 
 interface RegistrosListaProps {
   registros: RegistroDocente[];
@@ -17,6 +18,7 @@ export function RegistrosLista({
 }: RegistrosListaProps) {
   const [detalhe, setDetalhe] = useState<RegistroDocente | null>(null);
   const encVinculado = detalhe?.encId ? encList.find((e) => e.id === detalhe.encId) ?? null : null;
+  const pag = usePagination(registros);
 
   return (
     <div>
@@ -58,7 +60,7 @@ export function RegistrosLista({
                 </tr>
               </thead>
               <tbody>
-                {registros.map((r) => (
+                {pag.pageItems.map((r) => (
                   <tr key={r.id} className="border-b border-border last:border-0 hover:bg-[#f7f8fa] transition-colors">
                     <td className="px-4 py-3">
                       <span className="text-sm font-medium text-foreground">{r.titulo}</span>
@@ -97,9 +99,17 @@ export function RegistrosLista({
               </tbody>
             </table>
           </div>
-          <div className="px-4 py-2.5 bg-[#f7f8fa] border-t border-border">
-            <p className="text-xs text-muted-foreground">{registros.length} registro{registros.length !== 1 ? "s" : ""}</p>
-          </div>
+          <PaginationBar
+            page={pag.page}
+            totalPages={pag.totalPages}
+            totalItems={pag.totalItems}
+            startIndex={pag.startIndex}
+            endIndex={pag.endIndex}
+            pageSize={pag.pageSize}
+            onPageChange={pag.setPage}
+            onPageSizeChange={pag.setPageSize}
+            itemLabel="registros"
+          />
         </div>
       )}
 

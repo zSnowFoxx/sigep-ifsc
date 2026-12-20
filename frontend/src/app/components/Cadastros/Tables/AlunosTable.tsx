@@ -36,7 +36,7 @@ interface Props {
 
 export const AlunosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getAlunoSortValue);
-  const pag = usePagination(sortedItems, 15);
+  const pag = usePagination(sortedItems);
 
   return (
     <div>

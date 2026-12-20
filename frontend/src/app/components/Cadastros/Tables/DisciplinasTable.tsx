@@ -43,7 +43,7 @@ export const DisciplinasTable: React.FC<Props> = ({
   onDelete,
 }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getDisciplinaSortValue);
-  const pag = usePagination(sortedItems, 15);
+  const pag = usePagination(sortedItems);
 
   return (
     <div>

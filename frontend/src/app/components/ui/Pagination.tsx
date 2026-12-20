@@ -1,13 +1,19 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from "../../utils/paginacao";
 
-const PAGE_SIZE_OPTIONS = [10, 15, 25, 50] as const;
-
-export function usePagination<T>(items: T[], defaultPageSize = 15) {
+export function usePagination<T>(items: T[], defaultPageSize = DEFAULT_PAGE_SIZE) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeState] = useState(defaultPageSize);
 
   const totalItems = items.length;
+  // Quando a lista muda de tamanho (filtro, busca, novo registro), volta para a primeira página.
+  const [prevTotal, setPrevTotal] = useState(totalItems);
+  if (prevTotal !== totalItems) {
+    setPrevTotal(totalItems);
+    setPage(1);
+  }
+
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(page, totalPages);
 

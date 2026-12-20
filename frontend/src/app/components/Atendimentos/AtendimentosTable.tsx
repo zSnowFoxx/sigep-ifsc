@@ -42,7 +42,7 @@ export default function AtendimentosTable({
   onViewRelato,
 }: AtendimentosTableProps) {
   const { sortedItems, sort, toggleSort } = useTableSort(filtered, getAtendimentoSortValue);
-  const pag = usePagination(sortedItems, 15);
+  const pag = usePagination(sortedItems);
 
   return (
     <div className="flex-1 overflow-y-auto">

@@ -1,5 +1,6 @@
 import { Send, Plus, ExternalLink, Link2 } from "lucide-react";
 import type { EncItemData, TurmaData } from "../../../../types/conselho";
+import { PaginationBar, usePagination } from "../../../ui/Pagination";
 
 interface EncaminhamentosListaProps {
   encList: EncItemData[];
@@ -18,6 +19,7 @@ export function EncaminhamentosLista({
 }: EncaminhamentosListaProps) {
   // A lista já vem restrita aos alunos do conselho, incluindo encaminhamentos de turmas anteriores.
   const filteredEncs = encList;
+  const pag = usePagination(filteredEncs);
 
   return (
     <div>
@@ -61,7 +63,7 @@ export function EncaminhamentosLista({
                 </tr>
               </thead>
               <tbody>
-                {filteredEncs.map((e) => (
+                {pag.pageItems.map((e) => (
                   <tr key={e.id} className="border-b border-border last:border-0 hover:bg-[#f7f8fa] transition-colors">
                     <td className="px-4 py-3">
                       <span className="text-sm font-medium text-foreground">{e.titulo}</span>
@@ -117,9 +119,17 @@ export function EncaminhamentosLista({
               </tbody>
             </table>
           </div>
-          <div className="px-4 py-2.5 bg-[#f7f8fa] border-t border-border flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">{filteredEncs.length} encaminhamento{filteredEncs.length !== 1 ? "s" : ""}</p>
-          </div>
+          <PaginationBar
+            page={pag.page}
+            totalPages={pag.totalPages}
+            totalItems={pag.totalItems}
+            startIndex={pag.startIndex}
+            endIndex={pag.endIndex}
+            pageSize={pag.pageSize}
+            onPageChange={pag.setPage}
+            onPageSizeChange={pag.setPageSize}
+            itemLabel="encaminhamentos"
+          />
         </div>
       )}
     </div>

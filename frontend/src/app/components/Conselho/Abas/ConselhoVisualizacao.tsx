@@ -97,7 +97,7 @@ export default function ConselhoVisualizacao({
   }, [alunos, vizSearch, vizTurmaFilter, getDisciplinas, computeMedia, computeInfreq]);
 
   const { sortedItems: vizFiltered, sort, toggleSort } = useTableSort(vizRows, getVizSortValue);
-  const pag = usePagination(vizFiltered, 15);
+  const pag = usePagination(vizFiltered);
 
   return (
     <div className="h-full overflow-y-auto px-6 py-6">
