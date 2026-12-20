@@ -11,6 +11,7 @@ Plataforma web desenvolvida para o monitoramento e a gestão de dados acadêmico
 * **Banco de Dados:** MySQL 8.0
 * **Comunicação do Servidor:** API REST
 * **Build Tool:** Vite
+* **Rotas:** React Router (uma rota por página)
 * **Estilização:** Tailwind CSS (com Design Tokens flexíveis)
 * **Ícones:** Lucide React
 * **Arquitetura UI:** Componentes primitivos reutilizáveis e modulares
@@ -299,3 +300,25 @@ npm run dev
 
 5. **Acessar a aplicação:**
 Abra o navegador e acesse o endereço fornecido pelo terminal do frontend (geralmente `http://localhost:5173`).
+
+**Rotas do frontend.** Cada página tem o seu endereço, que se mantém ao recarregar (F5), funciona com os botões voltar e avançar do navegador e pode ser enviado como link. As rotas ficam em `frontend/src/app/data/rotas.ts`; os endereços das telas do menu, em `navItems` (`frontend/src/app/data/sideData.ts`).
+
+| Rota | Página |
+|------|--------|
+| `/` | Página inicial pública (logado, abre a primeira tela liberada ao perfil) |
+| `/login` | Login, cadastro e recuperação de senha |
+| `/dashboard` | Dashboard |
+| `/conselhos` | Central de conselhos |
+| `/conselhos/<tipo>/<id>` | Conselho aberto; `<tipo>` é `pre-conselho`, `intermediario` ou `final` |
+| `/atendimentos` | Atendimentos (NAE) |
+| `/encaminhamentos` | Encaminhamentos |
+| `/cadastros` | Cadastros |
+| `/logs` | Logs de auditoria |
+| `/perfis-permissoes` | Perfis e permissões |
+| `/manual` | Manual interativo |
+| `/perfil` | Meu perfil |
+| `/pre-conselho/<token>` | Formulário anônimo do Pré-Conselho (sem login) |
+
+Quem abre uma página sem estar logado vai para o login e, ao entrar, volta para ela. Uma página que o perfil não pode abrir leva à primeira tela liberada; um endereço inexistente mostra a página 404. Links de Pré-Conselho no formato antigo (`/?pre-conselho=<token>`) continuam funcionando. Importar Dados abre como janela sobre a tela atual e não tem rota própria.
+
+Como as rotas são do navegador, o servidor que publica o frontend precisa devolver o `index.html` para qualquer caminho. Na Vercel isso já está em `frontend/vercel.json`. Em outro servidor, configure o equivalente (Nginx: `try_files $uri /index.html;`; Apache: `FallbackResource /index.html`).

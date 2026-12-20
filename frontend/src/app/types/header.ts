@@ -14,10 +14,9 @@ export interface CommandItem {
 }
 
 export interface CommandActions {
-  setActiveNav: (nav: number) => void;
-  setConselhoMode: (mode: "list" | "workspace") => void;
+  // Abre a tela do endereço informado (ROTA, em data/rotas.ts).
+  navegar: (rota: string) => void;
   setImportarOpen: (open: boolean) => void;
-  setShowPerfil: (show: boolean) => void;
   permissoes: string[];
 }
 

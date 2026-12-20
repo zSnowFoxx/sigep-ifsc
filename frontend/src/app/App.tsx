@@ -1,14 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 
 import Login from "./pages/Login";
 import PaginaInicial from "./pages/PaginaInicial";
 import PaginaNaoEncontrada from "./pages/PaginaNaoEncontrada";
-import { enderecoValido } from "./utils/enderecos";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Cadastros from "./pages/Cadastros";
 import PerfisPermissoes from "./pages/PerfisPermissoes";
 import { telaInicial } from "./data/sideData";
+import { ROTA, podeAbrirTela, rotaConselho, rotaDaTela, rotaInicial, telaDaRota, tipoConselhoDoSlug } from "./data/rotas";
 import { pode } from "./utils/permissoes";
 import Atendimentos from "./pages/Atendimentos";
 import ConselhosLista from "./pages/ConselhosLista";
@@ -25,59 +26,60 @@ import Header from "./components/Header";
 import { DialogProvider } from "./components/ui/DialogProvider";
 
 import type { UserSession } from "./types/auth";
-import type { ConselhoMode } from "./types/conselho";
 import type { StudentRisk } from "./types/dashboard";
+import type { Permissao } from "./utils/permissoes";
 import { fetchRiskStudents } from "./services/dashService";
 import { fetchSessionUser, logoutUser } from "./services/authService";
 import { SESSION_EXPIRED_EVENT } from "./services/session";
 
-export default function App() {
-  // O app tem uma só página; qualquer outro caminho é inválido.
-  if (!enderecoValido(window.location.pathname)) return <PaginaNaoEncontrada />;
+// Base do app (vite.config `base`), sem a barra final, para o roteador.
+const BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
-  // Link externo anônimo de Pré-Conselho (?pre-conselho=<token>) — acessível sem login.
-  const preConselhoToken = new URLSearchParams(window.location.search).get("pre-conselho")?.trim() || null;
-  if (preConselhoToken) {
-    return (
+export default function App() {
+  return (
+    <BrowserRouter basename={BASENAME}>
       <DialogProvider>
-        <PreConselhoPublico token={preConselhoToken} />
+        <Routes>
+          {/* Formulário anônimo do Pré-Conselho, acessível sem login. */}
+          <Route path={ROTA.preConselhoPublico} element={<PreConselhoPublicoRota />} />
+          <Route path="*" element={<LinkAntigoPreConselho />} />
+        </Routes>
       </DialogProvider>
-    );
-  }
+    </BrowserRouter>
+  );
+}
+
+function PreConselhoPublicoRota() {
+  const { token = "" } = useParams();
+  return <PreConselhoPublico token={token} />;
+}
+
+// Links de Pré-Conselho gerados antes das rotas (/?pre-conselho=<token>) continuam valendo.
+function LinkAntigoPreConselho() {
+  const token = new URLSearchParams(useLocation().search).get("pre-conselho")?.trim();
+  if (token) return <Navigate to={`/pre-conselho/${encodeURIComponent(token)}`} replace />;
   return <AuthenticatedApp />;
 }
 
-// A página inicial é pública; o login fica em #login, para que o link possa ser aberto
-// direto e o botão Voltar do navegador retorne à página inicial.
-function useTelaLogin() {
-  const [naTelaLogin, setNaTelaLogin] = useState(() => window.location.hash === "#login");
-  useEffect(() => {
-    const sincronizar = () => setNaTelaLogin(window.location.hash === "#login");
-    window.addEventListener("hashchange", sincronizar);
-    return () => window.removeEventListener("hashchange", sincronizar);
-  }, []);
-  const irParaLogin = () => {
-    window.location.hash = "login";
-  };
-  const voltarAoInicio = () => {
-    history.pushState(null, "", window.location.pathname + window.location.search);
-    setNaTelaLogin(false);
-  };
-  return { naTelaLogin, irParaLogin, voltarAoInicio };
+// Para onde ir depois do login: a tela que a pessoa tentou abrir, se ela puder abri-la.
+function destinoPosLogin(de: unknown, permissoes: string[]): string {
+  if (typeof de === "string") {
+    const tela = telaDaRota(de);
+    if (tela && podeAbrirTela(tela, permissoes)) return de;
+  }
+  return rotaInicial(permissoes) ?? ROTA.manual;
 }
 
 function AuthenticatedApp() {
-  const { naTelaLogin, irParaLogin, voltarAoInicio } = useTelaLogin();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const tela = telaDaRota(location.pathname);
+
   const [authenticated, setAuthenticated] = useState(false);
   // Enquanto a sessão salva é verificada, não mostra nada: evita piscar a página inicial
-  // para quem já está logado.
+  // ou o login para quem já está logado.
   const [verificandoSessao, setVerificandoSessao] = useState(true);
   const [userProfile, setUserProfile] = useState<UserSession | null>(null);
-  // const [loading, setLoading] = useState(true);
-  const [activeNav, setActiveNav] = useState(0);
-  const [conselhoMode, setConselhoMode] = useState<"list" | "workspace">("list");
-  const [conselhoTipo, setConselhoTipo] = useState<ConselhoMode>("intermediario");
-  const [conselhoId, setConselhoId] = useState<number | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
@@ -91,7 +93,9 @@ function AuthenticatedApp() {
   const [filterTurma, setFilterTurma] = useState("");
   const [filterDisciplina, setFilterDisciplina] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
-  const [showPerfil, setShowPerfil] = useState(false);
+
+  const permissoes = userProfile?.permissoes ?? [];
+  const activeNav = tela?.nav ?? -1;
 
   useEffect(() => {
     const loadUserProfile = async () => {
@@ -99,7 +103,6 @@ function AuthenticatedApp() {
         const user = await fetchSessionUser();
         if (user) {
           setUserProfile(user);
-          setActiveNav(Math.max(telaInicial(user.permissoes), 0));
           setAuthenticated(true);
         } else {
           setAuthenticated(false);
@@ -116,16 +119,14 @@ function AuthenticatedApp() {
     loadUserProfile();
   }, []);
 
-  // O próximo login começa do zero: Dashboard, período ativo e sem filtros.
-  const logout = () => {
+  // O próximo login começa do zero: período ativo e sem filtros. Com a sessão expirada, o
+  // login volta depois para a tela em que a pessoa estava.
+  const sair = (sessaoExpirada: boolean) => {
     logoutUser();
-    irParaLogin(); // ao sair ou com a sessão expirada, volta direto para o login
+    const de = window.location.pathname.slice(BASENAME.length) || "/";
+    navigate(ROTA.login, { replace: true, state: sessaoExpirada ? { de } : undefined });
     setAuthenticated(false);
     setUserProfile(null);
-    setShowPerfil(false);
-    setActiveNav(0);
-    setConselhoMode("list");
-    setConselhoId(null);
     setImportarOpen(false);
     setNaeStudent(null);
     setSelectedPeriod("");
@@ -134,11 +135,17 @@ function AuthenticatedApp() {
     setFilterTurma("");
     setFilterDisciplina("");
   };
+  const logout = () => sair(false);
 
   // Token expirado ou inválido (resposta 401 do backend): volta para o login.
+  const sairRef = useRef(sair);
   useEffect(() => {
-    window.addEventListener(SESSION_EXPIRED_EVENT, logout);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, logout);
+    sairRef.current = sair;
+  });
+  useEffect(() => {
+    const aoExpirar = () => sairRef.current(true);
+    window.addEventListener(SESSION_EXPIRED_EVENT, aoExpirar);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, aoExpirar);
   }, []);
 
   // Painel de risco do período selecionado; com filtros, busca também o total do período
@@ -168,27 +175,44 @@ function AuthenticatedApp() {
     };
   }, [authenticated, userProfile, selectedPeriod, filterCurso, filterFase, filterTurma, filterDisciplina]);
 
+  if (verificandoSessao) return null;
+
+  const caminho = location.pathname.replace(/\/+$/, "") || "/";
+
+  // ── Sem login: página inicial, login, ou login com volta para a tela pedida ──
   if (!authenticated) {
-    if (verificandoSessao) return null;
-    if (!naTelaLogin) return <PaginaInicial onEntrar={irParaLogin} />;
-    return (
-      <DialogProvider>
+    if (caminho === ROTA.inicio) return <PaginaInicial onEntrar={() => navigate(ROTA.login)} />;
+    if (caminho === ROTA.login) {
+      return (
         <Login
-          onVoltar={voltarAoInicio}
+          onVoltar={() => navigate(ROTA.inicio)}
           onLogin={(user) => {
-            // Tira o #login da barra de endereço depois de entrar.
-            history.replaceState(null, "", window.location.pathname + window.location.search);
+            // O redirecionamento de /login (abaixo, já logado) leva à tela pedida antes do login.
             setUserProfile(user);
-            setActiveNav(Math.max(telaInicial(user.permissoes), 0));
             setAuthenticated(true);
           }}
         />
-      </DialogProvider>
-    );
+      );
+    }
+    if (tela) return <Navigate to={ROTA.login} replace state={{ de: caminho }} />;
+    return <PaginaNaoEncontrada />;
   }
 
+  // ── Logado ──
+  const inicial = rotaInicial(permissoes);
+  if (caminho === ROTA.login) {
+    return <Navigate to={destinoPosLogin((location.state as { de?: unknown } | null)?.de, permissoes)} replace />;
+  }
+  if (caminho === ROTA.inicio) return <Navigate to={inicial ?? ROTA.manual} replace />;
+  // Tela que o perfil não pode abrir (link antigo, permissão retirada): vai para a inicial.
+  if (tela && !podeAbrirTela(tela, permissoes)) {
+    return <Navigate to={inicial ?? ROTA.manual} replace />;
+  }
+
+  const emWorkspace = Boolean(tela?.conselho);
+  const podeTela = (permissao: Permissao) => pode(userProfile, permissao);
+
   return (
-    <DialogProvider>
     <div
       className="flex h-screen w-full overflow-hidden bg-background"
       style={{ fontFamily: "'Inter', sans-serif" }}
@@ -199,17 +223,10 @@ function AuthenticatedApp() {
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         activeNav={activeNav}
-        setActiveNav={(nav) => {
-          setActiveNav(nav);
-          // Reseta para visualização em lista ao mudar de aba
-          if (nav === 1) setConselhoMode("list");
-        }}
+        emWorkspace={emWorkspace}
+        showPerfil={Boolean(tela?.perfil)}
         setImportarOpen={setImportarOpen}
-        setConselhoMode={setConselhoMode}
-        conselhoMode={conselhoMode}
         userProfile={userProfile}
-        showPerfil={showPerfil}
-        setShowPerfil={setShowPerfil}
         onLogout={logout}
       />
 
@@ -220,145 +237,137 @@ function AuthenticatedApp() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           selectedPeriod={selectedPeriod}
           setSelectedPeriod={setSelectedPeriod}
-          setActiveNav={setActiveNav}
-          setConselhoMode={setConselhoMode}
           setImportarOpen={setImportarOpen}
-          setShowPerfil={setShowPerfil}
           onLogout={logout}
-          permissoes={userProfile?.permissoes ?? []}
+          permissoes={permissoes}
           showPeriodSelector={activeNav === 0 || activeNav === 1 || activeNav === 5}
-          hidden={showPerfil || (activeNav === 1 && conselhoMode === "workspace")}
+          hidden={Boolean(tela?.perfil) || emWorkspace}
         />
 
-        {showPerfil && userProfile ? (
-          <Profile
-            profile={userProfile}
-            onLogout={logout}
-          />
+        {tela?.perfil && userProfile ? (
+          <Profile profile={userProfile} onLogout={logout} />
         ) : (
           <main className="flex-1 overflow-auto relative">
-            {pode(userProfile, "dashboard.ver") && (
-            <Dashboard
-              selectedPeriod={selectedPeriod}
-              filterCurso={filterCurso}
-              setFilterCurso={setFilterCurso}
-              filterFase={filterFase}
-              setFilterFase={setFilterFase}
-              filterTurma={filterTurma}
-              setFilterTurma={setFilterTurma}
-              filterDisciplina={filterDisciplina}
-              setFilterDisciplina={setFilterDisciplina}
-              filteredStudents={riskStudents}
-              totalRiskStudents={totalRiskStudents}
-              hidden={activeNav !== 0}
-              loggedUser={userProfile}
-              onVerTodosAlunos={() => {
-                if (filterCurso || filterFase || filterTurma || filterDisciplina) {
-                  setFilterCurso("");
-                  setFilterFase("");
-                  setFilterTurma("");
-                  setFilterDisciplina("");
-                } else if (pode(userProfile, "cadastros.ver")) {
-                  setActiveNav(5);
-                }
-              }}
-            />
-            )}
-
-            {activeNav === 1 && pode(userProfile, "conselhos.ver") && (
-              conselhoMode === "list" ? (
-                <ConselhosLista
-                  podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
-                  veTodos={pode(userProfile, "conselhos.ver_todos")}
-                  selectedPeriod={selectedPeriod}
-                  onEnterConselho={(tipo, id) => { setConselhoTipo(tipo); setConselhoId(id); setConselhoMode("workspace"); }}
-                />
-              ) : (
-                conselhoId !== null && (
-                  conselhoTipo === "pre_conselho" ? (
-                    <PreConselhoWorkspace
-                      key={conselhoId}
-                      conselhoId={conselhoId}
-                      onBack={() => setConselhoMode("list")}
-                      podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
-                      onAbrirConselho={(mode, id) => {
-                        setConselhoTipo(mode);
-                        setConselhoId(id);
-                        setConselhoMode("workspace");
-                      }}
-                    />
-                  ) : (
-                    <ConselhoDeClasse
-                      key={conselhoId}
-                      conselhoId={conselhoId}
-                      onBack={() => setConselhoMode("list")}
-                      mode={conselhoTipo}
-                      podeGerenciar={pode(userProfile, "conselhos.gerenciar")}
-                      podeEncaminhar={pode(userProfile, "encaminhamentos.registrar")}
-                      onImportar={
-                        pode(userProfile, "importacao.executar")
-                          ? () => setImportarOpen(true)
-                          : undefined
-                      }
-                    />
-                  )
-                )
-              )
-            )}
-
-            {activeNav === 2 && pode(userProfile, "atendimentos.ver") && (
-              <Atendimentos
-                initialStudent={naeStudent}
-                onClearInitialStudent={() => setNaeStudent(null)}
-                podeRegistrar={pode(userProfile, "atendimentos.registrar")}
-              />
-            )}
-
-            {activeNav === 3 && pode(userProfile, "encaminhamentos.ver") && <Encaminhamentos podeRegistrar={pode(userProfile, "encaminhamentos.registrar")} veTodos={pode(userProfile, "encaminhamentos.ver_todos")} />}
-
-            {(activeNav === 4 || importarOpen) && pode(userProfile, "importacao.executar") && (
-              <ImportarDados
-                isOpen={importarOpen || activeNav === 4}
-                onClose={() => {
-                  setImportarOpen(false);
-                  if (activeNav === 4) setActiveNav(Math.max(telaInicial(userProfile?.permissoes ?? []), 0));
-                }}
-              />
-            )}
-
-            {activeNav === 5 && pode(userProfile, "cadastros.ver") && (
-              <Cadastros
-                podeEditarCadastros={pode(userProfile, "cadastros.gerenciar")}
-                podeEditarUsuarios={pode(userProfile, "usuarios.gerenciar")}
-                podeVerTodosCursos={pode(userProfile, "alunos.ver_todos")}
+            {/* O Dashboard fica montado (só escondido) para não recarregar ao voltar a ele. */}
+            {podeTela("dashboard.ver") && (
+              <Dashboard
                 selectedPeriod={selectedPeriod}
-              />
-            )}
-
-            {activeNav === 6 && pode(userProfile, "auditoria.ver") && <Logs />}
-
-            {activeNav === 7 && pode(userProfile, "permissoes.gerenciar") && <PerfisPermissoes
-                onSalvo={() => fetchSessionUser().then((u) => u && setUserProfile(u)).catch(() => {})}
-              />}
-
-            {activeNav === 8 && (
-              <ManualInterativo
-                userProfile={userProfile}
-                onNavigate={(destino) => {
-                  if (destino === "perfil") {
-                    setShowPerfil(true);
-                  } else if (destino === 4) {
-                    setImportarOpen(true);
-                  } else {
-                    setShowPerfil(false);
-                    setActiveNav(destino);
-                    if (destino !== 1) setConselhoMode("list");
+                filterCurso={filterCurso}
+                setFilterCurso={setFilterCurso}
+                filterFase={filterFase}
+                setFilterFase={setFilterFase}
+                filterTurma={filterTurma}
+                setFilterTurma={setFilterTurma}
+                filterDisciplina={filterDisciplina}
+                setFilterDisciplina={setFilterDisciplina}
+                filteredStudents={riskStudents}
+                totalRiskStudents={totalRiskStudents}
+                hidden={activeNav !== 0}
+                loggedUser={userProfile}
+                onVerTodosAlunos={() => {
+                  if (filterCurso || filterFase || filterTurma || filterDisciplina) {
+                    setFilterCurso("");
+                    setFilterFase("");
+                    setFilterTurma("");
+                    setFilterDisciplina("");
+                  } else if (podeTela("cadastros.ver")) {
+                    navigate(ROTA.cadastros);
                   }
                 }}
               />
             )}
 
-            {telaInicial(userProfile?.permissoes ?? []) === -1 && activeNav !== 8 && (
+            <Routes>
+              <Route path={ROTA.dashboard} element={null} />
+
+              <Route
+                path={ROTA.conselhos}
+                element={
+                  <ConselhosLista
+                    podeGerenciar={podeTela("conselhos.gerenciar")}
+                    veTodos={podeTela("conselhos.ver_todos")}
+                    selectedPeriod={selectedPeriod}
+                    onEnterConselho={(tipo, id) => navigate(rotaConselho(tipo, id))}
+                  />
+                }
+              />
+              <Route
+                path={`${ROTA.conselhos}/:tipo/:id`}
+                element={
+                  <ConselhoAberto
+                    podeGerenciar={podeTela("conselhos.gerenciar")}
+                    podeEncaminhar={podeTela("encaminhamentos.registrar")}
+                    onImportar={podeTela("importacao.executar") ? () => setImportarOpen(true) : undefined}
+                  />
+                }
+              />
+
+              <Route
+                path={ROTA.atendimentos}
+                element={
+                  <Atendimentos
+                    initialStudent={naeStudent}
+                    onClearInitialStudent={() => setNaeStudent(null)}
+                    podeRegistrar={podeTela("atendimentos.registrar")}
+                  />
+                }
+              />
+
+              <Route
+                path={ROTA.encaminhamentos}
+                element={
+                  <Encaminhamentos
+                    podeRegistrar={podeTela("encaminhamentos.registrar")}
+                    veTodos={podeTela("encaminhamentos.ver_todos")}
+                  />
+                }
+              />
+
+              <Route
+                path={ROTA.cadastros}
+                element={
+                  <Cadastros
+                    podeEditarCadastros={podeTela("cadastros.gerenciar")}
+                    podeEditarUsuarios={podeTela("usuarios.gerenciar")}
+                    podeVerTodosCursos={podeTela("alunos.ver_todos")}
+                    selectedPeriod={selectedPeriod}
+                  />
+                }
+              />
+
+              <Route path={ROTA.logs} element={<Logs />} />
+
+              <Route
+                path={ROTA.permissoes}
+                element={
+                  <PerfisPermissoes
+                    onSalvo={() => fetchSessionUser().then((u) => u && setUserProfile(u)).catch(() => {})}
+                  />
+                }
+              />
+
+              <Route
+                path={ROTA.manual}
+                element={
+                  <ManualInterativo
+                    userProfile={userProfile}
+                    onNavigate={(destino) => {
+                      if (destino === "perfil") navigate(ROTA.perfil);
+                      else if (destino === 4) setImportarOpen(true);
+                      else navigate(rotaDaTela(destino));
+                    }}
+                  />
+                }
+              />
+
+              <Route path="*" element={<PaginaNaoEncontrada embutida />} />
+            </Routes>
+
+            {importarOpen && podeTela("importacao.executar") && (
+              <ImportarDados isOpen={importarOpen} onClose={() => setImportarOpen(false)} />
+            )}
+
+            {telaInicial(permissoes) === -1 && activeNav !== 8 && (
               <div className="p-10 text-center text-sm text-muted-foreground">
                 Seu perfil ainda não tem acesso a nenhuma tela. Procure a coordenação.
               </div>
@@ -367,6 +376,46 @@ function AuthenticatedApp() {
         )}
       </div>
     </div>
-    </DialogProvider>
+  );
+}
+
+// Conselho aberto (/conselhos/<tipo>/<id>): Pré-Conselho ou conselho intermediário/final.
+function ConselhoAberto({
+  podeGerenciar,
+  podeEncaminhar,
+  onImportar,
+}: {
+  podeGerenciar: boolean;
+  podeEncaminhar: boolean;
+  onImportar?: () => void;
+}) {
+  const navigate = useNavigate();
+  const params = useParams();
+  const tipo = tipoConselhoDoSlug(params.tipo);
+  const id = Number(params.id);
+  if (!tipo || !Number.isInteger(id) || id <= 0) return <PaginaNaoEncontrada embutida />;
+
+  const voltar = () => navigate(ROTA.conselhos);
+  if (tipo === "pre_conselho") {
+    return (
+      <PreConselhoWorkspace
+        key={id}
+        conselhoId={id}
+        onBack={voltar}
+        podeGerenciar={podeGerenciar}
+        onAbrirConselho={(modo, novoId) => navigate(rotaConselho(modo, novoId))}
+      />
+    );
+  }
+  return (
+    <ConselhoDeClasse
+      key={`${tipo}-${id}`}
+      conselhoId={id}
+      onBack={voltar}
+      mode={tipo}
+      podeGerenciar={podeGerenciar}
+      podeEncaminhar={podeEncaminhar}
+      onImportar={onImportar}
+    />
   );
 }

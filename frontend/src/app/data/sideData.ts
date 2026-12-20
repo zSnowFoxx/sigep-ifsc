@@ -11,17 +11,17 @@ import {
 } from "lucide-react";
 import type { NavItem } from "../types/sidebar";
 
-// Itens de navegação. A posição na lista é o número da tela (activeNav) usado em App.tsx.
+// Itens de navegação, com o endereço de cada tela. A posição na lista é o número da tela.
 export const navItems: NavItem[] = [
-  { icon: LayoutDashboard, label: "Dashboard", active: true, permissao: "dashboard.ver" },
-  { icon: ClipboardList, label: "Conselhos de Classe", active: false, permissao: "conselhos.ver" },
-  { icon: Users, label: "Atendimentos (NAE)", active: false, permissao: "atendimentos.ver" },
-  { icon: Send, label: "Encaminhamentos", active: false, permissao: "encaminhamentos.ver" },
+  { icon: LayoutDashboard, label: "Dashboard", active: true, permissao: "dashboard.ver", rota: "/dashboard" },
+  { icon: ClipboardList, label: "Conselhos de Classe", active: false, permissao: "conselhos.ver", rota: "/conselhos" },
+  { icon: Users, label: "Atendimentos (NAE)", active: false, permissao: "atendimentos.ver", rota: "/atendimentos" },
+  { icon: Send, label: "Encaminhamentos", active: false, permissao: "encaminhamentos.ver", rota: "/encaminhamentos" },
   { icon: Upload, label: "Importar Dados", active: false, permissao: "importacao.executar" },
-  { icon: Database, label: "Cadastros", active: false, permissao: "cadastros.ver" },
-  { icon: ShieldCheck, label: "Logs de Auditoria", active: false, permissao: "auditoria.ver" },
-  { icon: KeyRound, label: "Perfis e Permissões", active: false, permissao: "permissoes.gerenciar" },
-  { icon: BookOpenCheck, label: "Manual Interativo", active: false },
+  { icon: Database, label: "Cadastros", active: false, permissao: "cadastros.ver", rota: "/cadastros" },
+  { icon: ShieldCheck, label: "Logs de Auditoria", active: false, permissao: "auditoria.ver", rota: "/logs" },
+  { icon: KeyRound, label: "Perfis e Permissões", active: false, permissao: "permissoes.gerenciar", rota: "/perfis-permissoes" },
+  { icon: BookOpenCheck, label: "Manual Interativo", active: false, rota: "/manual" },
 ];
 
 // Primeira tela que o usuário pode abrir (a tela inicial depois do login). Importar Dados abre

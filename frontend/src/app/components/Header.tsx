@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { CustomSelect } from "./ui/CustomSelect";
 import { Button } from "./ui/Button";
+import { useNavigate } from "react-router";
+import { ROTA } from "../data/rotas";
 
 interface HeaderProps {
   notifOpen: boolean;
@@ -33,10 +35,7 @@ interface HeaderProps {
   onOpenMobileMenu?: () => void;
   selectedPeriod: string;
   setSelectedPeriod: (period: string) => void;
-  setActiveNav: (nav: number) => void;
-  setConselhoMode: (mode: "list" | "workspace") => void;
   setImportarOpen: (open: boolean) => void;
-  setShowPerfil: (show: boolean) => void;
   onLogout?: () => void;
   permissoes: string[];
   showPeriodSelector?: boolean;
@@ -69,15 +68,13 @@ export default function Header({
   onOpenMobileMenu,
   selectedPeriod,
   setSelectedPeriod,
-  setActiveNav,
-  setConselhoMode,
   setImportarOpen,
-  setShowPerfil,
   onLogout,
   permissoes,
   showPeriodSelector = true,
   hidden = false,
 }: HeaderProps) {
+  const navigate = useNavigate();
   const [cmdQuery, setCmdQuery] = useState("");
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdSelected, setCmdSelected] = useState(-1);
@@ -155,14 +152,12 @@ export default function Header({
     }
 
     setNotifOpen(false);
-    setShowPerfil(false);
     if (item.referenciaModulo === "dashboard" && permissoes.includes("dashboard.ver")) {
-      setActiveNav(0);
+      navigate(ROTA.dashboard);
     } else if (item.referenciaModulo === "conselhos" && permissoes.includes("conselhos.ver")) {
-      setActiveNav(1);
-      setConselhoMode("list");
+      navigate(ROTA.conselhos);
     } else if (item.referenciaModulo === "encaminhamentos" && permissoes.includes("encaminhamentos.ver")) {
-      setActiveNav(3);
+      navigate(ROTA.encaminhamentos);
     } else if (item.referenciaModulo === "importacao" && permissoes.includes("importacao.executar")) {
       setImportarOpen(true);
     }
@@ -189,8 +184,8 @@ export default function Header({
 
   // Chamada limpa delegando a lista para a função externa
   const cmdPalette = useMemo(
-    () => getCommandPalette({ setActiveNav, setConselhoMode, setImportarOpen, setShowPerfil, permissoes }),
-    [setActiveNav, setConselhoMode, setImportarOpen, setShowPerfil, permissoes]
+    () => getCommandPalette({ navegar: navigate, setImportarOpen, permissoes }),
+    [navigate, setImportarOpen, permissoes]
   );
 
   const cmdResults = useMemo(() => {

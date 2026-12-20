@@ -1,5 +1,7 @@
 import { GraduationCap, ChevronLeft, LogOut, X } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 import { navItems } from "../data/sideData";
+import { ROTA } from "../data/rotas";
 import type { UserSession } from "../types/auth";
 import { pode } from "../utils/permissoes";
 
@@ -8,14 +10,13 @@ interface SidebarProps {
   setSidebarCollapsed: (collapsed: boolean) => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+  // Tela aberta (posição em navItems), derivada do endereço.
   activeNav: number;
-  setActiveNav: (index: number) => void;
+  // Dentro de um conselho aberto, o menu lateral fica oculto.
+  emWorkspace: boolean;
   setImportarOpen: (open: boolean) => void;
-  setConselhoMode: (mode: "list" | "workspace") => void;
-  conselhoMode: "list" | "workspace";
   userProfile: UserSession | null;
   showPerfil: boolean;
-  setShowPerfil: (show: boolean) => void;
   onLogout?: () => void;
 }
 
@@ -25,16 +26,14 @@ export default function Sidebar({
   mobileOpen = false,
   onCloseMobile,
   activeNav,
-  setActiveNav,
+  emWorkspace,
   setImportarOpen,
-  setConselhoMode,
-  conselhoMode,
   userProfile,
   showPerfil,
-  setShowPerfil,
   onLogout,
 }: SidebarProps) {
-  const ocultoNoWorkspace = activeNav === 1 && conselhoMode === "workspace";
+  const navigate = useNavigate();
+  const ocultoNoWorkspace = emWorkspace;
   const recolhido = !mobileOpen && sidebarCollapsed;
 
   return (
@@ -144,49 +143,55 @@ export default function Sidebar({
         {navItems.map((item, i) => {
           if (item.permissao && !pode(userProfile, item.permissao)) return null;
           const isActive = !showPerfil && activeNav === i;
-          return (
-            <button
-              key={i}
-              onClick={() => {
-                setShowPerfil(false);
-                if (i === 4) {
-                  setImportarOpen(true);
-                } else {
-                  setActiveNav(i);
-                  if (i !== 1) setConselhoMode("list");
-                }
-                onCloseMobile?.();
-              }}
-              title={recolhido ? item.label : undefined}
-              className="flex items-center rounded-lg text-left w-full transition-colors duration-150 relative group"
-              style={{
-                gap: recolhido ? "0" : "12px",
-                padding: recolhido ? "10px 0" : "10px 12px",
-                justifyContent: recolhido ? "center" : "flex-start",
-                background: isActive ? "var(--sidebar-accent)" : "transparent",
-                color: isActive
-                  ? "var(--sidebar-foreground)"
-                  : "rgba(232,240,235,0.65)",
-              }}
-              onMouseEnter={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.background = "rgba(255,255,255,0.07)";
-                  e.currentTarget.style.color = "var(--sidebar-foreground)";
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.background = "transparent";
-                  e.currentTarget.style.color = "rgba(232,240,235,0.65)";
-                }
-              }}
-            >
+          // Telas são links de verdade (abrem em nova aba com o botão do meio); Importar Dados,
+          // que não tem endereço, é um botão que abre o modal.
+          const estilo = {
+            gap: recolhido ? "0" : "12px",
+            padding: recolhido ? "10px 0" : "10px 12px",
+            justifyContent: recolhido ? "center" : "flex-start",
+            background: isActive ? "var(--sidebar-accent)" : "transparent",
+            color: isActive ? "var(--sidebar-foreground)" : "rgba(232,240,235,0.65)",
+          };
+          const comuns = {
+            title: recolhido ? item.label : undefined,
+            className: "flex items-center rounded-lg text-left w-full transition-colors duration-150 relative group",
+            style: estilo,
+            onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
+              if (!isActive) {
+                e.currentTarget.style.background = "rgba(255,255,255,0.07)";
+                e.currentTarget.style.color = "var(--sidebar-foreground)";
+              }
+            },
+            onMouseLeave: (e: React.MouseEvent<HTMLElement>) => {
+              if (!isActive) {
+                e.currentTarget.style.background = "transparent";
+                e.currentTarget.style.color = "rgba(232,240,235,0.65)";
+              }
+            },
+          };
+          const conteudo = (
+            <>
               <item.icon size={17} className="shrink-0" />
               {!recolhido && (
-                <span className="text-sm font-medium leading-tight truncate">
-                  {item.label}
-                </span>
+                <span className="text-sm font-medium leading-tight truncate">{item.label}</span>
               )}
+            </>
+          );
+          return item.rota ? (
+            <Link key={i} to={item.rota} aria-current={isActive ? "page" : undefined} onClick={onCloseMobile} {...comuns}>
+              {conteudo}
+            </Link>
+          ) : (
+            <button
+              key={i}
+              type="button"
+              onClick={() => {
+                setImportarOpen(true);
+                onCloseMobile?.();
+              }}
+              {...comuns}
+            >
+              {conteudo}
             </button>
           );
         })}
@@ -233,7 +238,7 @@ export default function Sidebar({
               <button
                 type="button"
                 onClick={() => {
-                  setShowPerfil(true);
+                  navigate(ROTA.perfil);
                   onCloseMobile?.();
                 }}
                 className="flex items-center flex-1 min-w-0 rounded-lg p-1.5 text-left transition-colors hover:bg-white/10"

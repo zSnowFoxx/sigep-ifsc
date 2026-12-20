@@ -7,4 +7,6 @@ export interface NavItem {
   active: boolean;
   // Permissão (RBAC) necessária para ver o item e a tela. Omitido = visível a todos os perfis autenticados.
   permissao?: Permissao;
+  // Endereço da tela. Omitido = o item abre um modal, não uma página (Importar Dados).
+  rota?: string;
 }

@@ -86,9 +86,11 @@ export interface DadosPreConselho {
   }[];
 }
 
+// Endereço público do formulário: /pre-conselho/<token> (rota do App). Links antigos no
+// formato /?pre-conselho=<token> continuam funcionando.
 export function montarUrlPublicaPreConselho(token: string): string {
-  const base = `${window.location.origin}${window.location.pathname}`;
-  return `${base}?pre-conselho=${encodeURIComponent(token)}`;
+  const base = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/+$/, "");
+  return `${base}/pre-conselho/${encodeURIComponent(token)}`;
 }
 
 // ── Chamadas públicas (sem Authorization header) ─────────────────────────────

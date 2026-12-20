@@ -10,12 +10,11 @@ import {
   KeyRound,
 } from "lucide-react";
 import type { CommandActions, CommandItem } from "../types/header";
+import { ROTA } from "./rotas";
 
 export const getCommandPalette = ({
-  setActiveNav,
-  setConselhoMode,
+  navegar,
   setImportarOpen,
-  setShowPerfil,
   permissoes,
 }: CommandActions): CommandItem[] => ([
   {
@@ -26,10 +25,7 @@ export const getCommandPalette = ({
     subtitle: "Visão geral de KPIs e alunos em atenção pedagógica",
     keywords: ["dashboard", "home", "início", "inicio", "risco", "alerta", "kpi", "monitoramento", "indicadores", "painel"],
     badge: "Ir para Página",
-    action: () => {
-      setShowPerfil(false);
-      setActiveNav(0);
-    },
+    action: () => navegar(ROTA.dashboard),
   },
   {
     id: "conselhos",
@@ -39,11 +35,7 @@ export const getCommandPalette = ({
     subtitle: "Registrar pareceres, pautas coletivas e emitir ata em PDF",
     keywords: ["conselho", "ata", "emitir ata", "parecer", "deliberação", "deliberacao", "pauta", "participantes", "avaliação discente", "risco de evasão", "conselhos", "avaliacao discente"],
     badge: "Ir para Página",
-    action: () => {
-      setShowPerfil(false);
-      setActiveNav(1);
-      setConselhoMode("list");
-    },
+    action: () => navegar(ROTA.conselhos),
   },
   {
     id: "nae",
@@ -53,10 +45,7 @@ export const getCommandPalette = ({
     subtitle: "Registrar ou consultar intervenções pedagógicas e psicológicas",
     keywords: ["atendimento", "nae", "registrar atendimento", "psicologia", "pedagogia", "relato", "queixa", "escuta", "sigiloso", "atendimentos", "intervenção", "intervencao"],
     badge: "Ir para Página",
-    action: () => {
-      setShowPerfil(false);
-      setActiveNav(2);
-    },
+    action: () => navegar(ROTA.atendimentos),
   },
   {
     id: "encaminhamentos",
@@ -66,10 +55,7 @@ export const getCommandPalette = ({
     subtitle: "Acompanhar ciclo de vida dos encaminhamentos e desfechos",
     keywords: ["encaminhamento", "kanban", "triagem", "pendentes", "urgente", "evolução", "evolucao", "desfecho", "acompanhamento", "encaminhamentos"],
     badge: "Ir para Página",
-    action: () => {
-      setShowPerfil(false);
-      setActiveNav(3);
-    },
+    action: () => navegar(ROTA.encaminhamentos),
   },
   {
     id: "importar",
@@ -91,10 +77,7 @@ export const getCommandPalette = ({
     subtitle: "Gerenciar alunos, servidores, turmas, cursos e diários",
     keywords: ["cadastrar", "aluno", "servidor", "usuário", "usuario", "turma", "curso", "disciplina", "diário", "diario", "editar", "novo aluno", "novo curso", "cadastros", "cadastrar aluno", "registrar"],
     badge: "Ir para Página",
-    action: () => {
-      setShowPerfil(false);
-      setActiveNav(5);
-    },
+    action: () => navegar(ROTA.cadastros),
   },
   {
     id: "logs",
@@ -104,10 +87,7 @@ export const getCommandPalette = ({
     subtitle: "Consultar quem criou, alterou ou excluiu registros e os acessos ao sistema",
     keywords: ["log", "logs", "auditoria", "histórico", "historico", "rastreio", "alterações", "alteracoes", "exclusões", "exclusoes", "acessos", "login"],
     badge: "Ir para Página",
-    action: () => {
-      setShowPerfil(false);
-      setActiveNav(6);
-    },
+    action: () => navegar(ROTA.logs),
   },
   {
     id: "permissoes",
@@ -117,10 +97,7 @@ export const getCommandPalette = ({
     subtitle: "Definir o que cada perfil de usuário pode ver e fazer no sistema",
     keywords: ["permissão", "permissao", "permissões", "permissoes", "perfil", "perfis", "acesso", "rbac", "papel", "papéis"],
     badge: "Ir para Página",
-    action: () => {
-      setShowPerfil(false);
-      setActiveNav(7);
-    },
+    action: () => navegar(ROTA.permissoes),
   },
   {
     id: "perfil",
@@ -129,8 +106,6 @@ export const getCommandPalette = ({
     subtitle: "Visualizar dados institucionais e alterar senha de acesso",
     keywords: ["perfil", "meu perfil", "senha", "alterar senha", "minha conta", "siape", "sair", "logout", "conta", "configurações", "configuracoes"],
     badge: "Meu Perfil",
-    action: () => {
-      setShowPerfil(true);
-    },
+    action: () => navegar(ROTA.perfil),
   },
 ] satisfies CommandItem[]).filter((item: CommandItem) => !item.permissao || permissoes.includes(item.permissao));
