@@ -11,6 +11,7 @@ import {
 } from "../../ui/TablePrimitives";
 import { Avatar } from "../../ui/Badges";
 import { useTableSort, type SortValue } from "../../../utils/useTableSort";
+import { PaginationBar, usePagination } from "../../ui/Pagination";
 
 type DiarioSortKey = "codigo" | "disciplina" | "turma" | "professor" | "cargaHoraria";
 
@@ -37,8 +38,10 @@ interface Props {
 
 export const DiariosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getDiarioSortValue);
+  const pag = usePagination(sortedItems, 15);
 
   return (
+    <div>
     <TableContainer>
       <thead>
         <tr>
@@ -64,7 +67,7 @@ export const DiariosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         {sortedItems.length === 0 ? (
           <EmptyState colSpan={6} message="Nenhum diário encontrado." />
         ) : (
-          sortedItems.map((item) => (
+          pag.pageItems.map((item) => (
             <TRow key={item.codigo}>
               <Td className="font-mono text-xs text-gray-500">{item.codigo}</Td>
               <Td>
@@ -101,5 +104,17 @@ export const DiariosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         )}
       </tbody>
     </TableContainer>
+    <PaginationBar
+      page={pag.page}
+      totalPages={pag.totalPages}
+      totalItems={pag.totalItems}
+      startIndex={pag.startIndex}
+      endIndex={pag.endIndex}
+      pageSize={pag.pageSize}
+      onPageChange={pag.setPage}
+      onPageSizeChange={pag.setPageSize}
+      itemLabel="diários"
+    />
+    </div>
   );
 };

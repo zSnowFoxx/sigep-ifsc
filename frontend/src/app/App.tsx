@@ -50,6 +50,7 @@ function AuthenticatedApp() {
   const [conselhoTipo, setConselhoTipo] = useState<ConselhoMode>("intermediario");
   const [conselhoId, setConselhoId] = useState<number | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
   const [naeStudent, setNaeStudent] = useState<{ matricula: string; nome: string; turma: string } | null>(null);
   const [riskStudents, setRiskStudents] = useState<StudentRisk[]>([]);
@@ -160,6 +161,8 @@ function AuthenticatedApp() {
       <Sidebar
         sidebarCollapsed={sidebarCollapsed}
         setSidebarCollapsed={setSidebarCollapsed}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
         activeNav={activeNav}
         setActiveNav={(nav) => {
           setActiveNav(nav);
@@ -172,18 +175,21 @@ function AuthenticatedApp() {
         userProfile={userProfile}
         showPerfil={showPerfil}
         setShowPerfil={setShowPerfil}
+        onLogout={logout}
       />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header
           notifOpen={notifOpen}
           setNotifOpen={setNotifOpen}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
           selectedPeriod={selectedPeriod}
           setSelectedPeriod={setSelectedPeriod}
           setActiveNav={setActiveNav}
           setConselhoMode={setConselhoMode}
           setImportarOpen={setImportarOpen}
           setShowPerfil={setShowPerfil}
+          onLogout={logout}
           permissoes={userProfile?.permissoes ?? []}
           showPeriodSelector={activeNav === 0 || activeNav === 1 || activeNav === 5}
           hidden={showPerfil || (activeNav === 1 && conselhoMode === "workspace")}

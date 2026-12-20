@@ -10,6 +10,7 @@ import {
 } from "../../../services/conselhoService";
 import { LocalConselhoCampos } from "./LocalConselhoCampos";
 import { StatusBanner } from "../../ui/StatusBanner";
+import { Button } from "../../ui/Button";
 import {
   erroDoLocal,
   localParaPayload,
@@ -570,34 +571,27 @@ export function CriarConselho({
           className="px-6 py-4 border-t border-border flex gap-2 shrink-0 rounded-b-2xl"
           style={{ background: "#fafbfc" }}
         >
-          <button
-            onClick={onClose}
-            className="flex-1 py-2.5 text-sm font-semibold rounded-xl border border-border text-foreground hover:bg-muted transition-colors"
-          >
+          <Button variant="secondary" fullWidth onClick={onClose}>
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="primary"
+            fullWidth
+            loading={saving}
             disabled={
               !fNome.trim() ||
               fTurmas.length === 0 ||
               pendenciasPedagogicas.length > 0 ||
               faltaData ||
-              erroLocalAtual !== null ||
-              saving
+              erroLocalAtual !== null
             }
             title={erroLocalAtual ?? undefined}
             onClick={handleConfirm}
-            className="flex-1 py-2.5 text-sm font-bold rounded-xl text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{
-              background:
-                "linear-gradient(135deg, #0f4a23 0%, #15622f 100%)",
-              boxShadow: "0 4px 12px rgba(15,74,35,0.25)",
-            }}
           >
             {saving
               ? agendando ? "Agendando..." : "Criando..."
               : agendando ? "Agendar e convocar participantes" : "Criar e visualizar conselho"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

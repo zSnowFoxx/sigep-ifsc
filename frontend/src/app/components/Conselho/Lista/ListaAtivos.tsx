@@ -13,6 +13,7 @@ import {
 import type { ConselhoMode, ReuniaoBrief, ReuniaoAberta } from "../../../types/conselho";
 import { etapaColors } from "../../../data/conselhoData";
 import { LocalReuniaoInfo } from "../LocalReuniaoInfo";
+import { Button } from "../../ui/Button";
 
 interface ListaAtivosProps {
   filterEtapa: string;
@@ -105,14 +106,14 @@ export function ListaAtivos({
                         ))}
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       onClick={() => onEnterConselho("pre_conselho", r.id)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white shrink-0 transition-all hover:opacity-90"
-                      style={{ background: "var(--primary)" }}
+                      className="shrink-0"
                     >
                       <Link2 size={13} /> Abrir Link e Respostas <ArrowRight size={12} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -230,47 +231,37 @@ export function ListaAtivos({
                         {r.status === "agendado" ? (
                           <>
                             {onVerDetalhes && (
-                              <button
-                                onClick={() => onVerDetalhes(r.id)}
-                                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-semibold border border-border text-foreground hover:bg-muted transition-all"
-                              >
+                              <Button variant="secondary" size="sm" onClick={() => onVerDetalhes(r.id)}>
                                 <FileText size={13} />
                                 Detalhes
-                              </button>
+                              </Button>
                             )}
                             {podeIniciar && (
-                              <button
+                              <Button
+                                variant="primary"
+                                size="sm"
                                 onClick={() => onEnterConselho("intermediario", r.id)}
-                                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
-                                style={{ background: "var(--primary)" }}
                               >
                                 <Play size={13} />
                                 Iniciar Conselho
-                              </button>
+                              </Button>
                             )}
                           </>
                         ) : (
                           <>
                             {onAgendarFinal && (
-                              <button
-                                onClick={() => onAgendarFinal(r)}
-                                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98]"
-                                style={{
-                                  borderColor: "var(--primary)",
-                                  color: "var(--primary)",
-                                }}
-                              >
+                              <Button variant="outline" size="sm" onClick={() => onAgendarFinal(r)}>
                                 <CalendarDays size={13} />
                                 Agendar conselho final
-                              </button>
+                              </Button>
                             )}
-                            <button
+                            <Button
+                              variant="primary"
+                              size="sm"
                               onClick={() => onEnterConselho("intermediario", r.id)}
-                              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
-                              style={{ background: "var(--primary)" }}
                             >
                               Visualizar e editar dados
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>
@@ -402,33 +393,20 @@ export function ListaAtivos({
 
                         <div className="shrink-0 flex flex-col gap-2 items-end">
                           {isAndamento ? (
-                            <button
-                              onClick={() => onEnterConselho("final", r.id)}
-                              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
-                              style={{
-                                background: "var(--primary)",
-                              }}
-                            >
+                            <Button variant="primary" size="sm" onClick={() => onEnterConselho("final", r.id)}>
                               <Play size={13} fill="white" />
                               Retomar Realização
-                            </button>
+                            </Button>
                           ) : !podeIniciar ? (
-                            <span className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground border border-border">
+                            <span className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground border border-border">
                               <CalendarDays size={13} />
                               Aguardando início pela coordenação
                             </span>
                           ) : (
-                            <button
-                              onClick={() => onEnterConselho("final", r.id)}
-                              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all hover:bg-[#e8f0eb] active:scale-[0.98] border-2"
-                              style={{
-                                borderColor: "var(--primary)",
-                                color: "var(--primary)",
-                              }}
-                            >
+                            <Button variant="outline" size="sm" onClick={() => onEnterConselho("final", r.id)}>
                               <ArrowRight size={13} />
                               Iniciar Conselho
-                            </button>
+                            </Button>
                           )}
                           {onVerDetalhes && (
                             <button

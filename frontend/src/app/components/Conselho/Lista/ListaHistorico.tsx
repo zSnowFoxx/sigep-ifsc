@@ -14,6 +14,8 @@ import { etapaColors } from "../../../data/conselhoData";
 import { baixarAta } from "../../../services/conselhoService";
 import { baixarRelatorioPreConselhoPdf } from "../../../services/preConselhoService";
 import { showAlert } from "../../ui/DialogProvider";
+import { Button } from "../../ui/Button";
+import { PaginationBar, usePagination } from "../../ui/Pagination";
 
 interface ListaHistoricoProps {
   filteredHistorico: ReuniaoRealizada[];
@@ -30,9 +32,11 @@ export function ListaHistorico({
   onAbrirAssinaturas,
   onAbrirPreConselho,
 }: ListaHistoricoProps) {
+  const pag = usePagination(filteredHistorico, 10);
+
   return (
     <div className="space-y-3">
-      {filteredHistorico.map((r) => {
+      {pag.pageItems.map((r) => {
         const ehPreConselho = r.etapa === "Pré-Conselho";
         const etapaCfg =
           etapaColors[r.etapa] ?? etapaColors["Intermediário"];
@@ -49,9 +53,9 @@ export function ListaHistorico({
             <div className="p-4 flex items-center gap-4 flex-wrap md:flex-nowrap">
               <div className="w-9 h-9 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
                 {ehPreConselho ? (
-                  <BarChart3 size={16} className="text-teal-700" />
+                  <BarChart3 size={16} style={{ color: "var(--primary)" }} />
                 ) : (
-                  <CheckCircle2 size={16} className="text-emerald-600" />
+                  <CheckCircle2 size={16} style={{ color: "var(--primary)" }} />
                 )}
               </div>
 
@@ -112,18 +116,14 @@ export function ListaHistorico({
                 {ehPreConselho ? (
                   <>
                     {onAbrirPreConselho && (
-                      <button
-                        type="button"
-                        onClick={() => onAbrirPreConselho(r.id)}
-                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white transition-all hover:opacity-90"
-                        style={{ background: "var(--primary)" }}
-                      >
+                      <Button variant="primary" size="sm" onClick={() => onAbrirPreConselho(r.id)}>
                         <BarChart3 size={13} />
                         Ver Resultados e Gráficos
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() =>
                         baixarRelatorioPreConselhoPdf(r.id).catch((err) =>
                           showAlert({
@@ -133,23 +133,18 @@ export function ListaHistorico({
                           })
                         )
                       }
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted transition-colors"
                     >
                       <Download size={12} />
                       Relatório (PDF)
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
                     {onAbrirAssinaturas && (
-                      <button
+                      <Button
+                        variant={pendenteUsuario ? "primary" : "secondary"}
+                        size="sm"
                         onClick={() => onAbrirAssinaturas(r)}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-                          pendenteUsuario
-                            ? "text-white shadow-sm hover:opacity-90"
-                            : "border border-border text-foreground hover:bg-muted"
-                        }`}
-                        style={pendenteUsuario ? { background: "var(--primary)" } : undefined}
                       >
                         <FileSignature size={12} />
                         {pendenteUsuario
@@ -157,38 +152,48 @@ export function ListaHistorico({
                           : r.usuarioJaAssinou
                             ? "Ver Assinaturas"
                             : "Assinaturas"}
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() =>
                         baixarAta(r.id).catch((err) =>
                           showAlert({ title: "Não foi possível emitir a ata", message: err.message, variant: "error" })
                         )
                       }
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted transition-colors"
                     >
                       <Download size={12} />
                       Baixar Ata (PDF)
-                    </button>
+                    </Button>
                   </>
                 )}
                 {r.etapa !== "Final" && !ehPreConselho && onAgendarFinal && !origemIdsComFinal?.has(r.id) && (
-                  <button
-                    type="button"
-                    onClick={() => onAgendarFinal(r.id)}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white transition-all hover:opacity-90"
-                    style={{ background: "var(--primary)" }}
-                  >
+                  <Button variant="primary" size="sm" onClick={() => onAgendarFinal(r.id)}>
                     <SkipForward size={12} />
                     Agendar Conselho Final
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
           </div>
         );
       })}
+      {pag.totalItems > 0 && (
+        <div className="bg-card rounded-xl border border-border overflow-hidden">
+          <PaginationBar
+            page={pag.page}
+            totalPages={pag.totalPages}
+            totalItems={pag.totalItems}
+            startIndex={pag.startIndex}
+            endIndex={pag.endIndex}
+            pageSize={pag.pageSize}
+            onPageChange={pag.setPage}
+            onPageSizeChange={pag.setPageSize}
+            itemLabel="conselhos no histórico"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "../../ui/TablePrimitives";
 import { Avatar, StatusBadge, TurmasBadge } from "../../ui/Badges";
 import { useTableSort, type SortValue } from "../../../utils/useTableSort";
+import { PaginationBar, usePagination } from "../../ui/Pagination";
 
 type AlunoSortKey = "matricula" | "nome" | "turmas" | "status";
 
@@ -35,8 +36,10 @@ interface Props {
 
 export const AlunosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getAlunoSortValue);
+  const pag = usePagination(sortedItems, 15);
 
   return (
+    <div>
     <TableContainer>
       <thead>
         <tr>
@@ -59,7 +62,7 @@ export const AlunosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         {sortedItems.length === 0 ? (
           <EmptyState colSpan={5} message="Nenhum aluno encontrado." />
         ) : (
-          sortedItems.map((item) => (
+          pag.pageItems.map((item) => (
             <TRow key={item.matricula}>
               <Td className="font-mono text-xs text-gray-500">{item.matricula}</Td>
               <Td>
@@ -94,5 +97,17 @@ export const AlunosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         )}
       </tbody>
     </TableContainer>
+    <PaginationBar
+      page={pag.page}
+      totalPages={pag.totalPages}
+      totalItems={pag.totalItems}
+      startIndex={pag.startIndex}
+      endIndex={pag.endIndex}
+      pageSize={pag.pageSize}
+      onPageChange={pag.setPage}
+      onPageSizeChange={pag.setPageSize}
+      itemLabel="alunos"
+    />
+    </div>
   );
 };

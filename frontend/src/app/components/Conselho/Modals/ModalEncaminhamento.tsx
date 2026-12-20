@@ -3,6 +3,7 @@ import { CATEGORIAS_REGISTRO } from "../../../data/conselhoData";
 import type { Aluno } from "../../../types/conselho";
 import type { ServidorRef } from "../../../services/conselhoService";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { Button } from "../../ui/Button";
 
 interface ModalEncaminhamentoProps {
   setNovoEncOpen: (open: boolean) => void;
@@ -58,7 +59,7 @@ export default function ModalEncaminhamento({
         </div>
 
         <div className="px-6 py-5 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">Estudante <span className="text-red-500">*</span></label>
               <CustomSelect
@@ -121,15 +122,18 @@ export default function ModalEncaminhamento({
         {erro && <p className="px-6 pb-3 text-xs font-semibold text-red-600">{erro}</p>}
 
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border">
-          <button onClick={() => setNovoEncOpen(false)} className="px-4 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground border border-border rounded-xl transition-all hover:bg-muted">Cancelar</button>
-          <button
+          <Button variant="secondary" onClick={() => setNovoEncOpen(false)}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
             onClick={submitNovoEnc}
-            disabled={!neMatricula || !neTitulo.trim() || !neCategoria || salvando}
-            className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: "var(--primary)" }}
+            loading={salvando}
+            disabled={!neMatricula || !neTitulo.trim() || !neCategoria}
           >
-            <Send size={13} />{salvando ? "Salvando..." : "Criar Encaminhamento"}
-          </button>
+            <Send size={13} />
+            {salvando ? "Salvando..." : "Criar Encaminhamento"}
+          </Button>
         </div>
       </div>
     </div>

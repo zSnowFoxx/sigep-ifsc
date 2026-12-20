@@ -3,6 +3,7 @@ import { BarChart2, ExternalLink, Search } from "lucide-react";
 import type { Aluno, TurmaData } from "../../../types/conselho";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { SortableTh, Th } from "../../ui/TablePrimitives";
+import { PaginationBar, usePagination } from "../../ui/Pagination";
 import { useTableSort, type SortValue } from "../../../utils/useTableSort";
 
 type VizSortKey = "matricula" | "nome" | "turma" | "media" | "infreq";
@@ -96,6 +97,7 @@ export default function ConselhoVisualizacao({
   }, [alunos, vizSearch, vizTurmaFilter, getDisciplinas, computeMedia, computeInfreq]);
 
   const { sortedItems: vizFiltered, sort, toggleSort } = useTableSort(vizRows, getVizSortValue);
+  const pag = usePagination(vizFiltered, 15);
 
   return (
     <div className="h-full overflow-y-auto px-6 py-6">
@@ -160,7 +162,7 @@ export default function ConselhoVisualizacao({
                 </tr>
               </thead>
               <tbody>
-                {vizFiltered.map((a) => {
+                {pag.pageItems.map((a) => {
                   const { media, infreq } = a;
                   const mediaColor =
                     media < 6
@@ -272,12 +274,17 @@ export default function ConselhoVisualizacao({
               </tbody>
             </table>
           </div>
-          <div className="px-4 py-2.5 bg-[#f7f8fa] border-t border-border">
-            <p className="text-xs text-muted-foreground">
-              {vizFiltered.length} aluno{vizFiltered.length !== 1 ? "s" : ""}{" "}
-              {vizTurmaFilter || vizSearch ? "filtrados" : "no total"}
-            </p>
-          </div>
+          <PaginationBar
+            page={pag.page}
+            totalPages={pag.totalPages}
+            totalItems={pag.totalItems}
+            startIndex={pag.startIndex}
+            endIndex={pag.endIndex}
+            pageSize={pag.pageSize}
+            onPageChange={pag.setPage}
+            onPageSizeChange={pag.setPageSize}
+            itemLabel={vizTurmaFilter || vizSearch ? "alunos filtrados" : "alunos"}
+          />
         </div>
       </div>
     </div>

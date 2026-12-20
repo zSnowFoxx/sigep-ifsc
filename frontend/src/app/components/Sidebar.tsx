@@ -1,4 +1,4 @@
-import { GraduationCap, ChevronLeft } from "lucide-react";
+import { GraduationCap, ChevronLeft, LogOut, X } from "lucide-react";
 import { navItems } from "../data/sideData";
 import type { UserSession } from "../types/auth";
 import { pode } from "../utils/permissoes";
@@ -6,6 +6,8 @@ import { pode } from "../utils/permissoes";
 interface SidebarProps {
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (collapsed: boolean) => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
   activeNav: number;
   setActiveNav: (index: number) => void;
   setImportarOpen: (open: boolean) => void;
@@ -14,11 +16,14 @@ interface SidebarProps {
   userProfile: UserSession | null;
   showPerfil: boolean;
   setShowPerfil: (show: boolean) => void;
+  onLogout?: () => void;
 }
 
 export default function Sidebar({
   sidebarCollapsed,
   setSidebarCollapsed,
+  mobileOpen = false,
+  onCloseMobile,
   activeNav,
   setActiveNav,
   setImportarOpen,
@@ -27,43 +32,60 @@ export default function Sidebar({
   userProfile,
   showPerfil,
   setShowPerfil,
+  onLogout,
 }: SidebarProps) {
+  const ocultoNoWorkspace = activeNav === 1 && conselhoMode === "workspace";
+  const recolhido = !mobileOpen && sidebarCollapsed;
+
   return (
-    <aside
-      className="flex flex-col shrink-0 h-full transition-all duration-300 ease-in-out overflow-hidden"
-      style={{
-        width: activeNav === 1 && conselhoMode === "workspace" ? "0px" : sidebarCollapsed ? "56px" : "256px",
-        background: "var(--sidebar)",
-        visibility: activeNav === 1 && conselhoMode === "workspace" ? "hidden" : "visible",
-      }}
-    >
+    <>
+      {mobileOpen && !ocultoNoWorkspace && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] lg:hidden"
+          onClick={onCloseMobile}
+        />
+      )}
+      <aside
+        className={[
+          "flex flex-col shrink-0 h-full transition-all duration-300 ease-in-out overflow-hidden",
+          ocultoNoWorkspace
+            ? "w-0 invisible"
+            : [
+                "fixed inset-y-0 left-0 z-40 lg:static lg:z-auto lg:translate-x-0",
+                mobileOpen ? "translate-x-0 w-64 shadow-2xl" : "-translate-x-full",
+                recolhido ? "lg:w-14" : "lg:w-64",
+              ].join(" "),
+        ].join(" ")}
+        style={{ background: "var(--sidebar)" }}
+      >
       <div
-        className="flex items-center border-b shrink-0"
+        className="flex items-center gap-2.5 border-b shrink-0"
         style={{
           borderColor: "var(--sidebar-border)",
-          padding: sidebarCollapsed ? "16px 0" : "16px 20px",
-          justifyContent: sidebarCollapsed ? "center" : "space-between",
+          padding: recolhido ? "16px 0" : "14px 14px 14px 16px",
+          justifyContent: recolhido ? "center" : "space-between",
           minHeight: "64px",
         }}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div
             className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
             style={{ background: "var(--sidebar-primary)" }}
           >
-            <GraduationCap size={20} color="white" />
+            <GraduationCap size={19} color="white" />
           </div>
-          {!sidebarCollapsed && (
-            <div className="min-w-0">
+          {!recolhido && (
+            <div className="min-w-0 flex-1">
               <p
-                className="text-sm font-bold tracking-wide whitespace-nowrap"
+                className="text-sm font-bold tracking-wide truncate leading-tight"
                 style={{ color: "var(--sidebar-foreground)" }}
               >
                 SIGEP
               </p>
               <p
-                className="text-xs leading-tight whitespace-nowrap"
-                style={{ color: "rgba(232,240,235,0.55)" }}
+                className="text-[11px] leading-tight truncate mt-0.5"
+                style={{ color: "rgba(232,240,235,0.6)" }}
+                title="Sistema de Gestão Pedagógica"
               >
                 Sistema de Gestão Pedagógica
               </p>
@@ -71,35 +93,53 @@ export default function Sidebar({
           )}
         </div>
 
-        {!sidebarCollapsed && (
-          <button
-            onClick={() => setSidebarCollapsed(true)}
-            className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 transition-colors hover:bg-white/10"
-            style={{ color: "rgba(232,240,235,0.6)" }}
-            title="Recolher menu"
-          >
-            <ChevronLeft size={15} />
-          </button>
+        {!recolhido && (
+          <>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              className="hidden lg:flex w-7 h-7 rounded-lg items-center justify-center shrink-0 transition-colors hover:bg-white/10"
+              style={{ color: "rgba(232,240,235,0.65)" }}
+              title="Recolher menu"
+              aria-label="Recolher menu"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            {onCloseMobile && (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                className="flex lg:hidden w-7 h-7 rounded-lg items-center justify-center shrink-0 transition-colors hover:bg-white/10"
+                style={{ color: "rgba(232,240,235,0.75)" }}
+                title="Fechar menu"
+                aria-label="Fechar menu"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </>
         )}
       </div>
 
-      {sidebarCollapsed && (
+      {recolhido && (
         <button
+          type="button"
           onClick={() => setSidebarCollapsed(false)}
-          className="w-full flex items-center justify-center py-2 transition-colors hover:bg-white/10"
+          className="hidden lg:flex w-full items-center justify-center py-2 transition-colors hover:bg-white/10"
           style={{
-            color: "rgba(232,240,235,0.6)",
+            color: "rgba(232,240,235,0.65)",
             borderBottom: "1px solid var(--sidebar-border)",
           }}
           title="Expandir menu"
+          aria-label="Expandir menu"
         >
-          <ChevronLeft size={15} style={{ transform: "rotate(180deg)" }} />
+          <ChevronLeft size={14} style={{ transform: "rotate(180deg)" }} />
         </button>
       )}
 
       <nav
         className="flex-1 py-3 flex flex-col gap-0.5 overflow-y-auto overflow-x-hidden"
-        style={{ padding: sidebarCollapsed ? "12px 0" : "16px 12px" }}
+        style={{ padding: recolhido ? "12px 0" : "16px 12px" }}
       >
         {navItems.map((item, i) => {
           if (item.permissao && !pode(userProfile, item.permissao)) return null;
@@ -115,13 +155,14 @@ export default function Sidebar({
                   setActiveNav(i);
                   if (i !== 1) setConselhoMode("list");
                 }
+                onCloseMobile?.();
               }}
-              title={sidebarCollapsed ? item.label : undefined}
+              title={recolhido ? item.label : undefined}
               className="flex items-center rounded-lg text-left w-full transition-colors duration-150 relative group"
               style={{
-                gap: sidebarCollapsed ? "0" : "12px",
-                padding: sidebarCollapsed ? "10px 0" : "10px 12px",
-                justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                gap: recolhido ? "0" : "12px",
+                padding: recolhido ? "10px 0" : "10px 12px",
+                justifyContent: recolhido ? "center" : "flex-start",
                 background: isActive ? "var(--sidebar-accent)" : "transparent",
                 color: isActive
                   ? "var(--sidebar-foreground)"
@@ -141,8 +182,8 @@ export default function Sidebar({
               }}
             >
               <item.icon size={17} className="shrink-0" />
-              {!sidebarCollapsed && (
-                <span className="text-sm font-medium leading-tight">
+              {!recolhido && (
+                <span className="text-sm font-medium leading-tight truncate">
                   {item.label}
                 </span>
               )}
@@ -174,65 +215,85 @@ export default function Sidebar({
         const displayName = userProfile.name.split(" ").slice(0, 2).join(" ");
 
         return (
-          <button
-            type="button"
-            onClick={() => setShowPerfil(true)}
-            className="border-t shrink-0 w-full text-left transition-colors"
+          <div
+            className="border-t shrink-0"
             style={{
               borderColor: "var(--sidebar-border)",
-              padding: sidebarCollapsed ? "12px 0" : "12px 16px",
               background: showPerfil ? "rgba(255,255,255,0.08)" : "transparent",
             }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "rgba(255,255,255,0.07)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = showPerfil
-                ? "rgba(255,255,255,0.08)"
-                : "transparent";
-            }}
-            title={
-              sidebarCollapsed
-                ? `${userProfile.name} — ${roleShort}`
-                : "Meu Perfil"
-            }
           >
             <div
               className="flex items-center"
               style={{
-                gap: sidebarCollapsed ? "0" : "10px",
-                justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                padding: recolhido ? "10px 6px" : "10px 12px",
+                flexDirection: recolhido ? "column" : "row",
+                gap: "8px",
               }}
             >
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                style={{
-                  background: "var(--sidebar-primary)",
-                  color: "white",
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPerfil(true);
+                  onCloseMobile?.();
                 }}
+                className="flex items-center flex-1 min-w-0 rounded-lg p-1.5 text-left transition-colors hover:bg-white/10"
+                style={{
+                  gap: recolhido ? "0" : "10px",
+                  justifyContent: recolhido ? "center" : "flex-start",
+                }}
+                title={
+                  recolhido
+                    ? `${userProfile.name} — ${roleShort}`
+                    : "Meu Perfil"
+                }
               >
-                {initials}
-              </div>
-              {!sidebarCollapsed && (
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="text-xs font-semibold truncate leading-tight"
-                    style={{ color: "var(--sidebar-foreground)" }}
-                  >
-                    {displayName}
-                  </p>
-                  <p
-                    className="text-xs truncate leading-tight mt-0.5"
-                    style={{ color: "rgba(232,240,235,0.55)" }}
-                  >
-                    {roleShort}
-                  </p>
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                  style={{
+                    background: "var(--sidebar-primary)",
+                    color: "white",
+                  }}
+                >
+                  {initials}
                 </div>
+                {!recolhido && (
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="text-xs font-semibold truncate leading-tight"
+                      style={{ color: "var(--sidebar-foreground)" }}
+                    >
+                      {displayName}
+                    </p>
+                    <p
+                      className="text-xs truncate leading-tight mt-0.5"
+                      style={{ color: "rgba(232,240,235,0.55)" }}
+                    >
+                      {roleShort}
+                    </p>
+                  </div>
+                )}
+              </button>
+
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCloseMobile?.();
+                    onLogout();
+                  }}
+                  title="Sair da conta"
+                  aria-label="Sair da conta"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors hover:bg-red-500/20 hover:text-red-200"
+                  style={{ color: "rgba(232,240,235,0.7)" }}
+                >
+                  <LogOut size={15} />
+                </button>
               )}
             </div>
-          </button>
+          </div>
         );
       })()}
-    </aside>
+      </aside>
+    </>
   );
 }

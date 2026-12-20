@@ -13,6 +13,7 @@ import { MODELOS_IMPORTACAO } from "../../data/importarDados";
 import type { ImportState } from "../../types/importarDados";
 import type { RecusaImportacao } from "../RelatorioImportacao";
 import { CustomSelect } from "../ui/CustomSelect";
+import { Button } from "../ui/Button";
 
 interface ImportacaoCardProps {
   importState: ImportState;
@@ -389,14 +390,10 @@ export default function ImportacaoCard({
 
         {/* CTA de Importação */}
         {importState === "file_ready" && (
-          <button
-            onClick={onRunImport}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 active:scale-[0.98]"
-            style={{ background: "var(--primary)" }}
-          >
+          <Button variant="primary" fullWidth onClick={onRunImport}>
             <Upload size={14} /> Iniciar Importação
             <ChevronRight size={14} />
-          </button>
+          </Button>
         )}
       </div>
     </div>

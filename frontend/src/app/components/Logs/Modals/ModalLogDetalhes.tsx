@@ -66,7 +66,7 @@ export default function ModalLogDetalhes({ log, onClose }: ModalLogDetalhesProps
         </div>
 
         <div className="px-6 py-5 space-y-4 overflow-y-auto">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
               { label: "Data", value: `${formatarData(log.data_hora)} · ${formatarHora(log.data_hora)}`, icon: Calendar },
               {

@@ -100,7 +100,7 @@ export default function PreConselhoPainelAnalitico({
       ) : (
         <>
           {/* KPIs */}
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <KpiCard
               icon={Users}
               label="Respostas Anônimas"
@@ -120,14 +120,14 @@ export default function PreConselhoPainelAnalitico({
               label="Infraestrutura positiva"
               valor={`${pctInfraPositiva}%`}
               detalhe="avaliaram como Excelente ou Boa"
-              cor="#257de0"
+              cor="#15622f"
             />
             <KpiCard
               icon={HeartHandshake}
               label="Atendimento positivo"
               valor={`${pctAtendPositivo}%`}
               detalhe="coordenação e pedagógico (Excelente/Bom)"
-              cor="#0f766e"
+              cor="#15622f"
             />
           </div>
 

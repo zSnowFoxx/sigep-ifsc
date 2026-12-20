@@ -12,6 +12,7 @@ import {
 import { Avatar, GrauBadge, PpcBadge } from "../../ui/Badges";
 import { stripPrefix } from "../../../utils/cadastrosUtils";
 import { useTableSort, type SortValue } from "../../../utils/useTableSort";
+import { PaginationBar, usePagination } from "../../ui/Pagination";
 
 type CursoSortKey =
   | "nome"
@@ -55,8 +56,10 @@ interface Props {
 
 export const CursosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getCursoSortValue);
+  const pag = usePagination(sortedItems, 15);
 
   return (
+    <div>
     <TableContainer>
       <thead>
         <tr>
@@ -94,7 +97,7 @@ export const CursosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         {sortedItems.length === 0 ? (
           <EmptyState colSpan={10} message="Nenhum curso encontrado." />
         ) : (
-          sortedItems.map((item) => (
+          pag.pageItems.map((item) => (
             <TRow key={item.nome}>
               <Td>
                 <span className="font-semibold text-gray-800">
@@ -181,5 +184,17 @@ export const CursosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         )}
       </tbody>
     </TableContainer>
+    <PaginationBar
+      page={pag.page}
+      totalPages={pag.totalPages}
+      totalItems={pag.totalItems}
+      startIndex={pag.startIndex}
+      endIndex={pag.endIndex}
+      pageSize={pag.pageSize}
+      onPageChange={pag.setPage}
+      onPageSizeChange={pag.setPageSize}
+      itemLabel="cursos"
+    />
+    </div>
   );
 };

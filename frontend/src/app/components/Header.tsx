@@ -21,18 +21,23 @@ import {
   FileSignature,
   Send,
   CheckCheck,
+  LogOut,
+  Menu,
 } from "lucide-react";
 import { CustomSelect } from "./ui/CustomSelect";
+import { Button } from "./ui/Button";
 
 interface HeaderProps {
   notifOpen: boolean;
   setNotifOpen: (open: boolean) => void;
+  onOpenMobileMenu?: () => void;
   selectedPeriod: string;
   setSelectedPeriod: (period: string) => void;
   setActiveNav: (nav: number) => void;
   setConselhoMode: (mode: "list" | "workspace") => void;
   setImportarOpen: (open: boolean) => void;
   setShowPerfil: (show: boolean) => void;
+  onLogout?: () => void;
   permissoes: string[];
   showPeriodSelector?: boolean;
   hidden?: boolean;
@@ -61,12 +66,14 @@ function tempoRelativo(iso: string): string {
 export default function Header({
   notifOpen,
   setNotifOpen,
+  onOpenMobileMenu,
   selectedPeriod,
   setSelectedPeriod,
   setActiveNav,
   setConselhoMode,
   setImportarOpen,
   setShowPerfil,
+  onLogout,
   permissoes,
   showPeriodSelector = true,
   hidden = false,
@@ -232,9 +239,20 @@ export default function Header({
   if (hidden) return null;
 
   return (
-    <header className="h-14 bg-card border-b border-border flex items-center px-5 gap-4 shrink-0 z-10">
+    <header className="h-14 bg-card border-b border-border flex items-center px-3 sm:px-5 gap-2 sm:gap-4 shrink-0 z-10">
+      {onOpenMobileMenu && (
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-label="Abrir menu"
+          title="Abrir menu"
+          className="lg:hidden w-9 h-9 rounded-lg border border-border flex items-center justify-center text-foreground hover:bg-muted transition-colors shrink-0"
+        >
+          <Menu size={16} />
+        </button>
+      )}
       {/* Input com Menu suspenso de busca */}
-      <div className="flex-1 relative max-w-md">
+      <div className="flex-1 relative min-w-0 max-w-md">
         <Search
           size={15}
           className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -281,7 +299,7 @@ export default function Header({
             <X size={13} />
           </button>
         ) : (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 pointer-events-none">
+          <span className="hidden sm:flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center gap-0.5 pointer-events-none">
             <Command size={10} className="text-gray-300" />
             <span className="text-[10px] font-semibold text-gray-300">K</span>
           </span>
@@ -468,18 +486,31 @@ export default function Header({
           <CustomSelect
             value={selectedPeriod}
             onChange={setSelectedPeriod}
-            placeholder="Carregando..."
+            placeholder="Período..."
             disabled={periodos.length === 0}
             align="right"
             searchable={false}
-            className="min-w-36"
-            triggerClassName="px-3 py-1.5 text-sm font-semibold rounded-lg bg-card"
+            className="w-28 sm:w-auto sm:min-w-36 shrink-0"
+            triggerClassName="px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-card"
             triggerStyle={{ color: "var(--primary)" }}
             options={periodos.map((p) => {
               const valor = `${p.ano}.${p.semestre}`;
               return { value: valor, label: `Período: ${valor}` };
             })}
           />
+        )}
+
+        {onLogout && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onLogout}
+            title="Sair da conta"
+            className="hover:text-red-600 hover:border-red-200 hover:bg-red-50/70 shrink-0"
+          >
+            <LogOut size={13} />
+            <span className="hidden sm:inline">Sair</span>
+          </Button>
         )}
       </div>
     </header>

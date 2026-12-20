@@ -5,7 +5,11 @@ import {
   Calendar,
   Clock,
   CheckCircle2,
+  Save,
+  Check,
+  ChevronLeft,
 } from "lucide-react";
+import { Button } from "../../ui/Button";
 
 import type { TabDef, TabId } from "../../../types/conselho";
 import { formatData, formatHora } from "../../../services/conselhoService";
@@ -68,23 +72,13 @@ export default function ConselhoHeader({
           background: "var(--card)",
         }}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <button
             onClick={onBack}
             className="flex items-center gap-1.5 text-xs font-semibold transition-colors hover:opacity-80 group"
             style={{ color: "var(--primary)" }}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              className="group-hover:-translate-x-0.5 transition-transform"
-            >
-              <path d="m15 18-6-6 6-6" />
-            </svg>
+            <ChevronLeft size={12} className="group-hover:-translate-x-0.5 transition-transform" />
             Sair para Central de Conselhos
           </button>
 
@@ -92,125 +86,49 @@ export default function ConselhoHeader({
           <div className="flex items-center gap-2">
             {isInter ? (
               <>
-                {/* Importar Planilha — outline */}
                 {onImportar && (
-                  <button
-                    type="button"
-                    onClick={onImportar}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98]"
-                    style={{
-                      borderColor: "var(--primary)",
-                      color: "var(--primary)",
-                    }}
-                  >
+                  <Button variant="outline" onClick={onImportar}>
                     <Download size={14} />
                     Importar Planilha
-                  </button>
+                  </Button>
                 )}
-                {/* Salvar alterações — outline se houver botão de encerrar */}
-                <button
+                <Button
+                  variant={onEncerrar ? "outline" : "primary"}
                   onClick={onSalvar}
-                  disabled={salvando}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 ${
-                    onEncerrar
-                      ? "border-2 hover:bg-[#e8f0eb]"
-                      : "text-white shadow-sm hover:opacity-90"
-                  }`}
-                  style={
-                    onEncerrar
-                      ? { borderColor: "var(--primary)", color: "var(--primary)" }
-                      : { background: "var(--primary)" }
-                  }
+                  loading={salvando}
                 >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                    <polyline points="17 21 17 13 7 13 7 21" />
-                    <polyline points="7 3 7 8 15 8" />
-                  </svg>
+                  <Save size={14} />
                   {salvando ? "Salvando..." : "Salvar alterações"}
-                </button>
+                </Button>
                 {onEncerrar && (
-                  <button
-                    onClick={onEncerrar}
-                    disabled={salvando}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
-                    style={{ background: "var(--primary)" }}
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
+                  <Button variant="primary" onClick={onEncerrar} disabled={salvando}>
+                    <Check size={14} />
                     Encerrar Conselho e Emitir Ata
-                  </button>
+                  </Button>
                 )}
               </>
             ) : (
               <>
-                {/* Salvar Sessão — ghost outline */}
-                <button
-                  onClick={onSalvar}
-                  disabled={salvando}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-[#e8f0eb] active:scale-[0.98] disabled:opacity-50"
-                  style={{
-                    borderColor: "var(--primary)",
-                    color: "var(--primary)",
-                  }}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                    <polyline points="17 21 17 13 7 13 7 21" />
-                    <polyline points="7 3 7 8 15 8" />
-                  </svg>
+                <Button variant="outline" onClick={onSalvar} loading={salvando}>
+                  <Save size={14} />
                   {salvando ? "Salvando..." : "Salvar Sessão"}
-                </button>
-                {/* Encerrar — só com parecer de todos os alunos e ao menos um presente, que é quem
-                    assina a ata (o backend aplica as mesmas regras) */}
+                </Button>
                 {onEncerrar && (
-                <button
-                  onClick={onEncerrar}
-                  disabled={salvando || savedCount < totalAlunos || presentCount === 0}
-                  title={
-                    savedCount < totalAlunos
-                      ? `Faltam ${totalAlunos - savedCount} parecer(es) na Avaliação Discente para encerrar`
-                      : presentCount === 0
-                        ? "Registre a presença na aba Participantes: só os membros presentes assinam a ata"
-                        : undefined
-                  }
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
-                  style={{ background: "var(--primary)" }}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
+                  <Button
+                    variant="primary"
+                    onClick={onEncerrar}
+                    disabled={salvando || savedCount < totalAlunos || presentCount === 0}
+                    title={
+                      savedCount < totalAlunos
+                        ? `Faltam ${totalAlunos - savedCount} parecer(es) na Avaliação Discente para encerrar`
+                        : presentCount === 0
+                          ? "Registre a presença na aba Participantes: só os membros presentes assinam a ata"
+                          : undefined
+                    }
                   >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  Encerrar Conselho e Emitir Ata
-                </button>
+                    <Check size={14} />
+                    Encerrar Conselho e Emitir Ata
+                  </Button>
                 )}
                 {/* Progress chip */}
                 <div className="text-right pl-2 border-l border-border ml-1">
@@ -285,7 +203,7 @@ export default function ConselhoHeader({
         </div>
 
         {/* ── Sub-header Tab Navigation ─────────────────────────────────────── */}
-        <nav className="flex items-end gap-1 -mb-px">
+        <nav className="flex items-end gap-1 -mb-px overflow-x-auto">
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;

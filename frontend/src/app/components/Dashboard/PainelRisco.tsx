@@ -12,6 +12,7 @@ import {
   TRow,
   EmptyState,
 } from "../ui/TablePrimitives";
+import { PaginationBar, usePagination } from "../ui/Pagination";
 
 type RiscoSortKey =
   | "matricula"
@@ -78,6 +79,7 @@ export default function PainelRisco({
   // A coluna "Encaminhar" só aparece para quem pode abrir encaminhamentos (RBAC).
   const semEncaminhar = !pode(loggedUser, "encaminhamentos.registrar");
   const { sortedItems, sort, toggleSort } = useTableSort(filteredStudents, getRiscoSortValue);
+  const pag = usePagination(sortedItems, 15);
 
   return (
     <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
@@ -131,7 +133,7 @@ export default function PainelRisco({
               message="Nenhum aluno encontrado para os filtros selecionados."
             />
           ) : (
-            sortedItems.map((s, i) => {
+            pag.pageItems.map((s, i) => {
               const risco = s.risco as NivelRisco;
               const cfg = riscoConfig[risco] ?? {
                 rowClass: "",
@@ -255,12 +257,24 @@ export default function PainelRisco({
         </tbody>
       </TableContainer>
 
+      <PaginationBar
+        page={pag.page}
+        totalPages={pag.totalPages}
+        totalItems={pag.totalItems}
+        startIndex={pag.startIndex}
+        endIndex={pag.endIndex}
+        pageSize={pag.pageSize}
+        onPageChange={pag.setPage}
+        onPageSizeChange={pag.setPageSize}
+        itemLabel="alunos em alerta"
+      />
+
       {/* Footer do Card */}
-      <div className="px-5 py-3 bg-[#f7f8fa] border-t border-border flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">
-          Exibindo {filteredStudents.length} de {totalRiskStudents} alunos em alerta
-        </p>
-        {onVerTodosAlunos && (
+      {onVerTodosAlunos && (
+        <div className="px-5 py-2.5 bg-[#f7f8fa] border-t border-border flex items-center justify-between">
+          <p className="text-xs text-muted-foreground">
+            Total geral em alerta: {totalRiskStudents}
+          </p>
           <button
             type="button"
             onClick={onVerTodosAlunos}
@@ -269,8 +283,8 @@ export default function PainelRisco({
           >
             Ver todos os alunos <ExternalLink size={11} />
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

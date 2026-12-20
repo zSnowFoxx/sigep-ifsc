@@ -3,6 +3,7 @@ import type { AtendimentoItem } from "../../types/atendimentos";
 import { motivoIcons, motivoColors } from "../../data/atendimentosData";
 import { parseBrDateTime, useTableSort, type SortValue } from "../../utils/useTableSort";
 import { SortableTh, Th } from "../ui/TablePrimitives";
+import { PaginationBar, usePagination } from "../ui/Pagination";
 
 type AtendimentoSortKey = "data" | "aluno" | "turma" | "servidor" | "motivo";
 
@@ -41,6 +42,7 @@ export default function AtendimentosTable({
   onViewRelato,
 }: AtendimentosTableProps) {
   const { sortedItems, sort, toggleSort } = useTableSort(filtered, getAtendimentoSortValue);
+  const pag = usePagination(sortedItems, 15);
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -75,7 +77,7 @@ export default function AtendimentosTable({
                   </td>
                 </tr>
               ) : (
-                sortedItems.map((a) => {
+                pag.pageItems.map((a) => {
                   const MotivoIcon = motivoIcons[a.motivo] ?? HeartHandshake;
                   const colors = motivoColors[a.motivo] ?? motivoColors["Outro"];
                   return (
@@ -182,14 +184,21 @@ export default function AtendimentosTable({
             </tbody>
           </table>
         </div>
-        {filtered.length > 0 && (
-          <div className="px-4 py-3 bg-[#f7f8fa] border-t border-border">
-            <p className="text-xs text-muted-foreground">
-              Exibindo {filtered.length} de {totalAtendimentos} registros — período
-              2026.1
-            </p>
-          </div>
-        )}
+        <PaginationBar
+          page={pag.page}
+          totalPages={pag.totalPages}
+          totalItems={pag.totalItems}
+          startIndex={pag.startIndex}
+          endIndex={pag.endIndex}
+          pageSize={pag.pageSize}
+          onPageChange={pag.setPage}
+          onPageSizeChange={pag.setPageSize}
+          itemLabel={
+            filtered.length < totalAtendimentos
+              ? `de ${totalAtendimentos} atendimentos`
+              : "atendimentos"
+          }
+        />
       </div>
     </div>
   );

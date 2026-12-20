@@ -15,6 +15,9 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    "paths": {
+      "lucide-react": ["./src/app/components/ui/FontAwesomeIcons.tsx"]
+    },
 
     /* Linting */
     "noUnusedLocals": true,

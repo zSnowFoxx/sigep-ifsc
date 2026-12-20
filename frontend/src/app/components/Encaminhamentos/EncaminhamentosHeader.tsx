@@ -1,6 +1,7 @@
 import { Layers, Plus } from "lucide-react";
 import type { Status, Encaminhamento } from "../../types/encaminhamentos";
 import { colConfig } from "../../data/encaminhamentosData";
+import { Button } from "../ui/Button";
 
 interface EncaminhamentosHeaderProps {
   cards: Encaminhamento[];
@@ -47,15 +48,10 @@ export default function EncaminhamentosHeader({
             );
           })}
           {onNovoEncaminhamento && (
-            <button
-              type="button"
-              onClick={onNovoEncaminhamento}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
-              style={{ background: "var(--primary)" }}
-            >
-              <Plus size={14} />
+            <Button variant="primary" onClick={onNovoEncaminhamento}>
+              <Plus size={15} />
               Novo Encaminhamento
-            </button>
+            </Button>
           )}
         </div>
       </div>

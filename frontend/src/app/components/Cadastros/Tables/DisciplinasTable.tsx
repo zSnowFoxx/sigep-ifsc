@@ -12,6 +12,7 @@ import {
 import { SiglaBadge, FaseBadge } from "../../ui/Badges";
 import { stripPrefix } from "../../../utils/cadastrosUtils";
 import { useTableSort, type SortValue } from "../../../utils/useTableSort";
+import { PaginationBar, usePagination } from "../../ui/Pagination";
 
 type DisciplinaSortKey = "sigla" | "nome" | "cargaHoraria" | "faseOferta" | "curso";
 
@@ -42,8 +43,10 @@ export const DisciplinasTable: React.FC<Props> = ({
   onDelete,
 }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getDisciplinaSortValue);
+  const pag = usePagination(sortedItems, 15);
 
   return (
+    <div>
     <TableContainer>
       <thead>
         <tr>
@@ -69,7 +72,7 @@ export const DisciplinasTable: React.FC<Props> = ({
         {sortedItems.length === 0 ? (
           <EmptyState colSpan={6} message="Nenhuma disciplina encontrada." />
         ) : (
-          sortedItems.map((item, i) => (
+          pag.pageItems.map((item, i) => (
             <TRow key={`${item.sigla}-${i}`}>
               <Td>
                 <SiglaBadge label={item.sigla} />
@@ -101,5 +104,17 @@ export const DisciplinasTable: React.FC<Props> = ({
         )}
       </tbody>
     </TableContainer>
+    <PaginationBar
+      page={pag.page}
+      totalPages={pag.totalPages}
+      totalItems={pag.totalItems}
+      startIndex={pag.startIndex}
+      endIndex={pag.endIndex}
+      pageSize={pag.pageSize}
+      onPageChange={pag.setPage}
+      onPageSizeChange={pag.setPageSize}
+      itemLabel="disciplinas"
+    />
+    </div>
   );
 };

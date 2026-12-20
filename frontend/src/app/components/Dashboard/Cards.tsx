@@ -36,11 +36,11 @@ export default function Cards({ periodo }: CardsProps) {
   const cards = getDashboardCards(stats);
 
   return (
-    <div className="grid grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
       {cards.map((card, i) => (
         <div
           key={i}
-          className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3 cursor-pointer hover:shadow-md transition-shadow duration-200"
+          className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3 min-w-0 cursor-pointer hover:shadow-md transition-shadow duration-200"
           style={{
             borderLeft:
               card.highlight === "red"

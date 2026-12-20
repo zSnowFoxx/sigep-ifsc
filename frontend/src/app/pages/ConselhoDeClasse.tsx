@@ -19,6 +19,7 @@ import ModalEncaminhamento from "../components/Conselho/Modals/ModalEncaminhamen
 import EncaminhamentosCard from "../components/Encaminhamentos/EncaminhamentosCard";
 import ModalVizualizacao from "../components/Conselho/Modals/ModalVisualizacao";
 import { StatusBanner } from "../components/ui/StatusBanner";
+import { Button } from "../components/ui/Button";
 
 export default function ConselhoDeClasse({
   conselhoId,
@@ -278,19 +279,18 @@ export default function ConselhoDeClasse({
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white text-teal-800 border border-teal-200 tabular-nums">
                     {preConselhoDados.geral.totalRespostas} resposta(s)
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() =>
                       preConselhoService.baixarPdf(conselhoId).catch((err) =>
                         setErro(err instanceof Error ? err.message : "Erro ao gerar o PDF do Pré-Conselho.")
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border-2 bg-white transition-colors hover:bg-[#e8f0eb]"
-                    style={{ borderColor: "var(--primary)", color: "var(--primary)" }}
                   >
                     <FileDown size={13} />
                     Baixar Relatório (PDF)
-                  </button>
+                  </Button>
                 </div>
               </div>
 

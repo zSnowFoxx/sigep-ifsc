@@ -1,4 +1,5 @@
 import { ShieldCheck, RefreshCw } from "lucide-react";
+import { Button } from "../ui/Button";
 
 interface LogsHeaderProps {
   onAtualizar: () => void;
@@ -18,14 +19,10 @@ export default function LogsHeader({ onAtualizar, loading }: LogsHeaderProps) {
             Histórico de inclusões, alterações, exclusões e acessos ao sistema
           </p>
         </div>
-        <button
-          onClick={onAtualizar}
-          disabled={loading}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60 shrink-0"
-        >
+        <Button variant="secondary" onClick={onAtualizar} disabled={loading} className="shrink-0">
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
           Atualizar
-        </button>
+        </Button>
       </div>
     </div>
   );

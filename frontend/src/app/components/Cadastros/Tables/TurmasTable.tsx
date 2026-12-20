@@ -12,6 +12,7 @@ import {
 import { PeriodBadge, FaseBadge } from "../../ui/Badges";
 import { stripPrefix } from "../../../utils/cadastrosUtils";
 import { useTableSort, type SortValue } from "../../../utils/useTableSort";
+import { PaginationBar, usePagination } from "../../ui/Pagination";
 
 type TurmaSortKey = "nome" | "fase" | "periodo" | "curso" | "alunos";
 
@@ -38,8 +39,10 @@ interface Props {
 
 export const TurmasTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
   const { sortedItems, sort, toggleSort } = useTableSort(data, getTurmaSortValue);
+  const pag = usePagination(sortedItems, 15);
 
   return (
+    <div>
     <TableContainer>
       <thead>
         <tr>
@@ -65,7 +68,7 @@ export const TurmasTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         {sortedItems.length === 0 ? (
           <EmptyState colSpan={6} message="Nenhuma turma encontrada." />
         ) : (
-          sortedItems.map((item) => (
+          pag.pageItems.map((item) => (
             <TRow key={`${item.nome}-${item.periodo}`}>
               <Td>
                 <span className="font-semibold text-gray-800">{item.nome}</span>
@@ -98,5 +101,17 @@ export const TurmasTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
         )}
       </tbody>
     </TableContainer>
+    <PaginationBar
+      page={pag.page}
+      totalPages={pag.totalPages}
+      totalItems={pag.totalItems}
+      startIndex={pag.startIndex}
+      endIndex={pag.endIndex}
+      pageSize={pag.pageSize}
+      onPageChange={pag.setPage}
+      onPageSizeChange={pag.setPageSize}
+      itemLabel="turmas"
+    />
+    </div>
   );
 };

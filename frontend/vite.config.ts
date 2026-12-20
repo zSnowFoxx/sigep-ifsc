@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      'lucide-react': path.resolve(import.meta.dirname, './src/app/components/ui/FontAwesomeIcons.tsx'),
     },
   },
 })
