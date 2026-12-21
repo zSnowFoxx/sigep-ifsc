@@ -27,16 +27,11 @@ interface ModalAtendimentoSocialProps {
 const campo =
   "w-full px-3 py-2.5 text-sm rounded-xl border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all";
 
-function Rotulo({ numero, children, obrigatorio }: { numero: number; children: ReactNode; obrigatorio?: boolean }) {
+function Rotulo({ children, obrigatorio }: { children: ReactNode; obrigatorio?: boolean }) {
   return (
-    <label className="flex items-center gap-2 text-xs font-semibold text-foreground mb-1.5">
-      <span className="w-5 h-5 rounded-full bg-[#e8f0eb] text-[#15622f] text-[11px] font-bold flex items-center justify-center shrink-0">
-        {numero}
-      </span>
-      <span>
-        {children}
-        {obrigatorio && <span className="text-red-500"> *</span>}
-      </span>
+    <label className="block text-xs font-semibold text-foreground mb-1.5">
+      {children}
+      {obrigatorio && <span className="text-red-500"> *</span>}
     </label>
   );
 }
@@ -143,7 +138,7 @@ export default function ModalAtendimentoSocial({
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 min-h-0">
           {/* 1. Data */}
           <div className="max-w-56">
-            <Rotulo numero={1} obrigatorio>Data do atendimento</Rotulo>
+            <Rotulo obrigatorio>Data do atendimento</Rotulo>
             <div className="relative">
               <Calendar size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -158,7 +153,7 @@ export default function ModalAtendimentoSocial({
 
           {/* 2. Nome do aluno */}
           <div>
-            <Rotulo numero={2} obrigatorio>Nome do aluno</Rotulo>
+            <Rotulo obrigatorio>Nome do aluno</Rotulo>
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -221,11 +216,11 @@ export default function ModalAtendimentoSocial({
           {/* 3 e 4. Curso e semestre, matrícula (do cadastro do aluno) */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-3">
             <div>
-              <Rotulo numero={3}>Curso e semestre</Rotulo>
+              <Rotulo>Curso e semestre</Rotulo>
               <input readOnly value={cursoDoAluno} placeholder="Preenchido ao escolher o aluno" className={`${campo} text-muted-foreground`} />
             </div>
             <div>
-              <Rotulo numero={4}>Matrícula</Rotulo>
+              <Rotulo>Matrícula</Rotulo>
               <input readOnly value={aluno?.matricula ?? ""} placeholder="—" className={`${campo} text-muted-foreground font-mono`} />
             </div>
           </div>
@@ -239,7 +234,7 @@ export default function ModalAtendimentoSocial({
 
           {/* 5. Modalidade */}
           <div>
-            <Rotulo numero={5} obrigatorio>Modalidade do atendimento</Rotulo>
+            <Rotulo obrigatorio>Modalidade do atendimento</Rotulo>
             <div role="radiogroup" aria-label="Modalidade do atendimento" className="grid grid-cols-3 gap-2">
               {MODALIDADES.map((m) => {
                 const ativo = modalidade === m.value;
@@ -266,7 +261,7 @@ export default function ModalAtendimentoSocial({
 
           {/* 6. Motivo principal */}
           <div>
-            <Rotulo numero={6} obrigatorio>Motivo principal do atendimento</Rotulo>
+            <Rotulo obrigatorio>Motivo principal do atendimento</Rotulo>
             <div role="radiogroup" aria-label="Motivo principal do atendimento" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {MOTIVOS_SOCIAIS.map((m) => {
                 const ativo = motivo === m;
@@ -306,7 +301,7 @@ export default function ModalAtendimentoSocial({
 
           {/* 7. Descrição */}
           <div>
-            <Rotulo numero={7} obrigatorio>Descrição da demanda</Rotulo>
+            <Rotulo obrigatorio>Descrição da demanda</Rotulo>
             <div className="rounded-xl border border-border overflow-hidden">
               <div className="px-3 py-1.5 bg-amber-50 border-b border-amber-200 flex items-center gap-1.5">
                 <Lock size={10} className="text-amber-600" />
@@ -326,7 +321,7 @@ export default function ModalAtendimentoSocial({
 
           {/* 8. Dúvidas */}
           <div>
-            <Rotulo numero={8}>Dúvidas</Rotulo>
+            <Rotulo>Dúvidas</Rotulo>
             <textarea
               rows={3}
               value={duvidas}

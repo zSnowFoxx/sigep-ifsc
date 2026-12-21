@@ -52,7 +52,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Conferir curso, turmas e diários do período letivo",
             descricao:
               "Acesse Cadastros para verificar se as turmas, disciplinas e docentes do semestre vigente estão corretamente vinculados ao seu curso.",
-            destinoNav: 5,
+            destinoNav: 6,
             destinoLabel: "Abrir Cadastros",
             permissaoNecessaria: "cadastros.ver",
           },
@@ -62,7 +62,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             descricao:
               "Em Cadastros → Cursos, edite o seu curso e associe um ou mais servidores da Equipe Pedagógica/NAE na seção 'Equipe Pedagógica por Semestre'.",
             dica: "Obrigatório: o sistema bloqueia a criação ou o agendamento de conselhos sem esse vínculo.",
-            destinoNav: 5,
+            destinoNav: 6,
             destinoLabel: "Vincular em Cadastros",
             permissaoNecessaria: "cadastros.gerenciar",
           },
@@ -71,7 +71,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Importar notas e frequências atualizadas",
             descricao:
               "Utilize Importar Dados para carregar as planilhas acadêmicas do SIGAA e manter o painel de risco e a avaliação discente atualizados.",
-            destinoNav: 4,
+            destinoNav: 5,
             destinoLabel: "Importar Dados",
             permissaoNecessaria: "importacao.executar",
           },
@@ -96,7 +96,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Abrir e acompanhar encaminhamentos preventivos",
             descricao:
               "Encaminhe alunos em situação crítica diretamente pelo Dashboard ou acompanhe os prazos e evoluções no quadro de Encaminhamentos.",
-            destinoNav: 3,
+            destinoNav: 4,
             destinoLabel: "Abrir Encaminhamentos",
             permissaoNecessaria: "encaminhamentos.ver",
           },
@@ -177,7 +177,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Revisar logs de auditoria e matriz de permissões",
             descricao:
               "Consulte o histórico de alterações sensíveis em Logs de Auditoria e ajuste acessos em Perfis e Permissões sempre que necessário.",
-            destinoNav: 6,
+            destinoNav: 7,
             destinoLabel: "Abrir Logs de Auditoria",
             permissaoNecessaria: "auditoria.ver",
           },
@@ -203,7 +203,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Verificar cursos vinculados ao seu nome no semestre",
             descricao:
               "Em Cadastros → Cursos, confirme os cursos em que você está vinculado(a) na coluna 'Equipe Pedagógica' para o semestre ativo.",
-            destinoNav: 5,
+            destinoNav: 6,
             destinoLabel: "Conferir Cursos",
             permissaoNecessaria: "cadastros.ver",
           },
@@ -254,7 +254,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Atribuir responsável e definir prazo nos encaminhamentos",
             descricao:
               "Abra um card em Encaminhamentos e clique em 'Editar' no topo do modal para selecionar o servidor responsável e o prazo de conclusão.",
-            destinoNav: 3,
+            destinoNav: 4,
             destinoLabel: "Abrir Encaminhamentos",
             permissaoNecessaria: "encaminhamentos.ver",
           },
@@ -263,7 +263,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Registrar relatos de evolução na linha do tempo",
             descricao:
               "Documente contatos com o aluno/família e intervenções realizadas para manter coordenadores e docentes atualizados.",
-            destinoNav: 3,
+            destinoNav: 4,
             destinoLabel: "Ir para Encaminhamentos",
             permissaoNecessaria: "encaminhamentos.ver",
           },
@@ -272,7 +272,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Finalizar encaminhamentos com parecer de desfecho",
             descricao:
               "Quando o caso for resolvido, clique em 'Finalizar Encaminhamento' e registre o parecer conclusivo obrigatório (registro permanente).",
-            destinoNav: 3,
+            destinoNav: 4,
             destinoLabel: "Concluir Encaminhamentos",
             permissaoNecessaria: "encaminhamentos.ver",
           },
@@ -332,7 +332,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Consultar turmas, alunos e diários em Cadastros",
             descricao:
               "Acesse Cadastros para consultar sua lista de diários, disciplinas e alunos matriculados nas turmas do semestre.",
-            destinoNav: 5,
+            destinoNav: 6,
             destinoLabel: "Abrir Cadastros",
             permissaoNecessaria: "cadastros.ver",
           },
@@ -383,7 +383,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Acompanhar encaminhamentos vinculados às suas turmas",
             descricao:
               "Em Encaminhamentos, consulte os relatos de evolução registrados pela Equipe Pedagógica e adicione novas observações quando necessário.",
-            destinoNav: 3,
+            destinoNav: 4,
             destinoLabel: "Abrir Encaminhamentos",
             permissaoNecessaria: "encaminhamentos.ver",
           },
@@ -448,7 +448,7 @@ export const MANUAIS_POR_PERFIL: ManualPerfil[] = [
             titulo: "Acompanhar encaminhamentos atribuídos ou relacionados",
             descricao:
               "Em Encaminhamentos, visualize os casos em que você está envolvido(a) e registre relatos de acompanhamento quando necessário.",
-            destinoNav: 3,
+            destinoNav: 4,
             destinoLabel: "Abrir Encaminhamentos",
             permissaoNecessaria: "encaminhamentos.ver",
           },

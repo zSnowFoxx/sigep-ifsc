@@ -8,7 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Cadastros from "./pages/Cadastros";
 import PerfisPermissoes from "./pages/PerfisPermissoes";
-import { navItems, telaInicial } from "./data/sideData";
+import { abreComoModal, navItems, telaInicial } from "./data/sideData";
 import { ROTA, podeAbrirTela, rotaConselho, rotaDaTela, rotaInicial, telaDaRota, tipoConselhoDoSlug } from "./data/rotas";
 import { pode } from "./utils/permissoes";
 import Atendimentos from "./pages/Atendimentos";
@@ -32,6 +32,9 @@ import type { Permissao } from "./utils/permissoes";
 import { fetchRiskStudents } from "./services/dashService";
 import { fetchSessionUser, logoutUser } from "./services/authService";
 import { SESSION_EXPIRED_EVENT } from "./services/session";
+
+// Telas que mostram o seletor de período no cabeçalho.
+const TELAS_COM_PERIODO = new Set<string>([ROTA.dashboard, ROTA.conselhos, ROTA.cadastros]);
 
 // Base do app (vite.config `base`), sem a barra final, para o roteador.
 const BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, "");
@@ -241,7 +244,7 @@ function AuthenticatedApp() {
           setImportarOpen={setImportarOpen}
           onLogout={logout}
           permissoes={permissoes}
-          showPeriodSelector={activeNav === 0 || activeNav === 1 || activeNav === 5}
+          showPeriodSelector={TELAS_COM_PERIODO.has(navItems[activeNav]?.rota ?? "")}
           hidden={Boolean(tela?.perfil) || emWorkspace}
         />
 
@@ -263,7 +266,7 @@ function AuthenticatedApp() {
                 setFilterDisciplina={setFilterDisciplina}
                 filteredStudents={riskStudents}
                 totalRiskStudents={totalRiskStudents}
-                hidden={activeNav !== 0}
+                hidden={navItems[activeNav]?.rota !== ROTA.dashboard}
                 loggedUser={userProfile}
                 onVerTodosAlunos={() => {
                   if (filterCurso || filterFase || filterTurma || filterDisciplina) {
@@ -356,7 +359,7 @@ function AuthenticatedApp() {
                     userProfile={userProfile}
                     onNavigate={(destino) => {
                       if (destino === "perfil") navigate(ROTA.perfil);
-                      else if (destino === 4) setImportarOpen(true);
+                      else if (abreComoModal(destino)) setImportarOpen(true);
                       else navigate(rotaDaTela(destino));
                     }}
                   />
