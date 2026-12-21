@@ -20,7 +20,9 @@ export type Permissao =
   | "usuarios.gerenciar"
   | "importacao.executar"
   | "auditoria.ver"
-  | "permissoes.gerenciar";
+  | "permissoes.gerenciar"
+  // Vem da função Assistente Social, não do perfil (não aparece em "Perfis e Permissões").
+  | "atendimento_social.registrar";
 
 export const pode = (user: UserSession | null | undefined, permissao: Permissao) =>
   Boolean(user?.permissoes?.includes(permissao));

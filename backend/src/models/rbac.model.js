@@ -1,6 +1,6 @@
 const pool = require('../config/database');
 const withTransaction = require('../utils/transaction');
-const { CHAVES, SENSIVEIS, PADRAO, CONCESSOES, permitidaNoPerfil } = require('../utils/rbac');
+const { CHAVES, SENSIVEIS, PADRAO, CONCESSOES, PERMISSOES_POR_FUNCAO, permitidaNoPerfil } = require('../utils/rbac');
 
 // A tabela também está em tests/database/schema.sql. É criada (e recebe a matriz inicial) na
 // primeira chamada, para o deploy não depender de rodar o script antes.
@@ -68,7 +68,21 @@ async function findPermissoesDoUsuario(usuarioId) {
     [usuarioId]
   );
   // Permissões sigilosas gravadas para um perfil que não pode tê-las são ignoradas.
-  return rows.map((r) => r.permissao).filter((chave, i) => CHAVES.has(chave) && permitidaNoPerfil(chave, rows[i].perfil));
+  const doPerfil = rows.map((r) => r.permissao).filter((chave, i) => CHAVES.has(chave) && permitidaNoPerfil(chave, rows[i].perfil));
+  return [...doPerfil, ...(await permissoesPorFuncao(usuarioId))];
+}
+
+// Permissões que vêm da função do usuário, não do perfil (ver PERMISSOES_POR_FUNCAO em
+// utils/rbac.js): não aparecem na matriz de "Perfis e Permissões" e não podem ser concedidas lá.
+async function permissoesPorFuncao(usuarioId) {
+  const funcoes = Object.keys(PERMISSOES_POR_FUNCAO);
+  const [rows] = await pool.query(
+    `SELECT f.nome FROM usuarios_funcoes uf
+     JOIN funcoes f ON f.id = uf.funcao_id
+     WHERE uf.usuario_id = ? AND f.nome IN (?)`,
+    [usuarioId, funcoes]
+  );
+  return [...new Set(rows.flatMap((r) => PERMISSOES_POR_FUNCAO[r.nome] ?? []))];
 }
 
 // Matriz completa: { perfilId: [chaves] }.

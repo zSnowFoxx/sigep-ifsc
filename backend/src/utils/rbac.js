@@ -150,9 +150,10 @@ const PADRAO = {
 // Conteúdo de cada tabela no log de auditoria: a permissão que o libera. Quem não a tem vê o
 // evento (quem, o quê, quando), sem os dados, e a busca por texto não olha dentro deles. Segue as
 // regras de visibilidade das telas: o log não pode mostrar o que o perfil não veria nelas.
-const SIGILOSAS = new Set(['atendimentos']);
+const SIGILOSAS = new Set(['atendimentos', 'atendimentos_sociais']);
 const CONTEUDO_NO_LOG = {
   atendimentos: 'atendimentos.ver',
+  atendimentos_sociais: 'atendimento_social.registrar',
   encaminhamentos: 'encaminhamentos.ver_todos',
   encaminhamentos_acompanhamento: 'encaminhamentos.ver_todos',
   conselhos_lista: 'conselhos.ver_todos',
@@ -173,4 +174,21 @@ const CONCESSOES = [
   { id: 'permissoes.gerenciar:equipe', chave: 'permissoes.gerenciar', perfis: ['Equipe Pedagógica/NAE'] }
 ];
 
-module.exports = { PERMISSOES, CHAVES, SENSIVEIS, PADRAO, CONCESSOES, CONTEUDO_NO_LOG, SIGILOSAS, permitidaNoPerfil };
+// Permissões que vêm da função do usuário (tabela funcoes), não do perfil. O Atendimento Social é
+// exclusivo de quem tem a função Assistente Social, qualquer que seja o perfil; por isso fica fora
+// do catálogo PERMISSOES e da matriz editável em "Perfis e Permissões".
+const PERMISSOES_POR_FUNCAO = {
+  'Assistente Social': ['atendimento_social.registrar']
+};
+
+module.exports = {
+  PERMISSOES,
+  CHAVES,
+  SENSIVEIS,
+  PADRAO,
+  CONCESSOES,
+  CONTEUDO_NO_LOG,
+  SIGILOSAS,
+  PERMISSOES_POR_FUNCAO,
+  permitidaNoPerfil
+};

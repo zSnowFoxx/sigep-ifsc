@@ -37,6 +37,7 @@ import {
   faCircleXmark,
   faClipboardList,
   faClock,
+  faClockRotateLeft,
   faCopy,
   faDatabase,
   faDesktop,
@@ -55,6 +56,7 @@ import {
   faGaugeHigh,
   faGlobe,
   faGraduationCap,
+  faHandHoldingHeart,
   faHandshake,
   faHashtag,
   faHouse,
@@ -200,7 +202,9 @@ export const Flag = createFaIcon(faFlag);
 export const Globe = createFaIcon(faGlobe);
 export const GraduationCap = createFaIcon(faGraduationCap);
 export const Hash = createFaIcon(faHashtag);
+export const HandHeart = createFaIcon(faHandHoldingHeart);
 export const HeartHandshake = createFaIcon(faHandshake);
+export const History = createFaIcon(faClockRotateLeft);
 export const Home = createFaIcon(faHouse);
 export const Inbox = createFaIcon(faInbox);
 export const Info = createFaIcon(faCircleInfo);

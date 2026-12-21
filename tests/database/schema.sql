@@ -578,6 +578,31 @@ CREATE TABLE IF NOT EXISTS atendimentos (
   CONSTRAINT fk_atendimentos_servidor FOREIGN KEY (servidor_id) REFERENCES usuarios (id) ON DELETE SET NULL
 );
 
+-- Formulário de Atendimento Social: só quem tem a função Assistente Social. Vários atendimentos
+-- por aluno formam o histórico. Os conselhos recebem só data, modalidade e motivo. O backend
+-- também cria a tabela na primeira chamada (models/atendimentoSocial.model.js).
+CREATE TABLE IF NOT EXISTS atendimentos_sociais (
+  id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  aluno_id         INT UNSIGNED NOT NULL,
+  -- Turma do aluno na data do atendimento (curso e semestre)
+  turma_id         INT UNSIGNED NULL,
+  data_atendimento DATE         NOT NULL,
+  -- presencial | online | telefonico
+  modalidade       VARCHAR(20)  NOT NULL,
+  motivo           VARCHAR(80)  NOT NULL,
+  motivo_outro     VARCHAR(255) NULL,
+  descricao        TEXT         NOT NULL,
+  duvidas          TEXT         NULL,
+  servidor_id      INT UNSIGNED NULL,
+  criado_em        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  atualizado_em    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_atendimentos_sociais_aluno (aluno_id, data_atendimento),
+  CONSTRAINT fk_atendimentos_sociais_aluno    FOREIGN KEY (aluno_id)    REFERENCES alunos (id)   ON DELETE CASCADE,
+  CONSTRAINT fk_atendimentos_sociais_turma    FOREIGN KEY (turma_id)    REFERENCES turmas (id)   ON DELETE SET NULL,
+  CONSTRAINT fk_atendimentos_sociais_servidor FOREIGN KEY (servidor_id) REFERENCES usuarios (id) ON DELETE SET NULL
+);
+
 -- Códigos de verificação de e-mail (autocadastro e redefinição de senha). Só o hash do código
 -- é guardado. O backend também cria a tabela na primeira chamada (utils/otpStore.js).
 CREATE TABLE IF NOT EXISTS codigos_verificacao (

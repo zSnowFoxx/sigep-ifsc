@@ -67,6 +67,14 @@ Módulo de uso da equipe pedagógica e NAE para registro e monitoramento de aten
 * **Detalhamento Expandido:** Recursos de expansão de linha para visualização rápida dos relatos pedagógicos completos e dados do atendimento.
 * **Vínculo com Encaminhamentos:** Permite atribuir ou originar um encaminhamento pedagógico a partir do atendimento individualizado quando houver necessidade de acompanhamento contínuo.
 
+### 5.1. Atendimento Social
+
+Menu exclusivo de quem tem a função **Assistente Social** (cadastrada em **Cadastros > Servidores**), qualquer que seja o perfil. Reproduz o Formulário de Atendimento Social:
+
+* **Campos:** data do atendimento; nome do aluno (busca por nome ou matrícula); curso e semestre e matrícula, preenchidos pelo cadastro do aluno; modalidade (presencial, on-line ou telefônico); motivo principal (dificuldades socioeconômicas, permanência estudantil, questões familiares, saúde e bem-estar, dificuldades acadêmicas, orientações sobre auxílios e benefícios estudantis ou outros, com descrição); descrição da demanda; dúvidas.
+* **Histórico de acompanhamento:** um aluno pode ter vários atendimentos. O botão **Ver histórico** mostra todos, do mais recente ao mais antigo, com editar e excluir.
+* **Nos conselhos de classe:** na avaliação dos alunos, quem participa do conselho vê, para cada aluno atendido, o número de atendimentos e a data, a modalidade e o motivo de cada um. A descrição da demanda, as dúvidas e o texto de "Outros" ficam só com a assistente social, inclusive no log de auditoria.
+
 ### 6. Visualização do Perfil do Usuário
 
 Painel individual para consulta de credenciais e gestão de segurança pessoal.
@@ -223,6 +231,7 @@ Com essa matriz, os menus visíveis para cada perfil ficam assim (cada menu exig
 | Cadastros | `cadastros.ver` | ✓ (só consulta) | ✓ | ✓ |
 | Logs de Auditoria | `auditoria.ver` | | ✓ | ✓ |
 | Perfis e Permissões | `permissoes.gerenciar` | | ✓ | ✓ |
+| Atendimento Social | `atendimento_social.registrar` | só com a função Assistente Social | idem | idem |
 
 Sem `alunos.ver_todos`, alunos, matrículas, notas, turmas e diários (em **Cadastros**) e o **Dashboard** mostram só as turmas do usuário. É a mesma regra em todos esses lugares (`turmasDoUsuarioSubquery` em `backend/src/utils/escopoCurso.js`): turmas dos cursos que coordena, turmas em que tem diário e turmas com diário de uma disciplina que leciona. Dentro dessas turmas, o professor vê todas as notas do aluno, como na tela do conselho, e o nível de risco usa a média de todas as disciplinas, igual para todos os perfis. Ao abrir um conselho que pode ver (convocado, coordenador do curso ou com `conselhos.ver_todos`), vê os alunos e as notas de todas as turmas dele. Por padrão, só a Equipe Pedagógica/NAE vê todos.
 
@@ -231,6 +240,8 @@ Sem `conselhos.ver_todos`, a lista de **Conselhos de Classe** mostra só os cons
 Da mesma forma, sem `encaminhamentos.ver_todos`, a tela **Encaminhamentos** (e o histórico de cada um) mostra só aqueles em que o usuário está envolvido: abertos por ele, sob sua responsabilidade, com algum registro seu no histórico, criados em um conselho em que foi convocado, ou de turmas do curso que coordena. Os demais respondem `403`. Encaminhamentos criados antes desta regra não guardam quem os abriu; para eles, conta o autor do registro de criação no histórico. Por padrão, só a Equipe Pedagógica/NAE vê todos.
 
 **Conteúdo sigiloso.** Os atendimentos do NAE (motivo, forma de contato e o relato) são restritos à Equipe Pedagógica/NAE. `atendimentos.ver` e `atendimentos.registrar` só podem ser concedidas a esse perfil: a tela **Perfis e Permissões** bloqueia a caixa nos demais, a API recusa a alteração com `400`, e uma concessão gravada direto no banco para outro perfil é ignorada. No log de auditoria, quem não tem `atendimentos.ver` vê o evento (quem, o quê, quando), mas não os dados. A restrição é pelo nome do perfil: renomear o perfil Equipe Pedagógica/NAE tira dele o acesso aos atendimentos.
+
+**Atendimento Social.** A permissão `atendimento_social.registrar` não vem do perfil, e sim da função **Assistente Social** do usuário (`PERMISSOES_POR_FUNCAO` em `backend/src/utils/rbac.js`). Por isso não aparece na tela **Perfis e Permissões** e não pode ser concedida a um perfil. Para dar ou tirar o acesso, inclua ou retire a função no cadastro do servidor. Os conselhos leem só o resumo (`GET /api/conselhos/:id/atendimentos-sociais`: data, modalidade e motivo). No log de auditoria, o conteúdo da tabela `atendimentos_sociais` aparece só para quem tem a função, e nem a Equipe Pedagógica/NAE o vê.
 
 **Log de auditoria.** O log segue as mesmas regras de visibilidade das telas: o conteúdo de atendimentos exige `atendimentos.ver`; o de encaminhamentos e do histórico deles, `encaminhamentos.ver_todos`; o de conselhos e do que é registrado neles (demandas, deliberações, abonos, retificações e registros docentes), `conselhos.ver_todos`; e o de alunos, matrículas e notas, `alunos.ver_todos` (`CONTEUDO_NO_LOG` em `backend/src/utils/rbac.js`). Sem a permissão, o evento aparece (quem, o quê, quando), sem os dados, e a busca por texto não olha dentro deles.
 
@@ -313,6 +324,7 @@ Abra o navegador e acesse o endereço fornecido pelo terminal do frontend (geral
 | `/conselhos` | Central de conselhos |
 | `/conselhos/<tipo>/<id>` | Conselho aberto; `<tipo>` é `pre-conselho`, `intermediario` ou `final` |
 | `/atendimentos` | Atendimentos (NAE) |
+| `/atendimento-social` | Atendimento Social (só a assistente social) |
 | `/encaminhamentos` | Encaminhamentos |
 | `/cadastros` | Cadastros |
 | `/logs` | Logs de auditoria |

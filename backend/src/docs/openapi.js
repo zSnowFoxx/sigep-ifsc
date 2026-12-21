@@ -2,6 +2,8 @@
 // /api/docs/openapi.json. O teste testes/openapi.test.js confere que toda rota do Express
 // está documentada aqui e que nada documentado deixou de existir.
 
+const { MODALIDADES: MODALIDADES_SOCIAIS, MOTIVOS: MOTIVOS_SOCIAIS } = require('../models/atendimentoSocial.model');
+
 // ── Blocos reutilizáveis ─────────────────────────────────────────────────────
 
 const ref = (nome) => ({ $ref: `#/components/schemas/${nome}` });
@@ -385,6 +387,19 @@ const schemas = {
       relato: texto('Relato (sigiloso)')
     }
   },
+  AtendimentoSocial: {
+    type: 'object',
+    required: ['alunoId', 'dataAtendimento', 'modalidade', 'motivo', 'descricao'],
+    properties: {
+      alunoId: inteiro('Aluno (o curso, o semestre e a matrícula vêm do cadastro do aluno)'),
+      dataAtendimento: texto('Data do atendimento (AAAA-MM-DD, não futura)', { format: 'date' }),
+      modalidade: texto('Modalidade do atendimento', { enum: MODALIDADES_SOCIAIS }),
+      motivo: texto('Motivo principal', { enum: MOTIVOS_SOCIAIS }),
+      motivoOutro: texto('Qual o motivo, quando o motivo é "Outros"', { maxLength: 255 }),
+      descricao: texto('Descrição da demanda (só a assistente social vê)'),
+      duvidas: texto('Dúvidas (só a assistente social vê)')
+    }
+  },
   Encaminhamento: {
     type: 'object',
     required: ['alunoId', 'titulo', 'categoria'],
@@ -432,6 +447,7 @@ const ESCOPO =
 // ── Caminhos ────────────────────────────────────────────────────────────────
 
 const conselhoId = pathParam('conselhoId', 'ID do conselho');
+const SOCIAL = '`atendimento_social.registrar` (vem da função Assistente Social, não do perfil)';
 const VINCULO = 'Sem `conselhos.ver_todos`, só conselhos aos quais o usuário está vinculado (convocado ou coordenador de um curso das turmas).';
 const ESCRITA_CONSELHO = 'Leitura: `conselhos.ver`; escrita: `conselhos.registrar`. Depois do encerramento do conselho, só leitura.';
 
@@ -641,6 +657,24 @@ const paths = {
     criar: ref('Atendimento'),
     extras: { listar: { descricao: 'Dados sigilosos: as permissões de atendimento só podem ser dadas à Equipe Pedagógica/NAE.' } }
   }),
+
+  // Atendimento Social
+  '/api/atendimentos-sociais/alunos': {
+    get: op({ tag: 'Atendimento Social', permissao: SOCIAL, resumo: 'Alunos para o formulário', descricao: 'Todos os alunos, com matrícula, curso e semestre da turma atual e o total de atendimentos sociais.', respostas: { 200: respostaDados('Alunos', { type: 'array', items: { type: 'object' } }) } })
+  },
+  ...crud({
+    tag: 'Atendimento Social',
+    base: '/api/atendimentos-sociais',
+    nome: { plural: 'os atendimentos sociais', de: 'do atendimento social', um: 'um atendimento social', singular: 'Atendimento social' },
+    leitura: SOCIAL,
+    escrita: SOCIAL,
+    criar: ref('AtendimentoSocial'),
+    filtros: [queryParam('alunoId', 'Só os atendimentos deste aluno (histórico)', { type: 'integer', minimum: 1 })],
+    extras: { listar: { descricao: 'Exclusivo de quem tem a função Assistente Social. Vários atendimentos por aluno formam o histórico de acompanhamento.' } }
+  }),
+  '/api/conselhos/{conselhoId}/atendimentos-sociais': {
+    get: op({ tag: 'Conselhos · atendimento social', permissao: '`conselhos.ver`', resumo: 'Resumo do Atendimento Social dos alunos do conselho', descricao: `${VINCULO} Por aluno: total, datas, modalidade e motivo. A descrição da demanda e as dúvidas ficam só com a assistente social.`, params: [conselhoId], respostas: { 200: respostaDados('Resumo por aluno', { type: 'array', items: { type: 'object', properties: { alunoId: { type: 'integer' }, total: { type: 'integer' }, atendimentos: { type: 'array', items: { type: 'object', properties: { data: { type: 'string', format: 'date' }, modalidade: { type: 'string' }, motivo: { type: 'string' } } } } } } }) } })
+  },
 
   // Encaminhamentos e acompanhamentos
   ...crud({

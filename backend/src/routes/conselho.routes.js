@@ -1,6 +1,7 @@
 const { Router } = require('express');
 
 const controller = require('../controllers/conselho.controller');
+const atendimentoSocialController = require('../controllers/atendimentoSocial.controller');
 const { validateCreate, validateUpdate } = require('../validators/conselho.validator');
 const validateIdParam = require('../middlewares/validateIdParam');
 const conselhoModel = require('../models/conselho.model');
@@ -35,6 +36,8 @@ const gerenciar = exigir('conselhos.gerenciar');
 // exige que o usuário autenticado esteja registrado como presente neste conselho.
 router.use('/:conselhoId/assinaturas', ver, require('./ataAssinatura.routes'));
 router.use('/:conselhoId/pre-conselho', ver, require('./preConselho.routes'));
+// Resumo do Atendimento Social por aluno (datas, modalidade e motivo; sem descrição nem dúvidas).
+router.get('/:conselhoId/atendimentos-sociais', ver, atendimentoSocialController.resumoDoConselho);
 router.get('/', ver, controller.getAll);
 router.get('/:id', ver, controller.getById);
 router.get('/:id/ata', ver, controller.ata);

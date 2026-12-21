@@ -50,6 +50,9 @@ router.use(
   porMetodo({ leitura: 'atendimentos.ver', escrita: 'atendimentos.registrar' }),
   require('./atendimento.routes')
 );
+// Atendimento Social: só quem tem a função Assistente Social (permissão vinda da função, não do
+// perfil). Os conselhos leem apenas o resumo, em /conselhos/:conselhoId/atendimentos-sociais.
+router.use('/atendimentos-sociais', exigir('atendimento_social.registrar'), require('./atendimentoSocial.routes'));
 router.use(
   '/encaminhamentos',
   porMetodo({ leitura: ['encaminhamentos.ver', 'conselhos.ver'], escrita: 'encaminhamentos.registrar' }),

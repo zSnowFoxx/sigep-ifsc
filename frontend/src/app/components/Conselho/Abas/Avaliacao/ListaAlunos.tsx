@@ -1,6 +1,7 @@
 import React from "react";
-import { ChevronDown, ChevronRight, CheckCircle, AlertTriangle } from "lucide-react";
+import { ChevronDown, ChevronRight, CheckCircle, AlertTriangle, HandHeart } from "lucide-react";
 import type { Aluno, AlunoEval, Disciplina, TurmaData } from "../../../../types/conselho";
+import type { ResumoSocialAluno } from "../../../../services/atendimentoSocialService";
 
 interface ListaAlunosProps {
   turmas: TurmaData[];
@@ -11,6 +12,8 @@ interface ListaAlunosProps {
   selectedAluno: string;
   setSelectedAluno: (matricula: string) => void;
   disciplinasData: Record<string, Disciplina[]>;
+  // Resumo do Atendimento Social por id do aluno.
+  atendimentosSociais?: Record<number, ResumoSocialAluno>;
 }
 
 export function ListaAlunos({
@@ -22,6 +25,7 @@ export function ListaAlunos({
   selectedAluno,
   setSelectedAluno,
   disciplinasData,
+  atendimentosSociais = {},
 }: ListaAlunosProps) {
   const renderAlunoItem = (a: Aluno, turmaId: number) => {
     const ev = avaliacoes[a.matricula];
@@ -106,11 +110,22 @@ export function ListaAlunos({
               )}
             </div>
 
-            {a.atencao && (
-              <div className="mt-1.5">
-                <span className="text-xs bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-semibold">
-                  Atenção Ativa
-                </span>
+            {(a.atencao || atendimentosSociais[a.id]) && (
+              <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                {a.atencao && (
+                  <span className="text-xs bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full font-semibold">
+                    Atenção Ativa
+                  </span>
+                )}
+                {atendimentosSociais[a.id] && (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs bg-[#e8f0eb] text-[#0f4a23] border border-[#cfe0d5] px-2 py-0.5 rounded-full font-semibold"
+                    title="Atendimentos do Serviço Social"
+                  >
+                    <HandHeart size={10} />
+                    Atend. social ({atendimentosSociais[a.id].total})
+                  </span>
+                )}
               </div>
             )}
           </div>

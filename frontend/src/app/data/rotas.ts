@@ -9,6 +9,7 @@ export const ROTA = {
   dashboard: "/dashboard",
   conselhos: "/conselhos",
   atendimentos: "/atendimentos",
+  atendimentoSocial: "/atendimento-social",
   encaminhamentos: "/encaminhamentos",
   cadastros: "/cadastros",
   logs: "/logs",

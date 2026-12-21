@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   KeyRound,
   BookOpenCheck,
+  HandHeart,
 } from "lucide-react";
 import type { NavItem } from "../types/sidebar";
 
@@ -21,6 +22,8 @@ export const navItems: NavItem[] = [
   { icon: Database, label: "Cadastros", active: false, permissao: "cadastros.ver", rota: "/cadastros" },
   { icon: ShieldCheck, label: "Logs de Auditoria", active: false, permissao: "auditoria.ver", rota: "/logs" },
   { icon: KeyRound, label: "Perfis e Permissões", active: false, permissao: "permissoes.gerenciar", rota: "/perfis-permissoes" },
+  // Só quem tem a função Assistente Social (a permissão vem da função, não do perfil).
+  { icon: HandHeart, label: "Atendimento Social", active: false, permissao: "atendimento_social.registrar", rota: "/atendimento-social" },
   { icon: BookOpenCheck, label: "Manual Interativo", active: false, rota: "/manual" },
 ];
 

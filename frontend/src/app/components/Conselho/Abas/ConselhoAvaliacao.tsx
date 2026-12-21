@@ -1,4 +1,5 @@
 import type React from "react";
+import { useEffect, useState } from "react";
 import type { Aluno, AlunoEval, Disciplina, TurmaData } from "../../../types/conselho";
 
 import { ListaAlunos } from "./Avaliacao/ListaAlunos";
@@ -6,6 +7,8 @@ import { AvaliacaoHeader } from "./Avaliacao/AvaliacaoHeader";
 import { AvaliacaoDesempenho } from "./Avaliacao/AvaliacaoDesempenho";
 import { ModalAbono } from "../Modals/ModalAbono";
 import { ParecerQualitativo } from "./Avaliacao/ParecerQualitativo";
+import { ResumoAtendimentoSocial } from "./Avaliacao/ResumoAtendimentoSocial";
+import { resumoSocialDoConselho, type ResumoSocialAluno } from "../../../services/atendimentoSocialService";
 
 interface ConselhoAvaliacaoProps {
   avaliacoes: Record<string, AlunoEval>;
@@ -58,6 +61,18 @@ export default function ConselhoAvaliacao({
   saveEval,
   salvando,
 }: ConselhoAvaliacaoProps) {
+  // Resumo do Atendimento Social por aluno (sem descrição nem dúvidas). Falha na carga só oculta o quadro.
+  const [social, setSocial] = useState<Record<number, ResumoSocialAluno>>({});
+  useEffect(() => {
+    let ativo = true;
+    resumoSocialDoConselho(conselhoId)
+      .then((lista) => ativo && setSocial(Object.fromEntries(lista.map((r) => [r.alunoId, r]))))
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [conselhoId]);
+
   const current = alunos.find((a) => a.matricula === selectedAluno) ?? alunos[0];
   const currentEval = avaliacoes[current?.matricula] ?? { saved: false, risco: false, obs: "", encaminhamento: "", acao: "", servidor: "" };
 
@@ -81,12 +96,15 @@ export default function ConselhoAvaliacao({
         selectedAluno={current.matricula}
         setSelectedAluno={setSelectedAluno}
         disciplinasData={disciplinasData}
+        atendimentosSociais={social}
       />
 
       {/* Painel de Avaliação Principal */}
       <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
         {/* Cabeçalho do Aluno */}
         <AvaliacaoHeader current={current} currentEval={currentEval} />
+
+        {social[current.id] && <ResumoAtendimentoSocial resumo={social[current.id]} />}
 
         {/* Desempenho e Disciplinas */}
         <AvaliacaoDesempenho

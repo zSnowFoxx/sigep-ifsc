@@ -55,6 +55,11 @@ test('log de auditoria: notas e encaminhamentos seguem alunos.ver_todos e encami
   assert.equal(itens[3].dados_novos, null);
 
   permissoes = ['auditoria.ver', 'alunos.ver_todos', 'encaminhamentos.ver_todos', 'conselhos.ver_todos', 'atendimentos.ver'];
+  await responder(controller.getAll, {});
+  // O Atendimento Social só se libera pela função Assistente Social, nem a Equipe Pedagógica o vê.
+  assert.deepEqual(filtrosRecebidos.tabelasOcultas, ['atendimentos_sociais']);
+
+  permissoes = [...permissoes, 'atendimento_social.registrar'];
   const liberado = await responder(controller.getAll, {});
   assert.deepEqual(filtrosRecebidos.tabelasOcultas, []);
   assert.deepEqual(liberado.itens[2].dados_novos, { media: 4.5 });

@@ -8,10 +8,11 @@ import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Cadastros from "./pages/Cadastros";
 import PerfisPermissoes from "./pages/PerfisPermissoes";
-import { telaInicial } from "./data/sideData";
+import { navItems, telaInicial } from "./data/sideData";
 import { ROTA, podeAbrirTela, rotaConselho, rotaDaTela, rotaInicial, telaDaRota, tipoConselhoDoSlug } from "./data/rotas";
 import { pode } from "./utils/permissoes";
 import Atendimentos from "./pages/Atendimentos";
+import AtendimentoSocial from "./pages/AtendimentoSocial";
 import ConselhosLista from "./pages/ConselhosLista";
 import ConselhoDeClasse from "./pages/ConselhoDeClasse";
 import ImportarDados from "./pages/ImportarDados";
@@ -313,6 +314,8 @@ function AuthenticatedApp() {
                 }
               />
 
+              <Route path={ROTA.atendimentoSocial} element={<AtendimentoSocial />} />
+
               <Route
                 path={ROTA.encaminhamentos}
                 element={
@@ -367,7 +370,7 @@ function AuthenticatedApp() {
               <ImportarDados isOpen={importarOpen} onClose={() => setImportarOpen(false)} />
             )}
 
-            {telaInicial(permissoes) === -1 && activeNav !== 8 && (
+            {telaInicial(permissoes) === -1 && navItems[activeNav]?.rota !== ROTA.manual && (
               <div className="p-10 text-center text-sm text-muted-foreground">
                 Seu perfil ainda não tem acesso a nenhuma tela. Procure a coordenação.
               </div>
