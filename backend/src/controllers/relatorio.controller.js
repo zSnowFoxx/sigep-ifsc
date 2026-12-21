@@ -22,6 +22,7 @@ const {
   tabela,
   selo,
   garantirEspaco,
+  marcar,
   x0,
   largura
 } = require('../utils/pdfPadrao');
@@ -109,7 +110,7 @@ function alunoIdDaQuery(req) {
 function nota(doc, conteudo) {
   garantirEspaco(doc, 16);
   doc.font('Helvetica').fontSize(8).fillColor(COR.suave);
-  doc.text(conteudo, x0(), doc.y + 3, { width: largura(doc) });
+  marcar(doc, 'P', () => doc.text(conteudo, x0(), doc.y + 3, { width: largura(doc) }));
   doc.moveDown(0.5);
 }
 
@@ -322,8 +323,10 @@ function blocoEncaminhamento(doc, e, { alunos, turmas, usuarios, historico }) {
   ]);
   garantirEspaco(doc, 20);
   const ySelo = doc.y;
-  doc.font('Helvetica-Bold').fontSize(7.5).fillColor(COR.suave).text('SITUAÇÃO', x0(), ySelo + 3, { characterSpacing: 0.6, lineBreak: false });
-  selo(doc, status.rotulo, status.cores, x0() + 62, ySelo);
+  marcar(doc, 'P', () => {
+    doc.font('Helvetica-Bold').fontSize(7.5).fillColor(COR.suave).text('SITUAÇÃO', x0(), ySelo + 3, { characterSpacing: 0.6, lineBreak: false });
+    selo(doc, status.rotulo, status.cores, x0() + 62, ySelo);
+  });
   doc.x = x0();
   doc.y = ySelo + 18;
 

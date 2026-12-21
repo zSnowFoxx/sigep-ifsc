@@ -1,7 +1,7 @@
 export default function LoginBackground() {
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      <svg
+      <svg aria-hidden="true"
         width="100%"
         height="100%"
         xmlns="http://www.w3.org/2000/svg"

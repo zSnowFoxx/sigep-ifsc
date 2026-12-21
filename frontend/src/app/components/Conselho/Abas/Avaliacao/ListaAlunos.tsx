@@ -57,6 +57,7 @@ export function ListaAlunos({
       <button
         key={`${turmaId}-${a.matricula}`}
         onClick={() => setSelectedAluno(a.matricula)}
+        aria-current={isSelected ? "true" : undefined}
         className="w-full text-left px-4 py-3 border-b border-border transition-colors"
         style={{
           background: isSelected ? "var(--secondary)" : "transparent",
@@ -71,6 +72,7 @@ export function ListaAlunos({
       >
         <div className="flex items-center gap-3">
           <div
+            aria-hidden="true"
             className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
             style={{
               background: isSelected ? "var(--primary)" : "#d1d5db",
@@ -89,8 +91,18 @@ export function ListaAlunos({
             <div className="flex items-center gap-1.5">
               <p className="text-sm font-semibold truncate text-foreground leading-tight">{a.nome}</p>
               <div className="flex items-center gap-1 shrink-0">
-                {ev?.saved && <CheckCircle size={12} style={{ color: "var(--primary)" }} />}
-                {ev?.risco && <AlertTriangle size={12} className="text-orange-500" />}
+                {ev?.saved && (
+                  <>
+                    <CheckCircle size={12} style={{ color: "var(--primary)" }} />
+                    <span className="sr-only">, parecer salvo</span>
+                  </>
+                )}
+                {ev?.risco && (
+                  <>
+                    <AlertTriangle size={12} className="text-orange-500" />
+                    <span className="sr-only">, risco de evasão sinalizado</span>
+                  </>
+                )}
                 {isSelected && <ChevronRight size={12} className="text-muted-foreground" />}
               </div>
             </div>
@@ -123,7 +135,8 @@ export function ListaAlunos({
                     title="Atendimentos do Serviço Social"
                   >
                     <HandHeart size={10} />
-                    Atend. social ({atendimentosSociais[a.id].total})
+                    <span aria-hidden="true">Atend. social</span>
+                    <span className="sr-only">Atendimentos do serviço social:</span> ({atendimentosSociais[a.id].total})
                   </span>
                 )}
               </div>
@@ -149,6 +162,7 @@ export function ListaAlunos({
           return (
             <div key={turma.id}>
               <button
+                aria-expanded={aberta}
                 onClick={() => setOpenTurmas((prev) => ({ ...prev, [turma.id]: !prev[turma.id] }))}
                 className="w-full flex items-center gap-2 px-4 py-3 border-b border-border bg-card hover:bg-[#f0f2f5] transition-colors"
               >

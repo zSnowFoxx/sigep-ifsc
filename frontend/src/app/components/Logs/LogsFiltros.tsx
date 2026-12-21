@@ -44,7 +44,7 @@ export default function LogsFiltros({ filtros, setFiltro, limparFiltros, temFilt
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-56 max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
+          <input aria-label="Buscar por usuário, SIAPE, registro, IP ou conteúdo"
             type="text"
             placeholder="Buscar por usuário, SIAPE, registro, IP ou conteúdo..."
             value={filtros.busca}
@@ -52,7 +52,7 @@ export default function LogsFiltros({ filtros, setFiltro, limparFiltros, temFilt
             className={`${controlClass} w-full pl-9 pr-8 placeholder:text-muted-foreground`}
           />
           {filtros.busca && (
-            <button
+            <button aria-label="Limpar busca"
               onClick={() => setFiltro("busca", "")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
@@ -85,7 +85,7 @@ export default function LogsFiltros({ filtros, setFiltro, limparFiltros, temFilt
         />
 
         <div className="flex items-center gap-1.5">
-          <input
+          <input aria-label="Data inicial (a partir de)"
             type="date"
             value={filtros.de}
             max={filtros.ate || undefined}
@@ -94,7 +94,7 @@ export default function LogsFiltros({ filtros, setFiltro, limparFiltros, temFilt
             title="A partir de"
           />
           <span className="text-xs text-muted-foreground">até</span>
-          <input
+          <input aria-label="Data final (até)"
             type="date"
             value={filtros.ate}
             min={filtros.de || undefined}

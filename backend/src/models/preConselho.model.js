@@ -184,10 +184,14 @@ async function registrarRespostaAnonima(token, dados) {
   return { ok: true };
 }
 
+// Alternativas usam travessão ("Bom – ..."); respostas antigas, gravadas com hífen, contam junto.
+const normalizarOpcao = (item) => item.replace(' - ', ' – ');
+
 function contarFrequencias(lista) {
   const mapa = new Map();
-  for (const item of lista) {
-    if (!item) continue;
+  for (const bruto of lista) {
+    if (!bruto) continue;
+    const item = normalizarOpcao(bruto);
     mapa.set(item, (mapa.get(item) ?? 0) + 1);
   }
   return [...mapa.entries()]

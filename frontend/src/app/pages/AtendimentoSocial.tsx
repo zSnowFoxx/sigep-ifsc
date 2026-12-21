@@ -184,7 +184,7 @@ export default function AtendimentoSocial() {
         <div className="flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-56 max-w-sm">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
+            <input aria-label="Buscar aluno por nome ou matrícula"
               type="text"
               placeholder="Buscar aluno por nome ou matrícula..."
               value={busca}

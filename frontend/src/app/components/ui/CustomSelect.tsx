@@ -203,6 +203,9 @@ export function CustomSelect({
   };
 
   const displayLabel = selectedOption ? selectedOption.label : placeholder;
+  // Opção destacada pelas setas, anunciada pelo leitor de tela (o foco fica no botão ou na busca).
+  const opcaoAtiva =
+    open && highlighted >= 0 && highlighted < filteredOptions.length ? `${listboxId}-opcao-${highlighted}` : undefined;
   const isEmptySelection = !value;
 
   return (
@@ -215,7 +218,9 @@ export function CustomSelect({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listboxId : undefined}
-        aria-label={ariaLabel}
+        aria-activedescendant={showSearch ? undefined : opcaoAtiva}
+        // Sem rótulo ligado (htmlFor) nem ariaLabel, o placeholder dá nome ao campo.
+        aria-label={ariaLabel ?? (id ? undefined : placeholder)}
         disabled={disabled}
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleKeyDown}
@@ -271,6 +276,12 @@ export function CustomSelect({
                   <input
                     ref={searchRef}
                     type="text"
+                    role="combobox"
+                    aria-label="Filtrar opções"
+                    aria-autocomplete="list"
+                    aria-expanded={open}
+                    aria-controls={listboxId}
+                    aria-activedescendant={opcaoAtiva}
                     value={query}
                     onChange={(e) => {
                       setQuery(e.target.value);
@@ -291,7 +302,7 @@ export function CustomSelect({
               style={{ maxHeight: `${pos.maxHeight}px` }}
             >
               {filteredOptions.length === 0 ? (
-                <p className="px-3 py-4 text-xs text-muted-foreground text-center">
+                <p role="status" className="px-3 py-4 text-xs text-muted-foreground text-center">
                   Nenhuma opção encontrada.
                 </p>
               ) : (
@@ -302,8 +313,11 @@ export function CustomSelect({
                     <button
                       key={`${opt.value}-${idx}`}
                       type="button"
+                      id={`${listboxId}-opcao-${idx}`}
                       role="option"
                       aria-selected={isSelected}
+                      aria-disabled={opt.disabled || undefined}
+                      tabIndex={-1}
                       disabled={opt.disabled}
                       data-option-idx={idx}
                       onMouseEnter={() => !opt.disabled && setHighlighted(idx)}

@@ -153,7 +153,7 @@ function montarEmailCodigo({ codigo, finalidade = 'cadastro', campus = process.e
     `Seu código para ${cfg.acao} no SIGEP-IFSC é: ${codigo}\n\n` +
     'O código é de uso único e vale por 10 minutos.\n' +
     'Nunca compartilhe este código. Se você não fez este pedido, ignore este e-mail.\n\n' +
-    '— SIGEP-IFSC · Sistema de Gestão Pedagógica';
+    '— SIGEP-IFSC · Sistema de Gestão e Estratégia Pedagógica';
 
   return { assunto: cfg.assunto, texto, html };
 }

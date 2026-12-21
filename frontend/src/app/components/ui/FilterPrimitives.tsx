@@ -18,7 +18,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
       size={13}
       className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
     />
-    <input
+    <input aria-label={placeholder}
       type="text"
       value={value}
       onChange={(e) => onChange(e.target.value)}

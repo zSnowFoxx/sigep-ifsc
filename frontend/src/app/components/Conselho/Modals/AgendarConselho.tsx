@@ -25,6 +25,9 @@ import {
   type LocalConselho,
 } from "../../../utils/localConselho";
 
+
+import { useDialogo } from "../../../hooks/useDialogo";
+import { useCombobox } from "../../../hooks/useCombobox";
 interface AgendarConselhoProps {
   agendarFinalFor: Conselho | null;
   refs: ConselhoRefs;
@@ -47,6 +50,7 @@ export function AgendarConselho({
   onClose,
   onConfirm,
 }: AgendarConselhoProps) {
+  const dialogoRef = useDialogo(onClose);
   const [afNomeEdit, setAfNomeEdit] = useState(false);
   const [afNome, setAfNome] = useState("");
   const [afTurmasEdit, setAfTurmasEdit] = useState(false);
@@ -91,6 +95,8 @@ export function AgendarConselho({
     }
   }, [agendarFinalFor, refs]);
 
+  const comboTurma = useCombobox();
+  const comboParticipante = useCombobox();
   if (!agendarFinalFor) return null;
 
   const afTurmaIds = afTurmas.map((t) => t.id);
@@ -148,6 +154,8 @@ export function AgendarConselho({
     }
   };
 
+  const cbTurma = comboTurma.configurar({ itens: afTurmasSugeridas, aberto: afTurmaOpen, setAberto: setAfTurmaOpen, escolher: (t) => { setAfTurmas((p) => [...p, t]); setAfTurmaInput(""); setAfTurmaOpen(false); } });
+  const cbParticipante = comboParticipante.configurar({ itens: afPartSugeridos, aberto: afPartOpen, setAberto: setAfPartOpen, escolher: addAfParticipante });
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -157,7 +165,7 @@ export function AgendarConselho({
       <div
         className="relative z-10 w-full flex flex-col bg-card rounded-2xl shadow-2xl"
         style={{ maxWidth: "560px", maxHeight: "92vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-agendar-conselho-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
@@ -175,12 +183,12 @@ export function AgendarConselho({
               <p className="text-xs font-medium text-white/60">
                 Conselho de Classe · Agendar Etapa Final
               </p>
-              <h2 className="text-sm font-bold text-white">
+              <h2 id="modal-agendar-conselho-titulo" className="text-sm font-bold text-white">
                 Agendar conselho final
               </h2>
             </div>
           </div>
-          <button
+          <button aria-label="Fechar"
             onClick={onClose}
             className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-all shrink-0"
           >
@@ -206,7 +214,7 @@ export function AgendarConselho({
                     Nome de Identificação
                   </p>
                   {afNomeEdit ? (
-                    <input
+                    <input aria-label="Nome de identificação"
                       autoFocus
                       type="text"
                       value={afNome}
@@ -220,8 +228,9 @@ export function AgendarConselho({
                     </p>
                   )}
                 </div>
-                <button
+                <button aria-label="Editar nome de identificação"
                   onClick={() => setAfNomeEdit((v) => !v)}
+                  aria-expanded={afNomeEdit}
                   className="shrink-0 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-[#f0f9f4] transition-all"
                   title="Editar nome"
                 >
@@ -253,7 +262,7 @@ export function AgendarConselho({
                             }}
                           >
                             {t.nome}
-                            <button
+                            <button aria-label={`Remover turma ${t.nome}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setAfTurmas((p) => p.filter((x) => x.id !== t.id));
@@ -264,7 +273,7 @@ export function AgendarConselho({
                             </button>
                           </span>
                         ))}
-                        <input
+                        <input aria-label="Buscar turma" {...cbTurma.inputProps}
                           type="text"
                           value={afTurmaInput}
                           onChange={(e) => {
@@ -280,15 +289,15 @@ export function AgendarConselho({
                         />
                       </div>
                       {afTurmaOpen && afTurmasSugeridas.length > 0 && (
-                        <div
+                        <div {...cbTurma.listaProps}
                           className="mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 relative max-h-52 overflow-y-auto"
                           style={{
                             boxShadow:
                               "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                           }}
                         >
-                          {afTurmasSugeridas.map((t) => (
-                            <button
+                          {afTurmasSugeridas.map((t, i) => (
+                            <button {...cbTurma.opcaoProps(i)}
                               key={t.id}
                               type="button"
                               onMouseDown={(e) => {
@@ -297,7 +306,7 @@ export function AgendarConselho({
                                 setAfTurmaInput("");
                                 setAfTurmaOpen(false);
                               }}
-                              className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center gap-2"
+                              className={`w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center gap-2 ${cbTurma.ativo === i ? "bg-[#f0fdf4]" : ""}`}
                             >
                               <Tag
                                 size={11}
@@ -322,8 +331,9 @@ export function AgendarConselho({
                     </div>
                   )}
                 </div>
-                <button
+                <button aria-label="Editar turmas"
                   onClick={() => setAfTurmasEdit((v) => !v)}
+                  aria-expanded={afTurmasEdit}
                   className="shrink-0 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-[#f0f9f4] transition-all mt-5"
                   title="Editar turmas"
                 >
@@ -336,7 +346,7 @@ export function AgendarConselho({
           {/* Data e Horário */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor="agendar-conselho-data-do-conselho-final" className="block text-xs font-semibold text-foreground mb-1.5">
                 Data do Conselho Final <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -344,7 +354,7 @@ export function AgendarConselho({
                   size={13}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
-                <input
+                <input id="agendar-conselho-data-do-conselho-final"
                   type="date"
                   value={afData}
                   onChange={(e) => setAfData(e.target.value)}
@@ -353,7 +363,7 @@ export function AgendarConselho({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1.5">
+              <label htmlFor="agendar-conselho-horario" className="block text-xs font-semibold text-foreground mb-1.5">
                 Horário <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -361,7 +371,7 @@ export function AgendarConselho({
                   size={13}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
-                <input
+                <input id="agendar-conselho-horario"
                   type="time"
                   value={afHora}
                   onChange={(e) => setAfHora(e.target.value)}
@@ -418,7 +428,7 @@ export function AgendarConselho({
                   size={13}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
-                <input
+                <input aria-label="Buscar servidor por nome" {...cbParticipante.inputProps}
                   type="text"
                   value={afPartBusca}
                   onChange={(e) => {
@@ -431,22 +441,22 @@ export function AgendarConselho({
                   className="w-full text-sm pl-9 pr-3 py-2 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
                 />
                 {afPartOpen && afPartSugeridos.length > 0 && (
-                  <div
+                  <div {...cbParticipante.listaProps}
                     className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 max-h-52 overflow-y-auto"
                     style={{
                       boxShadow:
                         "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                     }}
                   >
-                    {afPartSugeridos.map((s) => (
-                      <button
+                    {afPartSugeridos.map((s, i) => (
+                      <button {...cbParticipante.opcaoProps(i)}
                         key={s.id}
                         type="button"
                         onMouseDown={(e) => {
                           e.preventDefault();
                           addAfParticipante(s);
                         }}
-                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] flex items-center gap-2 transition-colors"
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] flex items-center gap-2 transition-colors ${cbParticipante.ativo === i ? "bg-[#f0fdf4]" : ""}`}
                       >
                         <UserCheck
                           size={11}
@@ -481,7 +491,7 @@ export function AgendarConselho({
                       ) : isPed ? (
                         <span className="text-[10px] opacity-75">(Pedagógico)</span>
                       ) : (
-                        <button
+                        <button aria-label={`Remover ${p.nome}`}
                           type="button"
                           onClick={() => removeAfParticipante(p.id)}
                           className="hover:opacity-60 transition-opacity ml-0.5"

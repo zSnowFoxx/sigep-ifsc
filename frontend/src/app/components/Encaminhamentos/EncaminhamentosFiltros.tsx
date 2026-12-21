@@ -45,7 +45,7 @@ export default function EncaminhamentosFiltros({
             size={13}
             className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <input aria-label="Buscar por aluno, matrícula ou protocolo (#)"
             type="text"
             value={filterSearch}
             onChange={(e) => setFilterSearch(e.target.value)}
@@ -53,7 +53,7 @@ export default function EncaminhamentosFiltros({
             className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
           />
           {filterSearch && (
-            <button
+            <button aria-label="Limpar busca"
               onClick={() => setFilterSearch("")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
@@ -87,6 +87,7 @@ export default function EncaminhamentosFiltros({
         {/* Urgentes toggle chip */}
         <button
           onClick={() => setFilterUrgentes((v) => !v)}
+          aria-pressed={filterUrgentes}
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border-2 transition-all shrink-0 ml-auto"
           style={{
             borderColor: filterUrgentes ? "#f97316" : "var(--border)",

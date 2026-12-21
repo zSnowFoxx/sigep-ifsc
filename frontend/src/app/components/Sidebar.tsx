@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { GraduationCap, ChevronLeft, LogOut, X } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { navItems } from "../data/sideData";
@@ -36,6 +37,16 @@ export default function Sidebar({
   const ocultoNoWorkspace = emWorkspace;
   const recolhido = !mobileOpen && sidebarCollapsed;
 
+  // Esc fecha o menu aberto no celular.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onCloseMobile?.();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   return (
     <>
       {mobileOpen && !ocultoNoWorkspace && (
@@ -51,7 +62,8 @@ export default function Sidebar({
             ? "w-0 invisible"
             : [
                 "fixed inset-y-0 left-0 z-40 lg:static lg:z-auto lg:translate-x-0",
-                mobileOpen ? "translate-x-0 w-64 shadow-2xl" : "-translate-x-full",
+                // Fechado no celular, o menu sai também da ordem do Tab e do leitor de tela.
+                mobileOpen ? "translate-x-0 w-64 shadow-2xl" : "-translate-x-full max-lg:invisible",
                 recolhido ? "lg:w-14" : "lg:w-64",
               ].join(" "),
         ].join(" ")}
@@ -84,9 +96,9 @@ export default function Sidebar({
               <p
                 className="text-[11px] leading-tight truncate mt-0.5"
                 style={{ color: "rgba(232,240,235,0.6)" }}
-                title="Sistema de Gestão Pedagógica"
+                title="Sistema de Gestão e Estratégia Pedagógica"
               >
-                Sistema de Gestão Pedagógica
+                Sistema de Gestão e Estratégia Pedagógica
               </p>
             </div>
           )}
@@ -137,6 +149,7 @@ export default function Sidebar({
       )}
 
       <nav
+        aria-label="Menu principal"
         className="flex-1 py-3 flex flex-col gap-0.5 overflow-y-auto overflow-x-hidden"
         style={{ padding: recolhido ? "12px 0" : "16px 12px" }}
       >
@@ -154,6 +167,7 @@ export default function Sidebar({
           };
           const comuns = {
             title: recolhido ? item.label : undefined,
+            "aria-label": recolhido ? item.label : undefined,
             className: "flex items-center rounded-lg text-left w-full transition-colors duration-150 relative group",
             style: estilo,
             onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {

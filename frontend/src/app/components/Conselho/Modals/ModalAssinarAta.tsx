@@ -19,6 +19,8 @@ import {
   formatHora,
 } from "../../../services/conselhoService";
 
+
+import { useDialogo } from "../../../hooks/useDialogo";
 interface ModalAssinarAtaProps {
   reuniao: ReuniaoRealizada;
   onClose: () => void;
@@ -30,6 +32,7 @@ export function ModalAssinarAta({
   onClose,
   onAssinado,
 }: ModalAssinarAtaProps) {
+  const dialogoRef = useDialogo(onClose);
   const [status, setStatus] = useState<AtaAssinaturasStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [erroCarga, setErroCarga] = useState("");
@@ -114,7 +117,7 @@ export function ModalAssinarAta({
       <div
         className="relative z-10 w-full flex flex-col bg-card rounded-2xl shadow-2xl"
         style={{ maxWidth: "600px", maxHeight: "92vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-assinar-ata-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
@@ -131,12 +134,12 @@ export function ModalAssinarAta({
               <p className="text-xs font-medium text-white/65">
                 Conselho {reuniao.etapa} · {reuniao.data}
               </p>
-              <h2 className="text-sm font-bold text-white truncate">
+              <h2 id="modal-assinar-ata-titulo" className="text-sm font-bold text-white truncate">
                 Assinaturas da Ata — {reuniao.titulo}
               </h2>
             </div>
           </div>
-          <button
+          <button aria-label="Fechar"
             type="button"
             onClick={onClose}
             className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-all shrink-0"
@@ -183,7 +186,7 @@ export function ModalAssinarAta({
               Carregando assinaturas...
             </p>
           ) : erroCarga ? (
-            <p className="text-xs font-semibold text-red-600 text-center py-6">
+            <p role="alert" className="text-xs font-semibold text-red-600 text-center py-6">
               {erroCarga}
             </p>
           ) : status ? (
@@ -308,11 +311,11 @@ export function ModalAssinarAta({
                   </label>
 
                   <div>
-                    <label className="block text-xs font-semibold text-foreground mb-1">
+                    <label htmlFor="modal-assinar-ata-confirme-a-senha-da" className="block text-xs font-semibold text-foreground mb-1">
                       Confirme a senha da sua conta <span className="text-red-500">*</span>
                     </label>
                     <div className="relative">
-                      <input
+                      <input id="modal-assinar-ata-confirme-a-senha-da"
                         type={mostrarSenha ? "text" : "password"}
                         value={senha}
                         onChange={(e) => setSenha(e.target.value)}
@@ -323,8 +326,9 @@ export function ModalAssinarAta({
                       <button
                         type="button"
                         onClick={() => setMostrarSenha((v) => !v)}
+                        aria-label="Mostrar senha"
+                        aria-pressed={mostrarSenha}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
-                        tabIndex={-1}
                       >
                         {mostrarSenha ? <EyeOff size={15} /> : <Eye size={15} />}
                       </button>
@@ -332,7 +336,7 @@ export function ModalAssinarAta({
                   </div>
 
                   {erroAssinar && (
-                    <p className="text-xs font-semibold text-red-600">{erroAssinar}</p>
+                    <p role="alert" className="text-xs font-semibold text-red-600">{erroAssinar}</p>
                   )}
 
                   <button

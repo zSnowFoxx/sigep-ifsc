@@ -26,6 +26,7 @@ import { ListaAtivos } from "../components/Conselho/Lista/ListaAtivos";
 import { ListaHistorico } from "../components/Conselho/Lista/ListaHistorico";
 import { StatusBanner } from "../components/ui/StatusBanner";
 
+import { useDialogo } from "../hooks/useDialogo";
 interface PropsConselhosLista {
   onEnterConselho: (tipo: ConselhoMode, conselhoId: number) => void;
   // conselhos.gerenciar: criar, agendar e iniciar conselhos.
@@ -53,6 +54,7 @@ export default function ConselhosLista({
   const [agendarFinalFor, setAgendarFinalFor] = useState<Conselho | null>(null);
   const [assinarAtaFor, setAssinarAtaFor] = useState<ReuniaoRealizada | null>(null);
   const [detalheConselho, setDetalheConselho] = useState<Conselho | null>(null);
+  const dialogoRef = useDialogo(() => setDetalheConselho(null));
 
   const [conselhos, setConselhos] = useState<Conselho[]>([]);
   const [refs, setRefs] = useState<ConselhoRefs>(semRefs);
@@ -363,7 +365,7 @@ export default function ConselhosLista({
         >
           <div
             className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-detalhe-conselho-titulo" onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-3">
               <div>
@@ -371,11 +373,11 @@ export default function ConselhosLista({
                   Conselho {detalheConselho.tipo === 1 ? "Intermediário" : "Final"} ·{" "}
                   {detalheConselho.status === "em_andamento" ? "Em andamento" : "Agendado"}
                 </p>
-                <h3 className="text-base font-bold text-foreground mt-0.5">
+                <h3 id="modal-detalhe-conselho-titulo" className="text-base font-bold text-foreground mt-0.5">
                   {detalheConselho.nome}
                 </h3>
               </div>
-              <button
+              <button aria-label="Fechar"
                 type="button"
                 onClick={() => setDetalheConselho(null)}
                 className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"

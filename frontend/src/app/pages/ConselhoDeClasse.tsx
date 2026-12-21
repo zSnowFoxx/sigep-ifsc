@@ -141,7 +141,12 @@ export default function ConselhoDeClasse({
       {erro && <StatusBanner variant="error" message={erro} onClose={() => setErro("")} />}
 
       {/* ── Tab Content ────────────────────────────────────────────────────── */}
-      <div className="flex-1 min-h-0 overflow-hidden">
+      <div
+        id="painel-conselho"
+        role="tabpanel"
+        aria-labelledby={`aba-conselho-${activeTab}`}
+        className="flex-1 min-h-0 overflow-hidden"
+      >
 
         {/* ── TAB 0: Visualização da Turma ─────────────────────────────────── */}
         {activeTab === 0 && (

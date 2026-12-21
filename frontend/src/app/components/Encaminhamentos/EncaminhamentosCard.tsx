@@ -21,6 +21,8 @@ import { CustomSelect } from "../ui/CustomSelect";
 import { StatusBanner } from "../ui/StatusBanner";
 import { BotaoRelatorioPdf } from "../ui/BotaoRelatorioPdf";
 
+
+import { useDialogo } from "../../hooks/useDialogo";
 interface EncaminhamentosCardProps {
   selected: Encaminhamento | null;
   onClose: () => void;
@@ -79,6 +81,7 @@ export default function EncaminhamentosCard({
   onMetaSalvaSuccess,
   somenteLeitura = false,
 }: EncaminhamentosCardProps) {
+  const dialogoRef = useDialogo(onClose);
   const [editingMeta, setEditingMeta] = useState(false);
   const [editResponsavelNome, setEditResponsavelNome] = useState("");
   const [editPrazoIso, setEditPrazoIso] = useState("");
@@ -172,7 +175,7 @@ export default function EncaminhamentosCard({
       <div
         className="bg-card rounded-2xl shadow-2xl w-full max-w-xl mx-4 flex flex-col overflow-hidden border border-border"
         style={{ maxHeight: "88vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-encaminhamento-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="shrink-0" style={{ background: "var(--primary)" }}>
@@ -181,11 +184,11 @@ export default function EncaminhamentosCard({
               <p className="text-xs text-white/60 mb-0.5 font-mono">
                 Encaminhamento #{selected.id} · {selected.turma}
               </p>
-              <h2 className="text-sm font-bold text-white">
+              <h2 id="modal-encaminhamento-titulo" className="text-sm font-bold text-white">
                 Histórico de Evolução — {selected.aluno}
               </h2>
             </div>
-            <button
+            <button aria-label="Fechar"
               onClick={onClose}
               className="text-white/60 hover:text-white transition-colors shrink-0 mt-0.5"
             >
@@ -260,10 +263,10 @@ export default function EncaminhamentosCard({
                 <div className="grid grid-cols-2 gap-3">
                   {/* Combobox de Servidores vindo do Backend */}
                   <div>
-                    <label className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
+                    <label htmlFor="encaminhamentos-card-servidor-responsavel" className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
                       <UserCog size={11} /> Servidor Responsável
                     </label>
-                    <CustomSelect
+                    <CustomSelect id="encaminhamentos-card-servidor-responsavel"
                       value={editResponsavelNome}
                       onChange={setEditResponsavelNome}
                       placeholder="Selecione um servidor..."
@@ -282,10 +285,10 @@ export default function EncaminhamentosCard({
 
                   {/* Input Date para Prazo */}
                   <div>
-                    <label className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
+                    <label htmlFor="encaminhamentos-card-prazo-de-conclusao" className="text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
                       <Calendar size={11} /> Prazo de Conclusão
                     </label>
-                    <input
+                    <input id="encaminhamentos-card-prazo-de-conclusao"
                       type="date"
                       value={editPrazoIso}
                       onChange={(e) => setEditPrazoIso(e.target.value)}
@@ -300,7 +303,7 @@ export default function EncaminhamentosCard({
                 </div>
 
                 {erroMeta && (
-                  <p className="text-xs text-red-600 font-semibold">{erroMeta}</p>
+                  <p role="alert" className="text-xs text-red-600 font-semibold">{erroMeta}</p>
                 )}
 
                 <div className="flex items-center gap-2 pt-1">
@@ -436,10 +439,10 @@ export default function EncaminhamentosCard({
           {/* Adicionar Relato */}
           {editavel && (
             <div className="mt-6 pt-5 border-t border-border space-y-3">
-              <label className="block text-xs font-semibold text-foreground">
+              <label htmlFor="encaminhamentos-card-adicionar-novo-relato-de" className="block text-xs font-semibold text-foreground">
                 Adicionar Novo Relato de Evolução / Acompanhamento
               </label>
-              <textarea
+              <textarea id="encaminhamentos-card-adicionar-novo-relato-de"
                 rows={4}
                 value={novoRelato}
                 onChange={(e) => {
@@ -470,7 +473,7 @@ export default function EncaminhamentosCard({
                 </span>
               </div>
               <div className="p-3 bg-amber-50/50">
-                <textarea
+                <textarea aria-label="Parecer final de conclusão do encaminhamento"
                   rows={4}
                   value={parecerFinal}
                   onChange={(e) => setParecerFinal(e.target.value)}

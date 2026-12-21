@@ -2,6 +2,10 @@ import type { CSSProperties, ComponentType } from "react";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faHands,
+  faStop,
+  faUniversalAccess,
+  faVolumeHigh,
   faArrowDown,
   faArrowLeft,
   faArrowRight,
@@ -258,3 +262,7 @@ export const WifiOff = createFaIcon(faWifi);
 export const X = createFaIcon(faXmark);
 export const XCircle = createFaIcon(faCircleXmark);
 export const Zap = createFaIcon(faBolt);
+export const Accessibility = createFaIcon(faUniversalAccess);
+export const HandsLibras = createFaIcon(faHands);
+export const Square = createFaIcon(faStop);
+export const Volume2 = createFaIcon(faVolumeHigh);

@@ -32,10 +32,10 @@ export function ForgotVerify({
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-gray-700 mb-3 text-center">Código de verificação (6 dígitos)</label>
-        <OtpBoxes value={otpValue} onChange={(v) => { setOtpValue(v); setOtpError(""); }} />
+        <label id="forgot-verify-codigo-de-verificacao-6-rotulo" className="block text-xs font-semibold text-gray-700 mb-3 text-center">Código de verificação (6 dígitos)</label>
+        <OtpBoxes rotuloId="forgot-verify-codigo-de-verificacao-6-rotulo" value={otpValue} onChange={(v) => { setOtpValue(v); setOtpError(""); }} />
         {otpError && (
-          <p className="text-xs text-red-600 text-center mt-2 flex items-center justify-center gap-1">
+          <p role="alert" className="text-xs text-red-600 text-center mt-2 flex items-center justify-center gap-1">
             <AlertTriangle size={11} /> {otpError}
           </p>
         )}

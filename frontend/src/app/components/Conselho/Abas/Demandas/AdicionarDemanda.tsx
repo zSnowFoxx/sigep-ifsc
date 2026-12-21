@@ -36,7 +36,7 @@ export function AdicionarDemanda({ addDemanda }: AdicionarDemandaProps) {
     <div className="bg-[#f7f8fa] rounded-xl border border-border p-4 space-y-3">
       <div className="flex items-center justify-between mb-1">
         <span className="text-xs font-semibold text-foreground">Nova demanda</span>
-        <button
+        <button aria-label="Cancelar nova demanda"
           onClick={() => {
             setDemandaOpen(false);
             setDemandaSit("");
@@ -48,8 +48,8 @@ export function AdicionarDemanda({ addDemanda }: AdicionarDemandaProps) {
         </button>
       </div>
       <div>
-        <label className="block text-xs font-semibold text-muted-foreground mb-1">Situação</label>
-        <textarea
+        <label htmlFor="adicionar-demanda-situacao" className="block text-xs font-semibold text-muted-foreground mb-1">Situação</label>
+        <textarea id="adicionar-demanda-situacao"
           rows={2}
           value={demandaSit}
           onChange={(e) => setDemandaSit(e.target.value)}
@@ -58,8 +58,8 @@ export function AdicionarDemanda({ addDemanda }: AdicionarDemandaProps) {
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-muted-foreground mb-1">Gravidade</label>
-        <CustomSelect
+        <label htmlFor="adicionar-demanda-gravidade" className="block text-xs font-semibold text-muted-foreground mb-1">Gravidade</label>
+        <CustomSelect id="adicionar-demanda-gravidade"
           value={demandaGrav}
           onChange={(v) => setDemandaGrav(v as GravidadeDemanda)}
           searchable={false}

@@ -6,12 +6,14 @@ import {
 import type { AtendimentoItem } from "../../../types/atendimentos";
 import { BotaoRelatorioPdf } from "../../ui/BotaoRelatorioPdf";
 
+import { useDialogo } from "../../../hooks/useDialogo";
 interface ModalRelatoProps {
   atendimento: AtendimentoItem;
   onClose: () => void;
 }
 
 export default function ModalRelato({ atendimento, onClose }: ModalRelatoProps) {
+  const dialogoRef = useDialogo(onClose);
   const MotivoIcon = motivoIcons[atendimento.motivo] ?? HeartHandshake;
   const colors = motivoColors[atendimento.motivo] ?? motivoColors["Outro"];
 
@@ -27,7 +29,7 @@ export default function ModalRelato({ atendimento, onClose }: ModalRelatoProps) 
       <div
         className="relative z-10 bg-card rounded-2xl shadow-2xl w-full overflow-hidden"
         style={{ maxWidth: "560px", maxHeight: "88vh", overflowY: "auto" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-relato-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
         <div
@@ -50,7 +52,10 @@ export default function ModalRelato({ atendimento, onClose }: ModalRelatoProps) 
                 {atendimento.motivo}
               </span>
             </div>
-            <p className="text-base font-bold text-white">{atendimento.aluno}</p>
+            <h2 id="modal-relato-titulo" className="text-base font-bold text-white">
+              <span className="sr-only">Atendimento de </span>
+              {atendimento.aluno}
+            </h2>
             <p
               className="text-xs text-white/60 mt-0.5"
               style={{ fontFamily: "monospace" }}
@@ -58,7 +63,7 @@ export default function ModalRelato({ atendimento, onClose }: ModalRelatoProps) 
               {atendimento.matricula} · {atendimento.turma}
             </p>
           </div>
-          <button
+          <button aria-label="Fechar"
             onClick={onClose}
             className="text-white/60 hover:text-white transition-colors"
           >

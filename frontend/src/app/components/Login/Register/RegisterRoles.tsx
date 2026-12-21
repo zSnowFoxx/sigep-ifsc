@@ -62,10 +62,10 @@ export function RegisterRoles({
 
       {role === "Professor" && (
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-2">
+          <label htmlFor="register-roles-disciplinas-lecionadas" className="block text-xs font-semibold text-gray-700 mb-2">
             Disciplinas Lecionadas
           </label>
-          <DisciplineTagInput value={disciplines} onChange={setDisciplines} />
+          <DisciplineTagInput id="register-roles-disciplinas-lecionadas" value={disciplines} onChange={setDisciplines} />
           {disciplines.length === 0 && (
             <p className="text-xs text-amber-600 mt-2 flex items-center gap-1">
               <AlertTriangle size={11} /> Adicione pelo menos uma disciplina para continuar.
@@ -76,10 +76,10 @@ export function RegisterRoles({
 
       {role === "Coordenador de Curso" && (
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+          <label htmlFor="register-roles-curso-coordenado" className="block text-xs font-semibold text-gray-700 mb-1.5">
             Curso Coordenado
           </label>
-          <CustomSelect
+          <CustomSelect id="register-roles-curso-coordenado"
             value={course}
             onChange={setCourse}
             disabled={loadingOptions}
@@ -100,10 +100,10 @@ export function RegisterRoles({
 
       {usesFuncoes(role) && (
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+          <label htmlFor="register-roles-funcao-area-de-atuacao" className="block text-xs font-semibold text-gray-700 mb-1.5">
             Função / Área de Atuação
           </label>
-          <CreatableTagInput
+          <CreatableTagInput id="register-roles-funcao-area-de-atuacao"
             value={funcoes}
             onChange={setFuncoes}
             allTags={funcaoOptions}

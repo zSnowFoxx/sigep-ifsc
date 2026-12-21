@@ -136,7 +136,7 @@ export default function SincronizacaoCard({
               <p className="text-sm font-semibold text-red-800">
                 Falha na conexão com a API
               </p>
-              <p className="text-xs text-red-700 mt-0.5">{syncErro}</p>
+              <p role="alert" className="text-xs text-red-700 mt-0.5">{syncErro}</p>
             </div>
           </div>
         )}

@@ -1,4 +1,3 @@
-const PDFDocument = require('pdfkit');
 const {
   INSTITUICAO,
   TIPOS,
@@ -24,7 +23,7 @@ const {
 const {
   COR, FONTE, FONTE_NEGRITO, FONTE_ITALICO, SELOS_RISCO, SELOS_GRAVIDADE, SELO_PRESENTE, SELO_AUSENTE, SELO_NEUTRO,
   STATUS_ENCAMINHAMENTO, MARGEM_SUPERIOR, MARGEM_INFERIOR, MARGEM_LATERAL, NAO_REGISTRADO,
-  x0, largura, garantirEspaco, texto, paragrafo, ausente, rotulo, selo, secao, subtitulo, aviso, marcadores, cartoes, tabela
+  x0, largura, garantirEspaco, novoDocumentoAcessivel, marcar, decorativo, faixaCapa, texto, paragrafo, ausente, rotulo, selo, secao, subtitulo, aviso, marcadores, cartoes, tabela
 } = require('./pdfPadrao');
 
 
@@ -57,27 +56,26 @@ function duracao(inicio, fim) {
 function capa(doc, { tipo, conselho, numero, campus }) {
   const y = doc.y;
   const h = 86;
-  doc.roundedRect(x0(), y, largura(doc), h, 8).fill(COR.primaria);
-  // Detalhe gráfico: círculos translúcidos no canto direito.
-  doc.save();
-  doc.roundedRect(x0(), y, largura(doc), h, 8).clip();
-  doc.circle(x0() + largura(doc) - 30, y + 10, 70).fillOpacity(0.12).fill(COR.branco);
-  doc.circle(x0() + largura(doc) - 110, y + h + 20, 50).fillOpacity(0.08).fill(COR.branco);
-  doc.restore();
-  doc.fillOpacity(1);
+  decorativo(doc, () => faixaCapa(doc, y, largura(doc), h));
 
   doc.font(FONTE_NEGRITO).fontSize(8).fillColor('#D7F0DB');
-  doc.text(`CONSELHO DE CLASSE ${tipo.toUpperCase()}  ·  ATA Nº ${numero}`, x0() + 20, y + 16, {
-    characterSpacing: 0.8,
-    lineBreak: false
-  });
+  marcar(doc, 'P', () =>
+    doc.text(`CONSELHO DE CLASSE ${tipo.toUpperCase()}  ·  ATA Nº ${numero}`, x0() + 20, y + 16, {
+      characterSpacing: 0.8,
+      lineBreak: false
+    })
+  );
   doc.font(FONTE_NEGRITO).fontSize(20).fillColor(COR.branco);
-  doc.text(`Ata do Conselho de Classe ${tipo}`.trim(), x0() + 20, y + 30, { width: largura(doc) - 40, lineBreak: false });
+  marcar(doc, 'H1', () =>
+    doc.text(`Ata do Conselho de Classe ${tipo}`.trim(), x0() + 20, y + 30, { width: largura(doc) - 40, lineBreak: false })
+  );
   doc.font(FONTE).fontSize(10.5).fillColor(COR.branco);
-  doc.text(campus ? `${conselho.nome}  ·  Câmpus ${campus}` : conselho.nome, x0() + 20, y + 58, {
-    width: largura(doc) - 40,
-    lineBreak: false
-  });
+  marcar(doc, 'P', () =>
+    doc.text(campus ? `${conselho.nome}  ·  Câmpus ${campus}` : conselho.nome, x0() + 20, y + 58, {
+      width: largura(doc) - 40,
+      lineBreak: false
+    })
+  );
   doc.x = x0();
   doc.y = y + h + 14;
 }
@@ -139,31 +137,39 @@ function assinaturas(doc, pessoas) {
       const x = x0() + j * (w + gap);
       if (p.assinatura) {
         const dataHora = `${formatarData(p.assinatura.assinado_em)} às ${formatarHora(p.assinatura.assinado_em)}`;
-        doc.roundedRect(x, y, w, h, 5).fill(COR.primariaClara);
-        doc.rect(x, y + 6, 3, h - 12).fill(COR.primaria);
-        doc.font(FONTE_NEGRITO).fontSize(7).fillColor(COR.primariaEscura);
-        doc.text('ASSINADO ELETRONICAMENTE', x + 11, y + 8, { width: w - 18, characterSpacing: 0.4, lineBreak: false });
-        doc.font(FONTE_NEGRITO).fontSize(9).fillColor(COR.texto);
-        doc.text(p.nome, x + 11, y + 20, { width: w - 18, lineBreak: false });
-        doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
-        const subtituloPessoa = [p.siape ? `SIAPE ${p.siape}` : null, p.funcao].filter(Boolean).join(' · ');
-        doc.text(subtituloPessoa, x + 11, y + 33, { width: w - 18, lineBreak: false });
-        doc.font(FONTE).fontSize(7.5).fillColor(COR.primariaEscura);
-        doc.text(`${dataHora} · Cód. ${p.assinatura.codigo_verificacao}`, x + 11, y + 48, {
-          width: w - 18,
-          lineBreak: false
+        decorativo(doc, () => {
+          doc.roundedRect(x, y, w, h, 5).fill(COR.primariaClara);
+          doc.rect(x, y + 6, 3, h - 12).fill(COR.primaria);
+        });
+        marcar(doc, 'P', () => {
+          doc.font(FONTE_NEGRITO).fontSize(7).fillColor(COR.primariaEscura);
+          doc.text('ASSINADO ELETRONICAMENTE', x + 11, y + 8, { width: w - 18, characterSpacing: 0.4, lineBreak: false });
+          doc.font(FONTE_NEGRITO).fontSize(9).fillColor(COR.texto);
+          doc.text(p.nome, x + 11, y + 20, { width: w - 18, lineBreak: false });
+          doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
+          const subtituloPessoa = [p.siape ? `SIAPE ${p.siape}` : null, p.funcao].filter(Boolean).join(' · ');
+          doc.text(subtituloPessoa, x + 11, y + 33, { width: w - 18, lineBreak: false });
+          doc.font(FONTE).fontSize(7.5).fillColor(COR.primariaEscura);
+          doc.text(`${dataHora} · Cód. ${p.assinatura.codigo_verificacao}`, x + 11, y + 48, {
+            width: w - 18,
+            lineBreak: false
+          });
         });
       } else {
-        doc.roundedRect(x, y, w, h, 5).fill(COR.zebra);
-        doc.roundedRect(x, y, w, h, 5).lineWidth(0.6).stroke(COR.borda);
-        doc.font(FONTE_ITALICO).fontSize(7.5).fillColor(COR.suave);
-        doc.text('Aguardando assinatura eletrônica', x + 11, y + 9, { width: w - 18, lineBreak: false });
-        doc.moveTo(x + 11, y + 32).lineTo(x + w - 11, y + 32).lineWidth(0.6).stroke(COR.borda);
-        doc.font(FONTE_NEGRITO).fontSize(9).fillColor(COR.texto);
-        doc.text(p.nome, x + 11, y + 38, { width: w - 18, lineBreak: false });
-        doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
-        const subtituloPessoa = [p.siape ? `SIAPE ${p.siape}` : null, p.funcao].filter(Boolean).join(' · ');
-        doc.text(subtituloPessoa, x + 11, y + 51, { width: w - 18, lineBreak: false });
+        decorativo(doc, () => {
+          doc.roundedRect(x, y, w, h, 5).fill(COR.zebra);
+          doc.roundedRect(x, y, w, h, 5).lineWidth(0.6).stroke(COR.borda);
+          doc.moveTo(x + 11, y + 32).lineTo(x + w - 11, y + 32).lineWidth(0.6).stroke(COR.borda);
+        });
+        marcar(doc, 'P', () => {
+          doc.font(FONTE_ITALICO).fontSize(7.5).fillColor(COR.suave);
+          doc.text('Aguardando assinatura eletrônica', x + 11, y + 9, { width: w - 18, lineBreak: false });
+          doc.font(FONTE_NEGRITO).fontSize(9).fillColor(COR.texto);
+          doc.text(p.nome, x + 11, y + 38, { width: w - 18, lineBreak: false });
+          doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
+          const subtituloPessoa = [p.siape ? `SIAPE ${p.siape}` : null, p.funcao].filter(Boolean).join(' · ');
+          doc.text(subtituloPessoa, x + 11, y + 51, { width: w - 18, lineBreak: false });
+        });
       }
     });
     doc.y = y + h + 10;
@@ -184,36 +190,38 @@ function cabecalhoERodape(doc, { conselho, tipo, numero, dataReuniao, emissao, h
     const w = largura(doc);
     const direita = x0() + w;
 
-    doc.rect(0, 0, doc.page.width, 6).fill(COR.primaria);
-    doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.primariaEscura);
-    doc.text(INSTITUICAO, x0(), 28, { width: w * 0.6, characterSpacing: 0.4, lineBreak: false });
-    doc.font(FONTE).fontSize(8).fillColor(COR.suave);
-    doc.text('Sistema de Gestão Pedagógica · SIGEP-IFSC', x0(), 41, { width: w * 0.6, lineBreak: false });
+    decorativo(doc, () => {
+      doc.rect(0, 0, doc.page.width, 6).fill(COR.primaria);
+      doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.primariaEscura);
+      doc.text(INSTITUICAO, x0(), 28, { width: w * 0.6, characterSpacing: 0.4, lineBreak: false });
+      doc.font(FONTE).fontSize(8).fillColor(COR.suave);
+      doc.text('Sistema de Gestão e Estratégia Pedagógica · SIGEP-IFSC', x0(), 41, { width: w * 0.6, lineBreak: false });
 
-    const data = dataReuniao ? formatarData(dataReuniao) : 'data não registrada';
-    doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.texto);
-    doc.text(`Ata nº ${numero} · Conselho de Classe ${tipo}`.trim(), x0() + w * 0.4, 28, {
-      width: w * 0.6,
-      align: 'right',
-      lineBreak: false
-    });
-    doc.font(FONTE).fontSize(8).fillColor(COR.suave);
-    doc.text(`${conselho.nome} · ${data}`, x0() + w * 0.4, 41, { width: w * 0.6, align: 'right', lineBreak: false });
-    doc.moveTo(x0(), 62).lineTo(direita, 62).lineWidth(0.75).stroke(COR.borda);
+      const data = dataReuniao ? formatarData(dataReuniao) : 'data não registrada';
+      doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.texto);
+      doc.text(`Ata nº ${numero} · Conselho de Classe ${tipo}`.trim(), x0() + w * 0.4, 28, {
+        width: w * 0.6,
+        align: 'right',
+        lineBreak: false
+      });
+      doc.font(FONTE).fontSize(8).fillColor(COR.suave);
+      doc.text(`${conselho.nome} · ${data}`, x0() + w * 0.4, 41, { width: w * 0.6, align: 'right', lineBreak: false });
+      doc.moveTo(x0(), 62).lineTo(direita, 62).lineWidth(0.75).stroke(COR.borda);
 
-    const yRodape = doc.page.height - 40;
-    doc.moveTo(x0(), yRodape - 8).lineTo(direita, yRodape - 8).lineWidth(0.5).stroke(COR.borda);
-    doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
-    doc.text(`Gerada pelo SIGEP-IFSC em ${emissao}${sufixoHash}`, x0(), yRodape, {
-      width: w * 0.78,
-      lineBreak: false
-    });
-    doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.primariaEscura);
-    doc.text(`Página ${i + 1 - range.start} de ${total}`, x0() + w * 0.6, yRodape, {
-      width: w * 0.4,
-      align: 'right',
-      lineBreak: false
-    });
+      const yRodape = doc.page.height - 40;
+      doc.moveTo(x0(), yRodape - 8).lineTo(direita, yRodape - 8).lineWidth(0.5).stroke(COR.borda);
+      doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
+      doc.text(`Gerada pelo SIGEP-IFSC em ${emissao}${sufixoHash}`, x0(), yRodape, {
+        width: w * 0.78,
+        lineBreak: false
+      });
+      doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.primariaEscura);
+      doc.text(`Página ${i + 1 - range.start} de ${total}`, x0() + w * 0.6, yRodape, {
+        width: w * 0.4,
+        align: 'right',
+        lineBreak: false
+      });
+    }, 'Pagination');
 
     doc.page.margins = margens;
   }
@@ -241,11 +249,11 @@ function gerarAtaPdfModerno({
   hashDocumento = null
 }) {
   const tipo = TIPOS[conselho.tipo] ?? '';
-  const doc = new PDFDocument({
+  const doc = novoDocumentoAcessivel({
+    titulo: `Ata do Conselho de Classe ${tipo} - ${conselho.nome}`,
     size: 'A4',
     margins: { top: MARGEM_SUPERIOR, bottom: MARGEM_INFERIOR, left: MARGEM_LATERAL, right: MARGEM_LATERAL },
-    bufferPages: true,
-    info: { Title: `Ata do Conselho de Classe ${tipo} - ${conselho.nome}`, Author: 'SIGEP-IFSC' }
+    bufferPages: true
   });
 
   // Horários reais vêm do log (abertura e encerramento no sistema); sem log, vale o agendamento.

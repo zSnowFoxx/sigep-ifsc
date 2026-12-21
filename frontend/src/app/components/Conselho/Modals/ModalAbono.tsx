@@ -3,6 +3,8 @@ import type { Aluno, Disciplina } from "../../../types/conselho";
 import { TIPOS_ABONO, formatData } from "../../../services/conselhoService";
 import { CustomSelect } from "../../ui/CustomSelect";
 
+
+import { useDialogo } from "../../../hooks/useDialogo";
 interface ModalAbonoProps {
   abonomat: string | null;
   setAbonomat: React.Dispatch<React.SetStateAction<string | null>>;
@@ -28,6 +30,7 @@ export function ModalAbono({
   onConfirmar,
   onRemover,
 }: ModalAbonoProps) {
+  const dialogoRef = useDialogo(() => setAbonomat(null));
   const [horas, setHoras] = useState("");
   const [tipo, setTipo] = useState<string>(TIPOS_ABONO[0]);
   const [salvando, setSalvando] = useState(false);
@@ -80,18 +83,18 @@ export function ModalAbono({
       style={{ background: "rgba(0,0,0,0.4)", backdropFilter: "blur(2px)" }}
       onClick={fechar}
     >
-      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden" ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-abono-titulo" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-border flex items-center justify-between" style={{ background: "var(--primary)" }}>
           <div>
             <p className="text-xs text-white/60">Registro de Abono</p>
-            <h3 className="text-sm font-bold text-white">Abonar Faltas / Inserir Justificativa</h3>
+            <h3 id="modal-abono-titulo" className="text-sm font-bold text-white">Abonar Faltas / Inserir Justificativa</h3>
             <p className="text-xs text-white/60 mt-0.5" style={{ fontFamily: "monospace" }}>
               {alunoNome} · {abonomat}
             </p>
             {disciplina && <p className="text-xs text-white/80 mt-0.5">{disciplina.nome}</p>}
           </div>
-          <button onClick={fechar} className="text-white/60 hover:text-white transition-colors">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <button aria-label="Fechar" onClick={fechar} className="text-white/60 hover:text-white transition-colors">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -105,8 +108,8 @@ export function ModalAbono({
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">Quantidade de horas a abonar</label>
-                  <input
+                  <label htmlFor="modal-abono-quantidade-de-horas-a" className="block text-xs font-semibold text-foreground mb-1.5">Quantidade de horas a abonar</label>
+                  <input id="modal-abono-quantidade-de-horas-a"
                     type="number"
                     min="1"
                     max={disponiveis}
@@ -119,8 +122,8 @@ export function ModalAbono({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">Tipo de justificativa</label>
-                  <CustomSelect
+                  <label htmlFor="modal-abono-tipo-de-justificativa" className="block text-xs font-semibold text-foreground mb-1.5">Tipo de justificativa</label>
+                  <CustomSelect id="modal-abono-tipo-de-justificativa"
                     value={tipo}
                     onChange={setTipo}
                     searchable={false}
@@ -136,8 +139,8 @@ export function ModalAbono({
                   : "Não há faltas não justificadas para abonar nesta disciplina."}
               </p>
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">Observações / Fundamentação</label>
-                <textarea
+                <label htmlFor="modal-abono-observacoes-fundamentacao" className="block text-xs font-semibold text-foreground mb-1.5">Observações / Fundamentação</label>
+                <textarea id="modal-abono-observacoes-fundamentacao"
                   rows={4}
                   value={abonoText}
                   onChange={(e) => setAbonoText(e.target.value)}
@@ -177,7 +180,7 @@ export function ModalAbono({
             </>
           )}
 
-          {erro && <p className="text-xs font-semibold text-red-600">{erro}</p>}
+          {erro && <p role="alert" className="text-xs font-semibold text-red-600">{erro}</p>}
         </div>
 
         <div className="px-5 py-3.5 border-t border-border flex gap-2 justify-end bg-[#f7f8fa]">

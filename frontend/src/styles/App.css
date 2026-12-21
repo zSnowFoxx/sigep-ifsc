@@ -184,3 +184,42 @@
     line-height: 1.5;
   }
 }
+
+/* ── Acessibilidade: foco visível para quem navega pelo teclado (WCAG 2.4.7) ──
+   Fora de @layer para valer mesmo onde o componente usa a classe outline-none.
+   Campos de texto têm o próprio destaque de foco (borda/anel) e ficam de fora. */
+:where(
+    a[href],
+    button,
+    summary,
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="file"],
+    [role="button"],
+    [role="tab"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"],
+    [role="combobox"]:not(input),
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible {
+  outline: 2px solid #15622f;
+  outline-offset: 2px;
+}
+
+/* Campos de texto: contorno sobre a borda. Os embutidos em caixas com destaque próprio
+   (fundo transparente, ex.: busca de turmas) ficam de fora. */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.bg-transparent), textarea, select):focus-visible {
+  outline: 2px solid #15622f;
+  outline-offset: -1px;
+}
+
+/* Caixas visualmente ocultas (sr-only): o destaque vai para o desenho ao lado (peer/focus-within). */
+input.sr-only:focus-visible {
+  outline: none;
+}
+
+/* Elementos que recebem foco só por programa (títulos, painéis de janela) não ganham contorno. */
+[tabindex="-1"]:focus {
+  outline: none;
+}

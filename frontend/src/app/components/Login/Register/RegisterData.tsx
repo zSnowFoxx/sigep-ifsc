@@ -86,6 +86,7 @@ export function RegisterData({
       <button
         type="button"
         onClick={() => setManualMode((v) => !v)}
+        aria-expanded={manualMode}
         className="w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all hover:bg-gray-50 text-sm font-semibold text-gray-700"
         style={{ borderColor: manualMode ? "#15622f" : "#e5e7eb", background: manualMode ? "#f8faf9" : "white" }}
       >
@@ -101,8 +102,8 @@ export function RegisterData({
           <FieldInput label="SIAPE" type="text" value={siape} onChange={setSiape} placeholder="0000000" icon={Hash} />
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cargo / Função</label>
-            <CustomSelect
+            <label htmlFor="register-data-cargo-funcao" className="block text-xs font-semibold text-gray-700 mb-1.5">Cargo / Função</label>
+            <CustomSelect id="register-data-cargo-funcao"
               value={role}
               onChange={(v) => setRole(v as Role)}
               disabled={loadingOptions}

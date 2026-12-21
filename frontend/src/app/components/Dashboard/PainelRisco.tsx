@@ -152,13 +152,13 @@ export default function PainelRisco({
               if (typeof mediaVal === "number") {
                 if (mediaVal < 6) {
                   mediaColorClass = "text-red-600";
-                  mediaIcon = <span className="ml-1.5 text-xs text-red-500" title="Abaixo de 6 (Atenção Crítica)">▼</span>;
+                  mediaIcon = <span className="ml-1.5 text-xs text-red-500" title="Abaixo de 6 (Atenção Crítica)"><span aria-hidden="true">▼</span><span className="sr-only"> (Abaixo de 6 (Atenção Crítica))</span></span>;
                 } else if (mediaVal < 7) {
                   mediaColorClass = "text-amber-500";
-                  mediaIcon = <span className="ml-1.5 text-xs text-amber-500" title="Abaixo ou igual a 7 (Atenção)">▼</span>;
+                  mediaIcon = <span className="ml-1.5 text-xs text-amber-500" title="Abaixo ou igual a 7 (Atenção)"><span aria-hidden="true">▼</span><span className="sr-only"> (Abaixo ou igual a 7 (Atenção))</span></span>;
                 } else if (mediaVal >= 7) {
                   mediaColorClass = "text-green-500";
-                  mediaIcon = <span className="ml-1.5 text-xs text-green-500" title="Acima de 7 (Normal)">▲</span>;
+                  mediaIcon = <span className="ml-1.5 text-xs text-green-500" title="Acima de 7 (Normal)"><span aria-hidden="true">▲</span><span className="sr-only"> (Acima de 7 (Normal))</span></span>;
                 }
               }
 
@@ -170,13 +170,13 @@ export default function PainelRisco({
               if (typeof freqVal === "number") {
                 if (freqVal <= 15) {
                   freqColorClass = "text-green-500";
-                  freqIcon = <span className="ml-1.5 text-xs text-green-500" title="Abaixo de 15%">▼</span>;
+                  freqIcon = <span className="ml-1.5 text-xs text-green-500" title="Abaixo de 15%"><span aria-hidden="true">▼</span><span className="sr-only"> (Abaixo de 15%)</span></span>;
                 } else if (freqVal > 15 && freqVal < 20) {
                   freqColorClass = "text-amber-500";
-                  freqIcon = <span className="ml-1.5 text-xs text-amber-500" title="Acima de 15%">▲</span>;
+                  freqIcon = <span className="ml-1.5 text-xs text-amber-500" title="Acima de 15%"><span aria-hidden="true">▲</span><span className="sr-only"> (Acima de 15%)</span></span>;
                 } else if (freqVal >= 20) {
                   freqColorClass = "text-red-600";
-                  freqIcon = <span className="ml-1.5 text-xs text-red-500" title="Acima de 20%">▲</span>;
+                  freqIcon = <span className="ml-1.5 text-xs text-red-500" title="Acima de 20%"><span aria-hidden="true">▲</span><span className="sr-only"> (Acima de 20%)</span></span>;
                 }
               }
 

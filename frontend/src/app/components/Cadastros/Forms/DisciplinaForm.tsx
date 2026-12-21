@@ -18,8 +18,8 @@ export const DisciplinaForm: React.FC<FormProps> = ({
     <div className="space-y-4">
       <FRow>
         <div>
-          <FLabel>Sigla</FLabel>
-          <FInput
+          <FLabel htmlFor="disciplina-form-sigla">Sigla</FLabel>
+          <FInput id="disciplina-form-sigla"
             value={formData.sigla || ""}
             onChange={(v) => onChange({ ...formData, sigla: v.toUpperCase() })}
             placeholder="ALG"
@@ -27,8 +27,8 @@ export const DisciplinaForm: React.FC<FormProps> = ({
           />
         </div>
         <div>
-          <FLabel>Fase de Oferta</FLabel>
-          <FSelect
+          <FLabel htmlFor="disciplina-form-fase-de-oferta">Fase de Oferta</FLabel>
+          <FSelect id="disciplina-form-fase-de-oferta"
             value={formData.faseOferta || ""}
             onChange={(v) => onChange({ ...formData, faseOferta: v })}
             placeholder="Selecionar fase..."
@@ -38,8 +38,8 @@ export const DisciplinaForm: React.FC<FormProps> = ({
       </FRow>
 
       <div>
-        <FLabel>Código</FLabel>
-        <FInput
+        <FLabel htmlFor="disciplina-form-codigo">Código</FLabel>
+        <FInput id="disciplina-form-codigo"
           value={formData.codigo || ""}
           onChange={(v) => onChange({ ...formData, codigo: v.toUpperCase() })}
           placeholder="Ex: BSI1001"
@@ -48,8 +48,8 @@ export const DisciplinaForm: React.FC<FormProps> = ({
       </div>
 
       <div>
-        <FLabel>Nome da Disciplina</FLabel>
-        <FInput
+        <FLabel htmlFor="disciplina-form-nome-da-disciplina">Nome da Disciplina</FLabel>
+        <FInput id="disciplina-form-nome-da-disciplina"
           value={formData.nome || ""}
           onChange={(v) => onChange({ ...formData, nome: v })}
           placeholder="Ex: Algoritmos e Programação"
@@ -58,16 +58,16 @@ export const DisciplinaForm: React.FC<FormProps> = ({
 
       <FRow>
         <div>
-          <FLabel>Carga Horária</FLabel>
-          <FInput
+          <FLabel htmlFor="disciplina-form-carga-horaria">Carga Horária</FLabel>
+          <FInput id="disciplina-form-carga-horaria"
             value={formData.cargaHoraria || ""}
             onChange={(v) => onChange({ ...formData, cargaHoraria: v })}
             placeholder="Ex: 60h"
           />
         </div>
         <div>
-          <FLabel>Curso Vinculado</FLabel>
-          <FSelect
+          <FLabel htmlFor="disciplina-form-curso-vinculado">Curso Vinculado</FLabel>
+          <FSelect id="disciplina-form-curso-vinculado"
             value={formData.curso || ""}
             onChange={(v) => onChange({ ...formData, curso: v })}
             placeholder="Selecionar curso..."

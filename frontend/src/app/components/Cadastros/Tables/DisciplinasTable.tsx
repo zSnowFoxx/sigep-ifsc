@@ -97,6 +97,7 @@ export const DisciplinasTable: React.FC<Props> = ({
                 <RowActions
                   onEdit={onEdit ? () => onEdit(item) : undefined}
                   onDelete={onDelete ? () => onDelete(item) : undefined}
+                  rotulo={item.nome}
                 />
               </Td>
             </TRow>

@@ -3,6 +3,7 @@ import { BookOpen, Plus, ExternalLink, X, Calendar, User, Link2 } from "lucide-r
 import type { EncItemData, RegistroDocente } from "../../../../types/conselho";
 import { PaginationBar, usePagination } from "../../../ui/Pagination";
 
+import { useDialogo } from "../../../../hooks/useDialogo";
 interface RegistrosListaProps {
   registros: RegistroDocente[];
   encList?: EncItemData[];
@@ -17,6 +18,7 @@ export function RegistrosLista({
   onOpenEncaminhamento,
 }: RegistrosListaProps) {
   const [detalhe, setDetalhe] = useState<RegistroDocente | null>(null);
+  const dialogoRef = useDialogo(() => setDetalhe(null));
   const encVinculado = detalhe?.encId ? encList.find((e) => e.id === detalhe.encId) ?? null : null;
   const pag = usePagination(registros);
 
@@ -120,7 +122,7 @@ export function RegistrosLista({
         >
           <div
             className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-registro-detalhe-titulo" onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-3">
               <div>
@@ -130,9 +132,9 @@ export function RegistrosLista({
                 >
                   {detalhe.categoria}
                 </span>
-                <h3 className="text-base font-bold text-foreground">{detalhe.titulo}</h3>
+                <h3 id="modal-registro-detalhe-titulo" className="text-base font-bold text-foreground">{detalhe.titulo}</h3>
               </div>
-              <button
+              <button aria-label="Fechar"
                 type="button"
                 onClick={() => setDetalhe(null)}
                 className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"

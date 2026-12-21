@@ -52,7 +52,7 @@ function pctPrefixos(itens = [], prefixos = []) {
 }
 
 function rotuloCurto(opcao) {
-  const idx = opcao.indexOf(' - ');
+  const idx = opcao.search(/ [–-] /);
   return idx > 0 ? opcao.slice(0, idx) : opcao;
 }
 

@@ -130,7 +130,7 @@ export default function ImportacaoCard({
       <div className="flex-1 px-5 py-4 space-y-4">
         {/* Passo 1 — Seletor de Modelo */}
         <div>
-          <label className="text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
+          <label htmlFor="importacao-card-1-selecione-o-tipo" className="text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
             <span
               className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white"
               style={{ background: "var(--primary)" }}
@@ -144,7 +144,7 @@ export default function ImportacaoCard({
               size={13}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
             />
-            <CustomSelect
+            <CustomSelect id="importacao-card-1-selecione-o-tipo"
               value={modeloImport}
               onChange={onChangeModelo}
               searchable={false}
@@ -172,7 +172,7 @@ export default function ImportacaoCard({
         </div>
 
         {/* Passo 2 — Label */}
-        <label className="text-xs font-bold text-foreground flex items-center gap-1.5 mb-1.25">
+        <label htmlFor="importacao-card-2-selecione-o-arquivo" className="text-xs font-bold text-foreground flex items-center gap-1.5 mb-1.25">
           <span
             className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white"
             style={{ background: "var(--primary)" }}
@@ -194,7 +194,8 @@ export default function ImportacaoCard({
           }}
           onDrop={onDrop}
           onClick={() => importState === "idle" && fileInputRef.current?.click()}
-          className="rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 py-8 px-4 text-center transition-all cursor-pointer"
+          aria-live="polite"
+          className="rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 py-8 px-4 text-center transition-all cursor-pointer focus-within:ring-2 focus-within:ring-primary/40"
           style={{
             borderColor:
               importState === "dragging"
@@ -214,11 +215,13 @@ export default function ImportacaoCard({
                 : "#f7f8fa",
           }}
         >
-          <input
+          <input id="importacao-card-2-selecione-o-arquivo"
             ref={fileInputRef}
             type="file"
             accept=".xlsx,.xls,.ods,.csv"
-            className="hidden"
+            // Visualmente oculto, mas alcançável pelo teclado (Tab + Espaço abre a escolha do arquivo).
+            className="sr-only"
+            onClick={(e) => e.stopPropagation()}
             onChange={onFileInput}
           />
 

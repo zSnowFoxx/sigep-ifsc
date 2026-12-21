@@ -63,7 +63,7 @@ export default function LoginForm({
   return (
     <form onSubmit={handleSubmit} className="px-10 py-7 space-y-5">
       <div>
-        <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+        <label htmlFor="login-form-e-mail-institucional" className="block text-xs font-semibold text-gray-700 mb-1.5">
           E-mail Institucional
         </label>
         <div className="relative">
@@ -71,8 +71,10 @@ export default function LoginForm({
             size={14}
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
           />
-          <input
+          <input id="login-form-e-mail-institucional"
             type="email"
+            autoComplete="username"
+            aria-required="true"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -90,7 +92,7 @@ export default function LoginForm({
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+        <label htmlFor="login-form-senha" className="block text-xs font-semibold text-gray-700 mb-1.5">
           Senha
         </label>
         <div className="relative">
@@ -98,8 +100,10 @@ export default function LoginForm({
             size={14}
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
           />
-          <input
+          <input id="login-form-senha"
             type={showPw ? "text" : "password"}
+            autoComplete="current-password"
+            aria-required="true"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
@@ -116,7 +120,8 @@ export default function LoginForm({
           <button
             type="button"
             onClick={() => setShowPw((v) => !v)}
-            tabIndex={-1}
+            aria-label="Mostrar senha"
+            aria-pressed={showPw}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
           >
             {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -126,16 +131,23 @@ export default function LoginForm({
 
       <div className="flex items-center justify-between">
         <label className="flex items-center gap-2 cursor-pointer select-none">
+          {/* Caixa nativa (visualmente oculta) para teclado e leitores de tela; o quadrado abaixo é só o desenho. */}
+          <input
+            type="checkbox"
+            className="sr-only peer"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
           <div
-            className="w-4 h-4 rounded border flex items-center justify-center transition-all shrink-0"
+            aria-hidden="true"
+            className="w-4 h-4 rounded border flex items-center justify-center transition-all shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-[#15622f]/40"
             style={{
               borderColor: remember ? "#15622f" : "#d1d5db",
               background: remember ? "#15622f" : "white",
             }}
-            onClick={() => setRemember((v) => !v)}
           >
             {remember && (
-              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
+              <svg aria-hidden="true" width="9" height="9" viewBox="0 0 12 12" fill="none">
                 <polyline
                   points="2 6 5 9 10 3"
                   stroke="white"

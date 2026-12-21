@@ -55,6 +55,59 @@ const x0 = () => MARGEM_LATERAL;
 const largura = (doc) => doc.page.width - 2 * MARGEM_LATERAL;
 const limiteInferior = (doc) => doc.page.height - doc.page.margins.bottom;
 
+// ── Acessibilidade: PDF marcado (tagged) ──
+// Leitores de tela leem a árvore de estrutura: títulos (H1-H3), parágrafos (P), listas (L/LI) e
+// tabelas (Table/TR/TH/TD). Fundos, filetes, cabeçalho e rodapé repetidos são artefatos (ignorados).
+
+// Documento com a árvore de estrutura ligada; devolve o PDFDocument.
+function novoDocumentoAcessivel({ titulo, ...opcoes }) {
+  const doc = new PDFDocument({
+    ...opcoes,
+    tagged: true,
+    lang: 'pt-BR',
+    displayTitle: true,
+    pdfVersion: '1.7',
+    info: { Title: titulo, Author: 'SIGEP-IFSC', ...(opcoes.info ?? {}) }
+  });
+  doc._estrutura = doc.struct('Document');
+  doc.addStructure(doc._estrutura);
+  return doc;
+}
+
+const paiEstrutura = (doc) => doc._paiEstrutura ?? doc._estrutura;
+
+// Conteúdo com significado: o que `desenhar` escrever vira um elemento `tipo` (P, H1, TD...).
+function marcar(doc, tipo, desenhar, opcoes = {}) {
+  const pai = paiEstrutura(doc);
+  if (!pai) return desenhar();
+  const elemento = doc.struct(tipo, opcoes, desenhar);
+  pai.add(elemento);
+  elemento.end();
+}
+
+// Elemento que agrupa outros (Table, TR, L, LI): os marcar() de dentro viram filhos dele.
+function grupo(doc, tipo, montar, opcoes = {}) {
+  const pai = paiEstrutura(doc);
+  if (!pai) return montar();
+  const elemento = doc.struct(tipo, opcoes);
+  pai.add(elemento);
+  doc._paiEstrutura = elemento;
+  try {
+    montar();
+  } finally {
+    doc._paiEstrutura = pai === doc._estrutura ? undefined : pai;
+    elemento.end();
+  }
+}
+
+// Desenho só visual (fundos, filetes, cabeçalho e rodapé repetidos): o leitor de tela ignora.
+function decorativo(doc, desenhar, tipo = null) {
+  if (!doc._estrutura) return desenhar();
+  doc.markContent('Artifact', tipo ? { type: tipo } : null);
+  desenhar();
+  doc.endMarkedContent();
+}
+
 // Quebra de página quando o próximo bloco não cabe; devolve true se quebrou.
 function garantirEspaco(doc, altura) {
   if (doc.y + altura > limiteInferior(doc)) {
@@ -64,9 +117,11 @@ function garantirEspaco(doc, altura) {
   return false;
 }
 
-function texto(doc, conteudo, { fonte = FONTE, tamanho = 10, cor = COR.texto, recuo = 0, ...opcoes } = {}) {
+function texto(doc, conteudo, { fonte = FONTE, tamanho = 10, cor = COR.texto, recuo = 0, estrutura = 'P', ...opcoes } = {}) {
   doc.font(fonte).fontSize(tamanho).fillColor(cor);
-  doc.text(conteudo, x0() + recuo, doc.y, { width: largura(doc) - recuo, lineGap: 2.5, ...opcoes });
+  marcar(doc, estrutura, () =>
+    doc.text(conteudo, x0() + recuo, doc.y, { width: largura(doc) - recuo, lineGap: 2.5, ...opcoes })
+  );
 }
 
 function paragrafo(doc, conteudo, opcoes = {}) {
@@ -99,12 +154,16 @@ function secao(doc, numero, titulo) {
   doc.moveDown(1.1);
   garantirEspaco(doc, 90);
   const y = doc.y;
-  doc.circle(x0() + 11, y + 10, 11).fill(COR.primaria);
-  doc.font(FONTE_NEGRITO).fontSize(10.5).fillColor(COR.branco);
-  doc.text(String(numero), x0(), y + 5, { width: 22, align: 'center', lineBreak: false });
-  doc.font(FONTE_NEGRITO).fontSize(13).fillColor(COR.texto);
-  doc.text(titulo, x0() + 32, y + 3, { width: largura(doc) - 32, lineBreak: false });
-  doc.moveTo(x0(), y + 28).lineTo(x0() + largura(doc), y + 28).lineWidth(0.75).stroke(COR.borda);
+  decorativo(doc, () => doc.circle(x0() + 11, y + 10, 11).fill(COR.primaria));
+  marcar(doc, 'H2', () => {
+    doc.font(FONTE_NEGRITO).fontSize(10.5).fillColor(COR.branco);
+    doc.text(String(numero), x0(), y + 5, { width: 22, align: 'center', lineBreak: false });
+    doc.font(FONTE_NEGRITO).fontSize(13).fillColor(COR.texto);
+    doc.text(titulo, x0() + 32, y + 3, { width: largura(doc) - 32, lineBreak: false });
+  });
+  decorativo(doc, () =>
+    doc.moveTo(x0(), y + 28).lineTo(x0() + largura(doc), y + 28).lineWidth(0.75).stroke(COR.borda)
+  );
   doc.x = x0();
   doc.y = y + 38;
 }
@@ -114,13 +173,15 @@ function subtitulo(doc, conteudo, detalhe = null) {
   doc.moveDown(0.6);
   garantirEspaco(doc, 70);
   const y = doc.y;
-  doc.rect(x0(), y, 3, 16).fill(COR.primaria);
+  decorativo(doc, () => doc.rect(x0(), y, 3, 16).fill(COR.primaria));
   doc.font(FONTE_NEGRITO).fontSize(11.5).fillColor(COR.texto);
-  doc.text(conteudo, x0() + 11, y + 2, { width: largura(doc) - 11, lineBreak: false });
+  const w = doc.widthOfString(conteudo);
+  marcar(doc, 'H3', () =>
+    doc.text(conteudo, x0() + 11, y + 2, { width: largura(doc) - 11, lineBreak: false })
+  );
   if (detalhe) {
-    const w = doc.widthOfString(conteudo);
     doc.font(FONTE).fontSize(9).fillColor(COR.suave);
-    doc.text(detalhe, x0() + 11 + w + 10, y + 4, { lineBreak: false });
+    marcar(doc, 'P', () => doc.text(detalhe, x0() + 11 + w + 10, y + 4, { lineBreak: false }));
   }
   doc.x = x0();
   doc.y = y + 22;
@@ -133,23 +194,31 @@ function aviso(doc, conteudo) {
   const h = doc.heightOfString(conteudo, { width: w - 24 }) + 14;
   garantirEspaco(doc, h + 4);
   const y = doc.y;
-  doc.roundedRect(x0(), y, w, h, 4).fill(COR.zebra);
-  doc.roundedRect(x0(), y, w, h, 4).lineWidth(0.6).stroke(COR.borda);
-  doc.fillColor(COR.suave).text(conteudo, x0() + 12, y + 7, { width: w - 24 });
+  decorativo(doc, () => {
+    doc.roundedRect(x0(), y, w, h, 4).fill(COR.zebra);
+    doc.roundedRect(x0(), y, w, h, 4).lineWidth(0.6).stroke(COR.borda);
+  });
+  doc.font(FONTE_ITALICO).fontSize(9.5).fillColor(COR.suave);
+  marcar(doc, 'P', () => doc.text(conteudo, x0() + 12, y + 7, { width: w - 24 }));
   doc.x = x0();
   doc.y = y + h + 4;
 }
 
 function marcadores(doc, itens) {
-  doc.font(FONTE).fontSize(10);
-  for (const item of itens) {
-    const w = largura(doc) - 14;
-    const h = doc.heightOfString(item, { width: w, lineGap: 2.5 });
-    garantirEspaco(doc, h + 2);
-    const y = doc.y;
-    doc.circle(x0() + 3, y + 5, 2).fill(COR.primaria);
-    doc.fillColor(COR.texto).text(item, x0() + 14, y, { width: w, lineGap: 2.5 });
-  }
+  grupo(doc, 'L', () => {
+    for (const item of itens) {
+      doc.font(FONTE).fontSize(10);
+      const w = largura(doc) - 14;
+      const h = doc.heightOfString(item, { width: w, lineGap: 2.5 });
+      garantirEspaco(doc, h + 2);
+      const y = doc.y;
+      grupo(doc, 'LI', () => {
+        decorativo(doc, () => doc.circle(x0() + 3, y + 5, 2).fill(COR.primaria));
+        doc.font(FONTE).fontSize(10).fillColor(COR.texto);
+        marcar(doc, 'LBody', () => doc.text(item, x0() + 14, y, { width: w, lineGap: 2.5 }));
+      });
+    }
+  });
   doc.x = x0();
 }
 
@@ -172,16 +241,21 @@ function cartoes(doc, itens) {
   const y = doc.y;
   itens.forEach((c, i) => {
     const x = x0() + i * (w + gap);
-    doc.roundedRect(x, y, w, h, 5).fill(COR.primariaClara);
-    doc.rect(x, y + 6, 3, h - 12).fill(COR.primaria);
-    doc.font(FONTE_NEGRITO).fontSize(7).fillColor(COR.primariaEscura);
-    doc.text(c.rotulo.toUpperCase(), x + 12, y + 8, { width: w - 22, characterSpacing: 0.5 });
-    doc.font(c.valor ? FONTE_NEGRITO : FONTE_ITALICO).fontSize(10).fillColor(c.valor ? COR.texto : COR.suave);
-    doc.text(valor(c), x + 12, y + 20 + extraRotulo, { width: w - 22 });
-    if (c.detalhe) {
-      doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
-      doc.text(c.detalhe, x + 12, doc.y + 1, { width: w - 22, lineBreak: false });
-    }
+    decorativo(doc, () => {
+      doc.roundedRect(x, y, w, h, 5).fill(COR.primariaClara);
+      doc.rect(x, y + 6, 3, h - 12).fill(COR.primaria);
+    });
+    // Rótulo e valor num só parágrafo, lidos juntos ("Responsável: Fulano").
+    marcar(doc, 'P', () => {
+      doc.font(FONTE_NEGRITO).fontSize(7).fillColor(COR.primariaEscura);
+      doc.text(`${c.rotulo.toUpperCase()}:`, x + 12, y + 8, { width: w - 22, characterSpacing: 0.5 });
+      doc.font(c.valor ? FONTE_NEGRITO : FONTE_ITALICO).fontSize(10).fillColor(c.valor ? COR.texto : COR.suave);
+      doc.text(valor(c), x + 12, y + 20 + extraRotulo, { width: w - 22 });
+      if (c.detalhe) {
+        doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
+        doc.text(`(${c.detalhe})`, x + 12, doc.y + 1, { width: w - 22, lineBreak: false });
+      }
+    });
   });
   doc.x = x0();
   doc.y = y + h + 10;
@@ -194,20 +268,31 @@ function tabela(doc, colunas, linhas) {
   const larguras = colunas.map((c) => c.peso * total);
   const pad = 6;
 
-  const desenharCabecalho = () => {
+  // Na primeira vez o cabeçalho é a linha de TH da tabela; repetido após quebra, é artefato.
+  const desenharCabecalho = (repetido = false) => {
     const y = doc.y;
-    doc.roundedRect(x0(), y, total, 20, 3).fill(COR.primaria);
-    let x = x0();
-    doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.branco);
-    colunas.forEach((c, i) => {
-      doc.text(c.titulo.toUpperCase(), x + pad, y + 7, {
-        width: larguras[i] - 2 * pad,
-        align: c.alinhar ?? 'left',
-        characterSpacing: 0.4,
-        lineBreak: false
+    const titulos = () => {
+      let x = x0();
+      colunas.forEach((c, i) => {
+        const escrever = () => {
+          doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.branco);
+          doc.text(c.titulo.toUpperCase(), x + pad, y + 7, {
+            width: larguras[i] - 2 * pad,
+            align: c.alinhar ?? 'left',
+            characterSpacing: 0.4,
+            lineBreak: false
+          });
+        };
+        if (repetido) escrever();
+        else marcar(doc, 'TH', escrever, { scope: 'Column' });
+        x += larguras[i];
       });
-      x += larguras[i];
+    };
+    decorativo(doc, () => {
+      doc.roundedRect(x0(), y, total, 20, 3).fill(COR.primaria);
+      if (repetido) titulos();
     });
+    if (!repetido) grupo(doc, 'TR', titulos);
     doc.y = y + 20;
   };
 
@@ -218,28 +303,37 @@ function tabela(doc, colunas, linhas) {
   };
 
   garantirEspaco(doc, 20 + 26);
-  desenharCabecalho();
-  linhas.forEach((linha, indice) => {
-    const h = Math.max(...linha.map(alturaCelula), 12) + 2 * pad;
-    if (garantirEspaco(doc, h)) desenharCabecalho();
-    const y = doc.y;
-    if (indice % 2 === 1) doc.rect(x0(), y, total, h).fill(COR.zebra);
-    let x = x0();
-    linha.forEach((celula, i) => {
-      if (celula && typeof celula === 'object') {
-        selo(doc, celula.selo, celula.cores, x + pad, y + pad - 0.5);
-      } else {
-        doc.font(FONTE).fontSize(9).fillColor(COR.texto);
-        doc.text(String(celula ?? ''), x + pad, y + pad, {
-          width: larguras[i] - 2 * pad,
-          align: colunas[i].alinhar ?? 'left',
-          lineGap: 1.5
+  grupo(doc, 'Table', () => {
+    desenharCabecalho();
+    linhas.forEach((linha, indice) => {
+      const h = Math.max(...linha.map(alturaCelula), 12) + 2 * pad;
+      if (garantirEspaco(doc, h)) desenharCabecalho(true);
+      const y = doc.y;
+      if (indice % 2 === 1) decorativo(doc, () => doc.rect(x0(), y, total, h).fill(COR.zebra));
+      grupo(doc, 'TR', () => {
+        let x = x0();
+        linha.forEach((celula, i) => {
+          const xCelula = x;
+          marcar(doc, 'TD', () => {
+            if (celula && typeof celula === 'object') {
+              selo(doc, celula.selo, celula.cores, xCelula + pad, y + pad - 0.5);
+            } else {
+              doc.font(FONTE).fontSize(9).fillColor(COR.texto);
+              doc.text(String(celula ?? ''), xCelula + pad, y + pad, {
+                width: larguras[i] - 2 * pad,
+                align: colunas[i].alinhar ?? 'left',
+                lineGap: 1.5
+              });
+            }
+          });
+          x += larguras[i];
         });
-      }
-      x += larguras[i];
+      });
+      decorativo(doc, () =>
+        doc.moveTo(x0(), y + h).lineTo(x0() + total, y + h).lineWidth(0.5).stroke(COR.borda)
+      );
+      doc.y = y + h;
     });
-    doc.moveTo(x0(), y + h).lineTo(x0() + total, y + h).lineWidth(0.5).stroke(COR.borda);
-    doc.y = y + h;
   });
   doc.x = x0();
   doc.y += 8;
@@ -252,16 +346,27 @@ const { INSTITUICAO, formatarData, formatarHora } = require('./ataFormatacao');
 
 const SELO_SIGILO = { fundo: '#FEE2E2', texto: '#991B1B' };
 
+// Faixa verde da capa, com círculos translúcidos no canto (relatórios e ata).
+function faixaCapa(doc, y, w, h) {
+  doc.roundedRect(x0(), y, w, h, 8).fill(COR.primaria);
+  doc.save();
+  doc.roundedRect(x0(), y, w, h, 8).clip();
+  doc.circle(x0() + w - 30, y + 10, 70).fillOpacity(0.12).fill(COR.branco);
+  doc.circle(x0() + w - 110, y + h + 20, 50).fillOpacity(0.08).fill(COR.branco);
+  doc.restore();
+  doc.fillOpacity(1);
+}
+
 // Novo relatório com a capa. `filtros`: [[rotulo, valor]] dos filtros aplicados (os vazios somem);
 // null nos relatórios de um registro ou de um aluno, que não têm filtros.
 // `paisagem` para tabelas largas. Depois do conteúdo, chame finalizarRelatorio.
 function novoRelatorio({ titulo, categoria, descricao, filtros = [], sigiloso = null, paisagem = false, emitidoPor }) {
-  const doc = new PDFDocument({
+  const doc = novoDocumentoAcessivel({
+    titulo: `${titulo} - SIGEP-IFSC`,
     size: 'A4',
     layout: paisagem ? 'landscape' : 'portrait',
     margins: { top: MARGEM_SUPERIOR, bottom: MARGEM_INFERIOR, left: MARGEM_LATERAL, right: MARGEM_LATERAL },
-    bufferPages: true,
-    info: { Title: `${titulo} - SIGEP-IFSC`, Author: 'SIGEP-IFSC' }
+    bufferPages: true
   });
   const agora = new Date();
   doc._relatorio = { titulo, categoria, emissao: `${formatarData(agora)} às ${formatarHora(agora)}`, emitidoPor };
@@ -273,25 +378,23 @@ function novoRelatorio({ titulo, categoria, descricao, filtros = [], sigiloso = 
   doc.font(FONTE).fontSize(9.5);
   const alturaDescricao = descricao ? doc.heightOfString(descricao, { width: w - 40 }) : 0;
   const h = descricao ? 57 + alturaDescricao + 31 : 80;
-  doc.roundedRect(x0(), y, w, h, 8).fill(COR.primaria);
-  doc.save();
-  doc.roundedRect(x0(), y, w, h, 8).clip();
-  doc.circle(x0() + w - 30, y + 10, 70).fillOpacity(0.12).fill(COR.branco);
-  doc.circle(x0() + w - 110, y + h + 20, 50).fillOpacity(0.08).fill(COR.branco);
-  doc.restore();
-  doc.fillOpacity(1);
+  decorativo(doc, () => faixaCapa(doc, y, w, h));
   doc.font(FONTE_NEGRITO).fontSize(8).fillColor('#D7F0DB');
-  doc.text(`RELATÓRIO  ·  ${categoria.toUpperCase()}`, x0() + 20, y + 16, { characterSpacing: 0.8, lineBreak: false });
+  marcar(doc, 'P', () =>
+    doc.text(`RELATÓRIO  ·  ${categoria.toUpperCase()}`, x0() + 20, y + 16, { characterSpacing: 0.8, lineBreak: false })
+  );
   doc.font(FONTE_NEGRITO).fontSize(20).fillColor(COR.branco);
-  doc.text(titulo, x0() + 20, y + 30, { width: w - 40, lineBreak: false });
+  marcar(doc, 'H1', () => doc.text(titulo, x0() + 20, y + 30, { width: w - 40, lineBreak: false }));
   doc.font(FONTE).fontSize(9.5).fillColor(COR.branco);
   const linhaEmissao = `Emitido em ${doc._relatorio.emissao}${emitidoPor ? ` por ${emitidoPor}` : ''}`;
   if (descricao) {
-    doc.text(descricao, x0() + 20, y + 57, { width: w - 40 });
+    marcar(doc, 'P', () => doc.text(descricao, x0() + 20, y + 57, { width: w - 40 }));
     doc.font(FONTE).fontSize(8.5).fillColor('#D7F0DB');
-    doc.text(linhaEmissao, x0() + 20, y + 57 + alturaDescricao + 5, { width: w - 40, lineBreak: false });
+    marcar(doc, 'P', () =>
+      doc.text(linhaEmissao, x0() + 20, y + 57 + alturaDescricao + 5, { width: w - 40, lineBreak: false })
+    );
   } else {
-    doc.text(linhaEmissao, x0() + 20, y + 57, { width: w - 40, lineBreak: false });
+    marcar(doc, 'P', () => doc.text(linhaEmissao, x0() + 20, y + 57, { width: w - 40, lineBreak: false }));
   }
   doc.x = x0();
   doc.y = y + h + 12;
@@ -303,6 +406,10 @@ function novoRelatorio({ titulo, categoria, descricao, filtros = [], sigiloso = 
 
 // Filtros aplicados, em selos; sem filtro, o relatório diz que reúne tudo o que o usuário vê.
 function desenharFiltros(doc, filtros, w) {
+  marcar(doc, 'P', () => desenharSelosFiltros(doc, filtros, w));
+}
+
+function desenharSelosFiltros(doc, filtros, w) {
   const aplicados = filtros.filter(([, valor]) => valor !== undefined && valor !== null && String(valor).trim() !== '');
   doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.suave);
   doc.text('FILTROS APLICADOS', x0(), doc.y, { characterSpacing: 0.6, lineBreak: false });
@@ -333,9 +440,12 @@ function avisoSigilo(doc, conteudo, w) {
   doc.font(FONTE_NEGRITO).fontSize(8.5);
   const hAviso = doc.heightOfString(conteudo, { width: w - 28 }) + 14;
   const yAviso = doc.y;
-  doc.roundedRect(x0(), yAviso, w, hAviso, 4).fill(SELO_SIGILO.fundo);
-  doc.rect(x0(), yAviso + 5, 3, hAviso - 10).fill(SELO_SIGILO.texto);
-  doc.fillColor(SELO_SIGILO.texto).text(conteudo, x0() + 14, yAviso + 7, { width: w - 28 });
+  decorativo(doc, () => {
+    doc.roundedRect(x0(), yAviso, w, hAviso, 4).fill(SELO_SIGILO.fundo);
+    doc.rect(x0(), yAviso + 5, 3, hAviso - 10).fill(SELO_SIGILO.texto);
+  });
+  doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(SELO_SIGILO.texto);
+  marcar(doc, 'P', () => doc.text(conteudo, x0() + 14, yAviso + 7, { width: w - 28 }));
   doc.x = x0();
   doc.y = yAviso + hAviso + 8;
 }
@@ -353,30 +463,32 @@ function finalizarRelatorio(doc) {
     const w = largura(doc);
     const direita = x0() + w;
 
-    doc.rect(0, 0, doc.page.width, 6).fill(COR.primaria);
-    doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.primariaEscura);
-    doc.text(INSTITUICAO, x0(), 28, { width: w * 0.6, characterSpacing: 0.4, lineBreak: false });
-    doc.font(FONTE).fontSize(8).fillColor(COR.suave);
-    doc.text('Sistema de Gestão Pedagógica · SIGEP-IFSC', x0(), 41, { width: w * 0.6, lineBreak: false });
-    doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.texto);
-    doc.text(titulo, x0() + w * 0.4, 28, { width: w * 0.6, align: 'right', lineBreak: false });
-    doc.font(FONTE).fontSize(8).fillColor(COR.suave);
-    doc.text(`Relatório · ${categoria}`, x0() + w * 0.4, 41, { width: w * 0.6, align: 'right', lineBreak: false });
-    doc.moveTo(x0(), 62).lineTo(direita, 62).lineWidth(0.75).stroke(COR.borda);
+    decorativo(doc, () => {
+      doc.rect(0, 0, doc.page.width, 6).fill(COR.primaria);
+      doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.primariaEscura);
+      doc.text(INSTITUICAO, x0(), 28, { width: w * 0.6, characterSpacing: 0.4, lineBreak: false });
+      doc.font(FONTE).fontSize(8).fillColor(COR.suave);
+      doc.text('Sistema de Gestão e Estratégia Pedagógica · SIGEP-IFSC', x0(), 41, { width: w * 0.6, lineBreak: false });
+      doc.font(FONTE_NEGRITO).fontSize(8.5).fillColor(COR.texto);
+      doc.text(titulo, x0() + w * 0.4, 28, { width: w * 0.6, align: 'right', lineBreak: false });
+      doc.font(FONTE).fontSize(8).fillColor(COR.suave);
+      doc.text(`Relatório · ${categoria}`, x0() + w * 0.4, 41, { width: w * 0.6, align: 'right', lineBreak: false });
+      doc.moveTo(x0(), 62).lineTo(direita, 62).lineWidth(0.75).stroke(COR.borda);
 
-    const yRodape = doc.page.height - 40;
-    doc.moveTo(x0(), yRodape - 8).lineTo(direita, yRodape - 8).lineWidth(0.5).stroke(COR.borda);
-    doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
-    doc.text(`Gerado pelo SIGEP-IFSC em ${emissao}${emitidoPor ? ` · ${emitidoPor}` : ''}`, x0(), yRodape, {
-      width: w * 0.78,
-      lineBreak: false
-    });
-    doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.primariaEscura);
-    doc.text(`Página ${i + 1 - range.start} de ${total}`, x0() + w * 0.6, yRodape, {
-      width: w * 0.4,
-      align: 'right',
-      lineBreak: false
-    });
+      const yRodape = doc.page.height - 40;
+      doc.moveTo(x0(), yRodape - 8).lineTo(direita, yRodape - 8).lineWidth(0.5).stroke(COR.borda);
+      doc.font(FONTE).fontSize(7.5).fillColor(COR.suave);
+      doc.text(`Gerado pelo SIGEP-IFSC em ${emissao}${emitidoPor ? ` · ${emitidoPor}` : ''}`, x0(), yRodape, {
+        width: w * 0.78,
+        lineBreak: false
+      });
+      doc.font(FONTE_NEGRITO).fontSize(7.5).fillColor(COR.primariaEscura);
+      doc.text(`Página ${i + 1 - range.start} de ${total}`, x0() + w * 0.6, yRodape, {
+        width: w * 0.4,
+        align: 'right',
+        lineBreak: false
+      });
+    }, 'Pagination');
     doc.page.margins = margens;
   }
   return doc;
@@ -413,6 +525,11 @@ module.exports = {
   largura,
   limiteInferior,
   garantirEspaco,
+  novoDocumentoAcessivel,
+  marcar,
+  grupo,
+  decorativo,
+  faixaCapa,
   texto,
   paragrafo,
   ausente,

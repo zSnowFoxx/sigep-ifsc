@@ -30,7 +30,7 @@ export function ListaFiltros({
             size={13}
             className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <input aria-label="Buscar por nome da turma ou conselho"
             type="text"
             placeholder="Buscar por nome da turma ou conselho..."
             value={search}

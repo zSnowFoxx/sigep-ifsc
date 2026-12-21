@@ -27,8 +27,8 @@ export const DiarioForm: React.FC<FormProps> = ({
     <div className="space-y-4">
       <FRow>
         <div>
-          <FLabel>Código do Diário</FLabel>
-          <FInput
+          <FLabel htmlFor="diario-form-codigo-do-diario">Código do Diário</FLabel>
+          <FInput id="diario-form-codigo-do-diario"
             value={formData.codigo || ""}
             onChange={(v) => onChange({ ...formData, codigo: v })}
             placeholder="DIR-2026-99"
@@ -36,8 +36,8 @@ export const DiarioForm: React.FC<FormProps> = ({
           />
         </div>
         <div>
-          <FLabel>Disciplina</FLabel>
-          <FSelect
+          <FLabel htmlFor="diario-form-disciplina">Disciplina</FLabel>
+          <FSelect id="diario-form-disciplina"
             value={formData.disciplina || ""}
             onChange={(v) => onChange({ ...formData, disciplina: v })}
             placeholder="Selecionar disciplina..."
@@ -48,8 +48,8 @@ export const DiarioForm: React.FC<FormProps> = ({
 
       <FRow>
         <div>
-          <FLabel>Turma</FLabel>
-          <FSelect
+          <FLabel htmlFor="diario-form-turma">Turma</FLabel>
+          <FSelect id="diario-form-turma"
             value={formData.turma || ""}
             onChange={(v) => onChange({ ...formData, turma: v })}
             placeholder="Selecionar turma..."
@@ -57,8 +57,8 @@ export const DiarioForm: React.FC<FormProps> = ({
           />
         </div>
         <div>
-          <FLabel>Professor Responsável</FLabel>
-          <FSelect
+          <FLabel htmlFor="diario-form-professor-responsavel">Professor Responsável</FLabel>
+          <FSelect id="diario-form-professor-responsavel"
             value={formData.professor || ""}
             onChange={(v) => onChange({ ...formData, professor: v })}
             placeholder="Selecionar professor..."
@@ -69,16 +69,16 @@ export const DiarioForm: React.FC<FormProps> = ({
 
       <FRow>
         <div>
-          <FLabel>Carga Horária</FLabel>
-          <FInput
+          <FLabel htmlFor="diario-form-carga-horaria">Carga Horária</FLabel>
+          <FInput id="diario-form-carga-horaria"
             value={formData.cargaHoraria || ""}
             onChange={(v) => onChange({ ...formData, cargaHoraria: v })}
             placeholder="Ex: 60h"
           />
         </div>
         <div>
-          <FLabel>Aulas Previstas</FLabel>
-          <FNumber
+          <FLabel htmlFor="diario-form-aulas-previstas">Aulas Previstas</FLabel>
+          <FNumber id="diario-form-aulas-previstas"
             value={
               formData.aulasPrevistas !== undefined
                 ? String(formData.aulasPrevistas)

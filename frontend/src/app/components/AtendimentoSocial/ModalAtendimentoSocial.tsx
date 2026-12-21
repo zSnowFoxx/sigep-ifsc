@@ -12,6 +12,11 @@ import {
   type Modalidade,
 } from "../../services/atendimentoSocialService";
 
+
+import { useDialogo } from "../../hooks/useDialogo";
+import { useCombobox } from "../../hooks/useCombobox";
+
+import { navegarRadios } from "../../utils/teclado";
 interface ModalAtendimentoSocialProps {
   alunos: AlunoSocial[];
   // Presente na edição.
@@ -27,11 +32,27 @@ interface ModalAtendimentoSocialProps {
 const campo =
   "w-full px-3 py-2.5 text-sm rounded-xl border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all";
 
-function Rotulo({ children, obrigatorio }: { children: ReactNode; obrigatorio?: boolean }) {
+function Rotulo({
+  children,
+  obrigatorio,
+  htmlFor,
+  id,
+}: {
+  children: ReactNode;
+  obrigatorio?: boolean;
+  htmlFor?: string;
+  id?: string;
+}) {
   return (
-    <label className="block text-xs font-semibold text-foreground mb-1.5">
+    <label htmlFor={htmlFor} id={id} className="block text-xs font-semibold text-foreground mb-1.5">
       {children}
-      {obrigatorio && <span className="text-red-500"> *</span>}
+      {obrigatorio && (
+        <span className="text-red-500">
+          {" "}
+          <span aria-hidden="true">*</span>
+          <span className="sr-only">(obrigatório)</span>
+        </span>
+      )}
     </label>
   );
 }
@@ -55,6 +76,7 @@ export default function ModalAtendimentoSocial({
   onClose,
   onSalvar,
 }: ModalAtendimentoSocialProps) {
+  const dialogoRef = useDialogo(onClose);
   const alunoDoAtendimento = atendimento ? alunos.find((a) => a.id === atendimento.aluno_id) ?? null : null;
   const [aluno, setAluno] = useState<AlunoSocial | null>(alunoDoAtendimento ?? alunoInicial ?? null);
   const [busca, setBusca] = useState("");
@@ -73,6 +95,18 @@ export default function ModalAtendimentoSocial({
       .filter((a) => a.nome.toLowerCase().includes(termo) || a.matricula.toLowerCase().includes(termo))
       .slice(0, 30);
   }, [alunos, busca]);
+
+  const escolherAluno = (s: AlunoSocial) => {
+    setAluno(s);
+    setBusca("");
+    setSugestoesAbertas(false);
+  };
+  const cbAluno = useCombobox().configurar({
+    itens: sugestoes,
+    aberto: sugestoesAbertas && !aluno,
+    setAberto: setSugestoesAbertas,
+    escolher: escolherAluno,
+  });
 
   // Curso, semestre e matrícula vêm do cadastro do aluno; na edição, o que foi gravado no atendimento.
   const cursoDoAluno = aluno
@@ -106,7 +140,7 @@ export default function ModalAtendimentoSocial({
         aria-labelledby="titulo-atendimento-social"
         className="relative z-10 w-full flex flex-col bg-card rounded-2xl shadow-2xl"
         style={{ maxWidth: "680px", maxHeight: "92vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} onClick={(e) => e.stopPropagation()}
       >
         <div
           className="px-6 py-4 rounded-t-2xl flex items-center justify-between shrink-0"
@@ -138,10 +172,10 @@ export default function ModalAtendimentoSocial({
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 min-h-0">
           {/* 1. Data */}
           <div className="max-w-56">
-            <Rotulo obrigatorio>Data do atendimento</Rotulo>
+            <Rotulo htmlFor="modal-atendimento-social-data-do-atendimento" obrigatorio>Data do atendimento</Rotulo>
             <div className="relative">
               <Calendar size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <input id="modal-atendimento-social-data-do-atendimento"
                 type="date"
                 value={data}
                 max={hojeIso()}
@@ -153,10 +187,11 @@ export default function ModalAtendimentoSocial({
 
           {/* 2. Nome do aluno */}
           <div>
-            <Rotulo obrigatorio>Nome do aluno</Rotulo>
+            <Rotulo htmlFor="modal-atendimento-social-nome-do-aluno" obrigatorio>Nome do aluno</Rotulo>
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <input id="modal-atendimento-social-nome-do-aluno"
+                {...cbAluno.inputProps}
                 type="text"
                 placeholder="Digite o nome ou a matrícula do aluno..."
                 value={aluno ? aluno.nome : busca}
@@ -183,28 +218,32 @@ export default function ModalAtendimentoSocial({
                 </button>
               )}
               {sugestoesAbertas && !aluno && (
-                <div className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-20 max-h-60 overflow-y-auto shadow-lg">
+                <div
+                  {...(sugestoes.length > 0 ? cbAluno.listaProps : {})}
+                  className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-20 max-h-60 overflow-y-auto shadow-lg"
+                >
                   {sugestoes.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">Nenhum aluno encontrado.</p>
+                    <p role="status" className="px-3 py-2 text-xs text-muted-foreground">Nenhum aluno encontrado.</p>
                   ) : (
-                    sugestoes.map((s) => (
+                    sugestoes.map((s, i) => (
                       <button
                         key={s.id}
                         type="button"
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f0fdf4] transition-colors"
+                        {...cbAluno.opcaoProps(i)}
+                        className={`w-full text-left px-3 py-2 rounded-lg hover:bg-[#f0fdf4] transition-colors ${
+                          cbAluno.ativo === i ? "bg-[#f0fdf4]" : ""
+                        }`}
                         onMouseDown={(e) => {
                           e.preventDefault();
-                          setAluno(s);
-                          setBusca("");
-                          setSugestoesAbertas(false);
+                          escolherAluno(s);
                         }}
                       >
-                        <p className="text-sm font-medium text-foreground">{s.nome}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <span className="block text-sm font-medium text-foreground">{s.nome}</span>
+                        <span className="block text-xs text-muted-foreground">
                           {s.matricula} · {cursoSemestre(s)}
                           {s.total_atendimentos > 0 &&
                             ` · ${s.total_atendimentos} atendimento${s.total_atendimentos > 1 ? "s" : ""}`}
-                        </p>
+                        </span>
                       </button>
                     ))
                   )}
@@ -216,12 +255,12 @@ export default function ModalAtendimentoSocial({
           {/* 3 e 4. Curso e semestre, matrícula (do cadastro do aluno) */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-3">
             <div>
-              <Rotulo>Curso e semestre</Rotulo>
-              <input readOnly value={cursoDoAluno} placeholder="Preenchido ao escolher o aluno" className={`${campo} text-muted-foreground`} />
+              <Rotulo htmlFor="modal-atendimento-social-curso-e-semestre">Curso e semestre</Rotulo>
+              <input id="modal-atendimento-social-curso-e-semestre" readOnly value={cursoDoAluno} placeholder="Preenchido ao escolher o aluno" className={`${campo} text-muted-foreground`} />
             </div>
             <div>
-              <Rotulo>Matrícula</Rotulo>
-              <input readOnly value={aluno?.matricula ?? ""} placeholder="—" className={`${campo} text-muted-foreground font-mono`} />
+              <Rotulo htmlFor="modal-atendimento-social-matricula">Matrícula</Rotulo>
+              <input id="modal-atendimento-social-matricula" readOnly value={aluno?.matricula ?? ""} placeholder="—" className={`${campo} text-muted-foreground font-mono`} />
             </div>
           </div>
           {aluno && !atendimento && aluno.total_atendimentos > 0 && (
@@ -235,7 +274,7 @@ export default function ModalAtendimentoSocial({
           {/* 5. Modalidade */}
           <div>
             <Rotulo obrigatorio>Modalidade do atendimento</Rotulo>
-            <div role="radiogroup" aria-label="Modalidade do atendimento" className="grid grid-cols-3 gap-2">
+            <div role="radiogroup" onKeyDown={navegarRadios} aria-label="Modalidade do atendimento" className="grid grid-cols-3 gap-2">
               {MODALIDADES.map((m) => {
                 const ativo = modalidade === m.value;
                 return (
@@ -262,7 +301,7 @@ export default function ModalAtendimentoSocial({
           {/* 6. Motivo principal */}
           <div>
             <Rotulo obrigatorio>Motivo principal do atendimento</Rotulo>
-            <div role="radiogroup" aria-label="Motivo principal do atendimento" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div role="radiogroup" onKeyDown={navegarRadios} aria-label="Motivo principal do atendimento" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {MOTIVOS_SOCIAIS.map((m) => {
                 const ativo = motivo === m;
                 return (
@@ -288,6 +327,7 @@ export default function ModalAtendimentoSocial({
             </div>
             {motivo === "Outros" && (
               <input
+                aria-label="Qual o outro motivo? (obrigatório)"
                 type="text"
                 maxLength={255}
                 value={motivoOutro}
@@ -301,7 +341,7 @@ export default function ModalAtendimentoSocial({
 
           {/* 7. Descrição */}
           <div>
-            <Rotulo obrigatorio>Descrição da demanda</Rotulo>
+            <Rotulo htmlFor="modal-atendimento-social-descricao-da-demanda" obrigatorio>Descrição da demanda</Rotulo>
             <div className="rounded-xl border border-border overflow-hidden">
               <div className="px-3 py-1.5 bg-amber-50 border-b border-amber-200 flex items-center gap-1.5">
                 <Lock size={10} className="text-amber-600" />
@@ -309,7 +349,7 @@ export default function ModalAtendimentoSocial({
                   Sigiloso — visível só para a assistente social (o conselho vê apenas data, modalidade e motivo)
                 </span>
               </div>
-              <textarea
+              <textarea id="modal-atendimento-social-descricao-da-demanda"
                 rows={5}
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
@@ -321,8 +361,8 @@ export default function ModalAtendimentoSocial({
 
           {/* 8. Dúvidas */}
           <div>
-            <Rotulo>Dúvidas</Rotulo>
-            <textarea
+            <Rotulo htmlFor="modal-atendimento-social-duvidas">Dúvidas</Rotulo>
+            <textarea id="modal-atendimento-social-duvidas"
               rows={3}
               value={duvidas}
               onChange={(e) => setDuvidas(e.target.value)}
@@ -331,7 +371,7 @@ export default function ModalAtendimentoSocial({
             />
           </div>
 
-          {erro && <p className="text-xs font-semibold text-red-600">{erro}</p>}
+          {erro && <p role="alert" className="text-xs font-semibold text-red-600">{erro}</p>}
           {!completo && (
             <p className="text-xs text-muted-foreground flex items-center gap-1">
               <span className="text-red-500">*</span> Campos obrigatórios

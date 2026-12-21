@@ -35,10 +35,10 @@ export function RegisterEmail({
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-gray-700 mb-1.5">E-mail Institucional do SIGAA</label>
+        <label htmlFor="register-email-e-mail-institucional-do" className="block text-xs font-semibold text-gray-700 mb-1.5">E-mail Institucional do SIGAA</label>
         <div className="relative">
           <Mail size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
+          <input id="register-email-e-mail-institucional-do"
             type="email"
             value={regEmail}
             onChange={(e) => {
@@ -60,7 +60,7 @@ export function RegisterEmail({
         {emailError && (
           <div className="flex items-center gap-1.5 mt-2">
             <AlertTriangle size={12} className="text-red-500 shrink-0" />
-            <p className="text-xs text-red-600">{emailError}</p>
+            <p role="alert" className="text-xs text-red-600">{emailError}</p>
           </div>
         )}
       </div>
@@ -76,10 +76,10 @@ export function RegisterEmail({
             <span>Código enviado para <strong>{regEmail}</strong></span>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-3 text-center">Código de verificação (6 dígitos)</label>
-            <OtpBoxes value={otpValue} onChange={(v) => { setOtpValue(v); setOtpError(""); }} />
+            <label id="register-email-codigo-de-verificacao-6-rotulo" className="block text-xs font-semibold text-gray-700 mb-3 text-center">Código de verificação (6 dígitos)</label>
+            <OtpBoxes rotuloId="register-email-codigo-de-verificacao-6-rotulo" value={otpValue} onChange={(v) => { setOtpValue(v); setOtpError(""); }} />
             {otpError && (
-              <p className="text-xs text-red-600 text-center mt-2 flex items-center justify-center gap-1">
+              <p role="alert" className="text-xs text-red-600 text-center mt-2 flex items-center justify-center gap-1">
                 <AlertTriangle size={11} /> {otpError}
               </p>
             )}

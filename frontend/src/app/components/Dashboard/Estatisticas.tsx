@@ -57,7 +57,7 @@ export default function Estatisticas({ filtros }: EstatisticasProps) {
   }, [chave]);
 
   if (erro) {
-    return <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{erro}</p>;
+    return <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{erro}</p>;
   }
   if (!dados) {
     return (

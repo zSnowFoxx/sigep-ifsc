@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { X, Trash2, AlertTriangle } from "lucide-react";
 
+import { useDialogo } from "../../hooks/useDialogo";
 export interface ModalProps {
   title: string;
   subtitle?: string;
@@ -34,6 +35,7 @@ export const Modal: React.FC<ModalProps> = ({
   onCancelDelete,
   isOpen = true,
 }) => {
+  const dialogoRef = useDialogo(onClose);
   const [internalDeleteConfirm, setInternalDeleteConfirm] = useState(false);
 
   if (!isOpen) return null;
@@ -74,7 +76,7 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         className="relative z-10 w-full max-w-xl bg-white rounded-2xl shadow-2xl flex flex-col"
         style={{ maxHeight: "88vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-cadastro-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
@@ -90,14 +92,14 @@ export const Modal: React.FC<ModalProps> = ({
             >
               {mode === "create" ? "Novo registro" : "Editar registro"}
             </p>
-            <h2 className="text-sm font-bold text-white mt-0.5">{title}</h2>
+            <h2 id="modal-cadastro-titulo" className="text-sm font-bold text-white mt-0.5">{title}</h2>
             {subtitle && (
               <p className="text-xs text-white/70 mt-0.5 font-normal">
                 {subtitle}
               </p>
             )}
           </div>
-          <button
+          <button aria-label="Fechar"
             type="button"
             onClick={onClose}
             className="w-7 h-7 flex items-center justify-center rounded-lg transition-all hover:bg-white/10 text-white/60 hover:text-white"

@@ -75,7 +75,7 @@ export function DemandasPautas({
           </div>
           {isInter || editFields.has("representantes") ? (
             <>
-              <input
+              <input aria-label="Representante(s) da turma"
                 type="text"
                 list={`alunos-list-${activeTurmaIdx}`}
                 value={form.representantes}
@@ -120,7 +120,7 @@ export function DemandasPautas({
           </div>
           {isInter || editFields.has("sintese") ? (
             <>
-              <textarea
+              <textarea aria-label="Percepção coletiva dos professores sobre a turma"
                 rows={7}
                 value={form.sintese}
                 onChange={(e) => updateForm({ sintese: e.target.value })}
@@ -174,7 +174,7 @@ export function DemandasPautas({
                 ))}
               </div>
               <div className="flex gap-2">
-                <input
+                <input aria-label="Adicionar ponto personalizado"
                   type="text"
                   value={newPontoText}
                   onChange={(e) => setNewPontoText(e.target.value)}
@@ -267,7 +267,7 @@ export function DemandasPautas({
                 ))}
               </div>
               <div className="flex gap-2">
-                <input
+                <input aria-label="Adicionar dificuldade personalizada"
                   type="text"
                   value={newDificText}
                   onChange={(e) => setNewDificText(e.target.value)}
@@ -393,7 +393,7 @@ export function DemandasPautas({
                                 + Encaminhamento
                               </button>
                             )}
-                            <button
+                            <button aria-label="Remover demanda"
                               type="button"
                               onClick={() => removeDemanda(d.id)}
                               className="p-1.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-all"
@@ -440,7 +440,7 @@ export function DemandasPautas({
             )}
           </div>
           {isInter || editFields.has("registros") ? (
-            <textarea
+            <textarea aria-label="Observações adicionais"
               rows={5}
               value={form.registros}
               onChange={(e) => updateForm({ registros: e.target.value })}

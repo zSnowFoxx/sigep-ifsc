@@ -1,6 +1,7 @@
 import { X, Plus } from "lucide-react";
 import type { VizAlunoDetail } from "../../../types/conselho";
 
+import { useDialogo } from "../../../hooks/useDialogo";
 interface ModalVizualizacaoProps {
   aluno: VizAlunoDetail;
   onClose: () => void;
@@ -18,6 +19,7 @@ export default function ModalVizualizacao({
   computeInfreq,
   onAddRegistro,
 }: ModalVizualizacaoProps) {
+  const dialogoRef = useDialogo(onClose);
   const discs = getDisciplinas(aluno.matricula, aluno.turma);
   const media = computeMedia(discs);
   const infreq = computeInfreq(discs);
@@ -34,7 +36,7 @@ export default function ModalVizualizacao({
     >
       <div
         className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-visualizacao-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between px-6 py-4 border-b border-border shrink-0">
@@ -51,7 +53,7 @@ export default function ModalVizualizacao({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base font-bold text-foreground">{aluno.nome}</h2>
+                <h2 id="modal-visualizacao-titulo" className="text-base font-bold text-foreground">{aluno.nome}</h2>
                 {aluno.risco && (
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
                     Risco acadêmico
@@ -68,7 +70,7 @@ export default function ModalVizualizacao({
               </p>
             </div>
           </div>
-          <button
+          <button aria-label="Fechar"
             onClick={onClose}
             className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all shrink-0"
           >

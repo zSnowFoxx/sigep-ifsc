@@ -324,7 +324,7 @@ function montarEmailConvocacao({
           <tr>
             <td style="padding:26px 32px 26px">
               <div style="border-top:1px solid ${COR.borda};padding-top:16px;font-size:11px;line-height:1.6;color:${COR.suave}">
-                Mensagem automática do SIGEP-IFSC: Sistema de Gestão Pedagógica. Não responda a este e-mail.<br />
+                Mensagem automática do SIGEP-IFSC: Sistema de Gestão e Estratégia Pedagógica. Não responda a este e-mail.<br />
                 Você recebeu esta mensagem porque foi convocado(a) para este conselho de classe.
               </div>
             </td>

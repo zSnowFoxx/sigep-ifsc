@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { LucideIcon } from "lucide-react";
 
 interface FieldInputProps {
@@ -21,12 +22,15 @@ export function FieldInput({
   suffix,
   error
 }: FieldInputProps) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-xs font-semibold text-gray-700 mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs font-semibold text-gray-700 mb-1">{label}</label>
       <div className="relative">
         {Icon && <Icon size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />}
         <input
+          id={id}
+          aria-invalid={error ? true : undefined}
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}

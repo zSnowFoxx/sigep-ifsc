@@ -115,11 +115,15 @@ interface RowActionsProps {
   // Sem onEdit (usuário sem permissão de edição), a linha fica sem ações.
   onEdit?: () => void;
   onDelete?: () => void;
+  // Nome da linha, para o leitor de tela anunciar "Editar <nome>".
+  rotulo?: string;
 }
 
-export const RowActions: React.FC<RowActionsProps> = ({ onEdit }) => onEdit ? (
+export const RowActions: React.FC<RowActionsProps> = ({ onEdit, rotulo }) => onEdit ? (
   <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
     <button
+      type="button"
+      aria-label={rotulo ? `Editar ${rotulo}` : "Editar"}
       onClick={onEdit}
       className="p-1.5 text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-md transition-colors"
       title="Editar"

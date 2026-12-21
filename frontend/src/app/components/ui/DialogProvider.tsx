@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { useDialogo } from "../../hooks/useDialogo";
 
 export type DialogVariant = "info" | "success" | "warning" | "error" | "danger";
 
@@ -27,7 +28,11 @@ interface ActiveDialog {
   confirmLabel: string;
   cancelLabel: string;
   resolve: (value: boolean) => void;
+  // Atribuído pelo provider: cada caixa da fila monta um painel novo (foco e Esc corretos).
+  id?: number;
 }
+
+let sequencia = 0;
 
 type EnqueueFn = (dialog: ActiveDialog) => void;
 
@@ -137,7 +142,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const current = queue[0] ?? null;
 
   useEffect(() => {
-    enqueueDialog = (dialog) => setQueue((prev) => [...prev, dialog]);
+    enqueueDialog = (dialog) => setQueue((prev) => [...prev, { ...dialog, id: ++sequencia }]);
     return () => {
       enqueueDialog = null;
     };
@@ -151,19 +156,8 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  useEffect(() => {
-    if (!current) return;
-    requestAnimationFrame(() => confirmBtnRef.current?.focus());
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeCurrent(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [current]);
+  // Foco no botão principal, Tab preso na caixa e Esc fechando só a janela do topo.
+  const dialogoRef = useDialogo(() => closeCurrent(false));
 
   const cfg = current ? VARIANT_CONFIG[current.variant] : null;
   const Icon = cfg?.icon ?? Info;
@@ -175,13 +169,16 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
         cfg &&
         createPortal(
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sigep-dialog-title"
             className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
             onClick={() => closeCurrent(false)}
           >
             <div
+              key={current.id}
+              ref={dialogoRef}
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="sigep-dialog-title"
+              aria-describedby="sigep-dialog-message"
               className="relative w-full max-w-md bg-card rounded-2xl border border-border shadow-2xl overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
@@ -201,7 +198,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                     >
                       {current.title}
                     </h2>
-                    <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed whitespace-pre-line">
+                    <p id="sigep-dialog-message" className="text-sm text-muted-foreground mt-1.5 leading-relaxed whitespace-pre-line">
                       {current.message}
                     </p>
                   </div>
@@ -228,6 +225,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                 )}
                 <button
                   ref={confirmBtnRef}
+                  data-autofocus
                   type="button"
                   onClick={() => closeCurrent(true)}
                   className="px-5 py-2 text-sm font-bold rounded-xl text-white transition-all hover:opacity-90 active:scale-[0.98]"

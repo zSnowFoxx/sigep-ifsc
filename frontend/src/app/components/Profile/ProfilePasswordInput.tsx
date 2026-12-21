@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Lock, Eye, EyeOff, AlertTriangle } from "lucide-react";
 
 interface PwInputProps {
@@ -17,9 +18,10 @@ export function PwInput({
   onToggleShow,
   error,
 }: PwInputProps) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
+      <label htmlFor={id} className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
         {label}
       </label>
       <div className="relative">
@@ -28,6 +30,9 @@ export function PwInput({
           className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
         />
         <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-erro` : undefined}
           type={show ? "text" : "password"}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -51,14 +56,15 @@ export function PwInput({
         <button
           type="button"
           onClick={onToggleShow}
-          tabIndex={-1}
+          aria-label={`Mostrar ${label.toLowerCase()}`}
+          aria-pressed={show}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
         >
           {show ? <EyeOff size={14} /> : <Eye size={14} />}
         </button>
       </div>
       {error && (
-        <p className="flex items-center gap-1.5 text-xs text-red-600 mt-1.5">
+        <p id={`${id}-erro`} className="flex items-center gap-1.5 text-xs text-red-600 mt-1.5">
           <AlertTriangle size={11} className="shrink-0" />
           {error}
         </p>

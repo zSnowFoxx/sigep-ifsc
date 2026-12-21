@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { CustomSelect } from "../ui/CustomSelect";
 
 interface FilterSelectProps {
@@ -14,13 +15,15 @@ export default function FilterSelect({
   onChange,
 }: FilterSelectProps) {
   const placeholder = `Todos os ${label.split(" ")[0].toLowerCase()}s`;
+  const id = useId();
 
   return (
     <div className="relative">
-      <label className="block text-xs font-medium text-muted-foreground mb-1">
+      <label htmlFor={id} className="block text-xs font-medium text-muted-foreground mb-1">
         {label}
       </label>
       <CustomSelect
+        id={id}
         value={value}
         onChange={onChange}
         placeholder={placeholder}

@@ -97,6 +97,7 @@ export const DiariosTable: React.FC<Props> = ({ data, onEdit, onDelete }) => {
                 <RowActions
                   onEdit={onEdit ? () => onEdit(item) : undefined}
                   onDelete={onDelete ? () => onDelete(item) : undefined}
+                  rotulo={`diário ${item.codigo}`}
                 />
               </Td>
             </TRow>

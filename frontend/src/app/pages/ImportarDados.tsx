@@ -6,10 +6,12 @@ import ImportacaoCard from "../components/ImportarDados/ImportacaoCard";
 import { useImportacaoPlanilha } from "../hooks/useImportacaoPlanilha";
 import type { ImportarDadosProps } from "../types/importarDados";
 
+import { useDialogo } from "../hooks/useDialogo";
 export default function ImportarDados({
   onClose,
   onDadosAtualizados,
 }: ImportarDadosProps) {
+  const dialogoRef = useDialogo(onClose);
   const {
     etapa,
     relatorio,
@@ -44,7 +46,7 @@ export default function ImportarDados({
       <div
         className="bg-card rounded-2xl shadow-2xl w-full flex flex-col overflow-hidden"
         style={{ maxWidth: "780px", maxHeight: "90vh", margin: "16px" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-importar-titulo" onClick={(e) => e.stopPropagation()}
       >
         <DadosHeader onClose={onClose} />
 

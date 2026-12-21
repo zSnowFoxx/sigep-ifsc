@@ -677,6 +677,12 @@ const paths = {
     get: op({ tag: 'Conselhos · atendimento social', permissao: '`conselhos.ver`', resumo: 'Resumo do Atendimento Social dos alunos do conselho', descricao: `${VINCULO} Por aluno: total, datas, modalidade e motivo. A descrição da demanda e as dúvidas ficam só com a assistente social.`, params: [conselhoId], respostas: { 200: respostaDados('Resumo por aluno', { type: 'array', items: { type: 'object', properties: { alunoId: { type: 'integer' }, total: { type: 'integer' }, atendimentos: { type: 'array', items: { type: 'object', properties: { data: { type: 'string', format: 'date' }, modalidade: { type: 'string' }, motivo: { type: 'string' } } } } } } }) } })
   },
 
+  // Acessibilidade
+  '/api/acessibilidade/voz': {
+    get: op({ tag: 'Acessibilidade', resumo: 'Informa se a voz neural está configurada', respostas: { 200: respostaDados('Disponibilidade', { type: 'object', properties: { vozNeural: { type: 'boolean' } } }) } }),
+    post: op({ tag: 'Acessibilidade', resumo: 'Converte texto em fala (leitor de tela)', descricao: 'Voz neural da ElevenLabs em português; devolve MP3. Até 1.500 caracteres por pedido e 40 pedidos por minuto por usuário (trechos repetidos vêm do cache). Sem a chave configurada, responde 503 e o frontend usa a voz do navegador.', body: { type: 'object', required: ['texto'], properties: { texto: texto('Texto a ser lido', { maxLength: 1500 }) } }, respostas: { 200: { description: 'Áudio MP3', content: { 'audio/mpeg': { schema: { type: 'string', format: 'binary' } } } }, 429: erro('Muitas leituras em pouco tempo'), 502: erro('Serviço de voz indisponível'), 503: erro('Voz neural não configurada') } })
+  },
+
   // Relatórios em PDF
   '/api/relatorios/dashboard': {
     get: op({ tag: 'Relatórios', permissao: '`dashboard.ver` ou `conselhos.ver`', resumo: 'Relatório do painel de risco', descricao: `Indicadores, distribuição de risco, turmas, disciplinas e alunos em atenção. ${RELATORIO}`, params: ['periodo', 'curso', 'fase', 'turma', 'disciplina'].map((f) => queryParam(f, `Filtro: ${f}`)), respostas: { 200: respostaPdf('Relatório em PDF') } })

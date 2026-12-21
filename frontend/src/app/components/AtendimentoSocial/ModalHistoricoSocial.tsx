@@ -9,6 +9,7 @@ import {
   type AtendimentoSocial,
 } from "../../services/atendimentoSocialService";
 
+import { useDialogo } from "../../hooks/useDialogo";
 interface ModalHistoricoSocialProps {
   aluno: AlunoSocial | { id: number; nome: string; matricula: string };
   // Todos os atendimentos do aluno, do mais recente ao mais antigo.
@@ -31,6 +32,7 @@ export default function ModalHistoricoSocial({
   onEditar,
   onExcluir,
 }: ModalHistoricoSocialProps) {
+  const dialogoRef = useDialogo(onClose);
   const curso = atendimentos[0] ? cursoSemestre(atendimentos[0]) : "curso_nome" in aluno ? cursoSemestre(aluno) : "";
 
   return (
@@ -42,7 +44,7 @@ export default function ModalHistoricoSocial({
         aria-labelledby="titulo-historico-social"
         className="relative z-10 w-full flex flex-col bg-card rounded-2xl shadow-2xl"
         style={{ maxWidth: "720px", maxHeight: "92vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} onClick={(e) => e.stopPropagation()}
       >
         <div
           className="px-6 py-4 rounded-t-2xl flex items-center justify-between gap-3 shrink-0"

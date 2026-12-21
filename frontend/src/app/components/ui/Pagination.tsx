@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from "../../utils/paginacao";
 
@@ -80,6 +80,7 @@ export function PaginationBar({
   onPageSizeChange,
   itemLabel = "registros",
 }: PaginationBarProps) {
+  const idPaginacao = useId();
   if (totalItems === 0) return null;
 
   const pageNumbers = buildPageNumbers(page, totalPages);
@@ -96,13 +97,14 @@ export function PaginationBar({
         </span>
 
         <div className="flex items-center gap-1.5">
-          <span>Por página:</span>
-          <div className="inline-flex rounded-lg border border-border bg-card overflow-hidden">
+          <span id={`${idPaginacao}-por-pagina`}>Por página:</span>
+          <div className="inline-flex rounded-lg border border-border bg-card overflow-hidden" role="group" aria-labelledby={`${idPaginacao}-por-pagina`}>
             {PAGE_SIZE_OPTIONS.map((opt) => (
               <button
                 key={opt}
                 type="button"
                 onClick={() => onPageSizeChange(opt)}
+                aria-pressed={pageSize === opt}
                 className={`px-2 py-1 text-[11px] font-semibold transition-colors ${
                   pageSize === opt
                     ? "bg-[#15622f] text-white"
@@ -117,11 +119,12 @@ export function PaginationBar({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center gap-1">
+        <nav className="flex items-center gap-1" aria-label="Paginação">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
+            aria-label="Página anterior"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-card text-foreground font-semibold hover:bg-muted transition-colors disabled:opacity-40"
           >
             <ChevronLeft size={11} />
@@ -130,7 +133,7 @@ export function PaginationBar({
 
           {pageNumbers.map((p, idx) =>
             p === "..." ? (
-              <span key={`e-${idx}`} className="px-1.5 text-muted-foreground">
+              <span key={`e-${idx}`} aria-hidden="true" className="px-1.5 text-muted-foreground">
                 …
               </span>
             ) : (
@@ -138,6 +141,8 @@ export function PaginationBar({
                 key={p}
                 type="button"
                 onClick={() => onPageChange(p)}
+                aria-label={`Página ${p}`}
+                aria-current={p === page ? "page" : undefined}
                 className={`min-w-7 h-7 px-2 rounded-lg font-semibold tabular-nums transition-colors ${
                   p === page
                     ? "bg-[#15622f] text-white shadow-sm"
@@ -153,12 +158,13 @@ export function PaginationBar({
             type="button"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
+            aria-label="Próxima página"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-card text-foreground font-semibold hover:bg-muted transition-colors disabled:opacity-40"
           >
             <span className="hidden sm:inline">Próxima</span>
             <ChevronRight size={11} />
           </button>
-        </div>
+        </nav>
       )}
     </div>
   );

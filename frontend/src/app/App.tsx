@@ -11,6 +11,7 @@ import PerfisPermissoes from "./pages/PerfisPermissoes";
 import { abreComoModal, navItems, telaInicial } from "./data/sideData";
 import { ROTA, podeAbrirTela, rotaConselho, rotaDaTela, rotaInicial, telaDaRota, tipoConselhoDoSlug } from "./data/rotas";
 import { pode } from "./utils/permissoes";
+import { focarConteudo } from "./utils/foco";
 import Atendimentos from "./pages/Atendimentos";
 import AtendimentoSocial from "./pages/AtendimentoSocial";
 import ConselhosLista from "./pages/ConselhosLista";
@@ -25,6 +26,7 @@ import PreConselhoWorkspace from "./pages/PreConselhoWorkspace";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import { DialogProvider } from "./components/ui/DialogProvider";
+import PainelAcessibilidade from "./components/Acessibilidade/PainelAcessibilidade";
 
 import type { UserSession } from "./types/auth";
 import type { StudentRisk } from "./types/dashboard";
@@ -48,6 +50,8 @@ export default function App() {
           <Route path={ROTA.preConselhoPublico} element={<PreConselhoPublicoRota />} />
           <Route path="*" element={<LinkAntigoPreConselho />} />
         </Routes>
+        {/* Leitor de tela com voz e VLibras, em todas as telas. */}
+        <PainelAcessibilidade />
       </DialogProvider>
     </BrowserRouter>
   );
@@ -100,6 +104,30 @@ function AuthenticatedApp() {
 
   const permissoes = userProfile?.permissoes ?? [];
   const activeNav = tela?.nav ?? -1;
+
+  // Título da aba do navegador conforme a tela (a página 404 define o próprio).
+  const tituloTela = tela?.perfil
+    ? "Meu perfil"
+    : tela?.conselho
+      ? "Conselho de Classe"
+      : tela
+        ? navItems[tela.nav]?.label
+        : null;
+  useEffect(() => {
+    if (tituloTela) document.title = `${tituloTela} · SIGEP`;
+  }, [tituloTela]);
+
+  // A cada troca de página (não na primeira carga), o foco vai para o título da nova tela,
+  // para o leitor de tela anunciar onde o usuário está.
+  const primeiraRota = useRef(true);
+  useEffect(() => {
+    if (primeiraRota.current) {
+      primeiraRota.current = false;
+      return;
+    }
+    const quadro = requestAnimationFrame(focarConteudo);
+    return () => cancelAnimationFrame(quadro);
+  }, [location.pathname]);
 
   useEffect(() => {
     const loadUserProfile = async () => {
@@ -221,6 +249,16 @@ function AuthenticatedApp() {
       className="flex h-screen w-full overflow-hidden bg-background"
       style={{ fontFamily: "'Inter', sans-serif" }}
     >
+      <a
+        href="#conteudo"
+        onClick={(e) => {
+          e.preventDefault();
+          focarConteudo();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-white focus:text-[#15622f] focus:text-sm focus:font-semibold focus:shadow-lg focus:ring-2 focus:ring-[#15622f]"
+      >
+        Pular para o conteúdo
+      </a>
       <Sidebar
         sidebarCollapsed={sidebarCollapsed}
         setSidebarCollapsed={setSidebarCollapsed}
@@ -234,7 +272,7 @@ function AuthenticatedApp() {
         onLogout={logout}
       />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div id="conteudo" className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header
           notifOpen={notifOpen}
           setNotifOpen={setNotifOpen}

@@ -17,7 +17,7 @@ export function ParticipantesLista({
       <div className="px-5 py-3 border-b border-border flex items-center gap-2">
         <Users size={14} style={{ color: "var(--primary)" }} />
         <h2 className="text-sm font-semibold text-foreground">Lista de Participantes</h2>
-        <p className="text-xs text-muted-foreground ml-auto">Clique para alternar presença</p>
+        <p className="text-xs text-muted-foreground ml-auto">Marque quem está presente</p>
       </div>
       {professores.length === 0 ? (
         <p className="px-5 py-8 text-xs text-muted-foreground text-center">
@@ -37,9 +37,16 @@ export function ParticipantesLista({
             return (
               <div
                 key={p.usuarioId}
-                className="flex items-center gap-4 px-5 py-3.5 cursor-pointer hover:bg-[#f7f8fa] transition-colors"
-                onClick={() => onTogglePresenca(i)}
+                className="flex items-center gap-2 pr-5 hover:bg-[#f7f8fa] transition-colors"
               >
+                {/* Caixa de seleção acessível: Tab chega a ela e Espaço alterna a presença. */}
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={isPresent}
+                  onClick={() => onTogglePresenca(i)}
+                  className="flex-1 min-w-0 flex items-center gap-4 pl-5 py-3.5 text-left cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                >
                 <div className="shrink-0">
                   {isPresent ? (
                     <CheckCircle size={18} style={{ color: "var(--primary)" }} />
@@ -48,6 +55,7 @@ export function ParticipantesLista({
                   )}
                 </div>
                 <div
+                  aria-hidden="true"
                   className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
                   style={{
                     background: isPresent ? "var(--secondary)" : "var(--muted)",
@@ -57,14 +65,15 @@ export function ParticipantesLista({
                   {initials}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-semibold ${isPresent ? "text-foreground" : "text-muted-foreground"}`}>
+                  <span className={`block text-sm font-semibold ${isPresent ? "text-foreground" : "text-muted-foreground"}`}>
                     {p.nome}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
                     {[p.cargo, p.disciplina !== "—" ? p.disciplina : ""].filter(Boolean).join(" · ")}
-                  </p>
+                  </span>
                 </div>
                 <span
+                  aria-hidden="true"
                   className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 ${
                     isPresent
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -73,10 +82,12 @@ export function ParticipantesLista({
                 >
                   {isPresent ? "Presente" : "Ausente"}
                 </span>
+                </button>
                 {onRemoverParticipante && (
                   <button
                     type="button"
                     title="Remover participante da lista"
+                    aria-label={`Remover ${p.nome} da lista de participantes`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onRemoverParticipante(p.usuarioId);

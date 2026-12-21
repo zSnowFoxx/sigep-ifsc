@@ -16,6 +16,7 @@ import {
 import { CustomSelect } from "../components/ui/CustomSelect";
 import { StatusBanner } from "../components/ui/StatusBanner";
 
+import { navegarRadios } from "../utils/teclado";
 const OPCOES_IR_AULAS = ["Sim, na maioria dos dias", "Sim, poucas vezes", "Não"];
 
 const OPCOES_DIFICULDADES = [
@@ -30,9 +31,9 @@ const OPCOES_DIFICULDADES = [
 ];
 
 const OPCOES_DEDICACAO = [
-  "Dedicado(a) - participo regularmente e entrego a maioria das atividades",
-  "Disperso(a) - venho às aulas, mas o celular ou outras atividades tiram a minha atenção",
-  "Preciso me esforçar mais - não estou conseguindo acompanhar as aulas e entregar as atividades",
+  "Dedicado(a) – participo regularmente e entrego a maioria das atividades",
+  "Disperso(a) – venho às aulas, mas o celular ou outras atividades tiram a minha atenção",
+  "Preciso me esforçar mais – não estou conseguindo acompanhar as aulas e entregar as atividades",
 ];
 
 const OPCOES_DUVIDAS = [
@@ -44,16 +45,16 @@ const OPCOES_DUVIDAS = [
 ];
 
 const OPCOES_AVALIACOES = [
-  "Sim, totalmente - consegui compreender bem os conteúdos e expressar meu aprendizado nas avaliações",
-  "Sim, mas parcialmente - em geral, consigo demonstrar o que aprendi, mas senti dificuldades",
-  "Não, não consegui demonstrar meu conhecimento - as avaliações não refletiram o que aprendi ou não consegui me expressar",
+  "Sim, totalmente – consegui compreender bem os conteúdos e expressar meu aprendizado nas avaliações",
+  "Sim, mas parcialmente – em geral, consigo demonstrar o que aprendi, mas senti dificuldades",
+  "Não, não consegui demonstrar meu conhecimento – as avaliações não refletiram o que aprendi ou não consegui me expressar",
 ];
 
 const OPCOES_POSITIVOS = [
-  "Atuação dos professores - aulas com explicações claras, boa sequência dos conteúdos e disponibilidade para tirar dúvidas",
-  "Meu próprio envolvimento com a disciplina - interesse pelo conteúdo, dedicação aos estudos e realização das atividades",
-  "Apoio recebido fora da sala de aula - acesso a monitorias, atendimentos e materiais de apoio",
-  "Boa convivência com a turma - rendimento em trabalhos em grupo e colaboração entre os colegas",
+  "Atuação dos professores – aulas com explicações claras, boa sequência dos conteúdos e disponibilidade para tirar dúvidas",
+  "Meu próprio envolvimento com a disciplina – interesse pelo conteúdo, dedicação aos estudos e realização das atividades",
+  "Apoio recebido fora da sala de aula – acesso a monitorias, atendimentos e materiais de apoio",
+  "Boa convivência com a turma – rendimento em trabalhos em grupo e colaboração entre os colegas",
 ];
 
 const OPCOES_PARTICIPACAO = [
@@ -64,18 +65,18 @@ const OPCOES_PARTICIPACAO = [
 ];
 
 const OPCOES_INFRA = [
-  "Excelente - os espaços são adequados, bem estruturados e atendem plenamente às minhas necessidades",
-  "Boa - de modo geral os espaços são satisfatórios, embora possam melhorar em alguns aspectos",
-  "Regular - existem limitações que impactam parcialmente meu aproveitamento",
-  "Ruim - a infraestrutura é insuficiente e compromete a qualidade das minhas atividades acadêmicas",
-  "Não sei dizer - não utilizo ou não tenho condições de avaliar a infraestrutura do câmpus",
+  "Excelente – os espaços são adequados, bem estruturados e atendem plenamente às minhas necessidades",
+  "Boa – de modo geral os espaços são satisfatórios, embora possam melhorar em alguns aspectos",
+  "Regular – existem limitações que impactam parcialmente meu aproveitamento",
+  "Ruim – a infraestrutura é insuficiente e compromete a qualidade das minhas atividades acadêmicas",
+  "Não sei dizer – não utilizo ou não tenho condições de avaliar a infraestrutura do câmpus",
 ];
 
 const OPCOES_ATENDIMENTO = [
-  "Excelente - sou bem atendido(a) e recebo todas as informações necessárias",
-  "Bom - geralmente sou bem atendido(a)",
-  "Regular - nem sempre recebo as informações de forma clara",
-  "Não se aplica - ainda não precisei/solicitei atendimento da coordenação de curso",
+  "Excelente – sou bem atendido(a) e recebo todas as informações necessárias",
+  "Bom – geralmente sou bem atendido(a)",
+  "Regular – nem sempre recebo as informações de forma clara",
+  "Não se aplica – ainda não precisei/solicitei atendimento da coordenação de curso",
 ];
 
 const SECOES = [
@@ -370,10 +371,10 @@ export default function PreConselhoPublico({ token }: PreConselhoPublicoProps) {
             <CardPergunta titulo="Identificação da Turma" obrigatoria>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  <label htmlFor="pre-conselho-publico-turma-curso-e-fase" className="block text-xs font-semibold text-foreground mb-1.5">
                     Turma / Curso e Fase <span className="text-red-500">*</span>
                   </label>
-                  <CustomSelect
+                  <CustomSelect id="pre-conselho-publico-turma-curso-e-fase"
                     value={turmaId}
                     onChange={setTurmaId}
                     placeholder="Selecione sua turma..."
@@ -389,10 +390,10 @@ export default function PreConselhoPublico({ token }: PreConselhoPublicoProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  <label htmlFor="pre-conselho-publico-qual-foi-o-seu" className="block text-xs font-semibold text-foreground mb-1.5">
                     Qual foi o seu ano de ingresso no curso? <span className="text-red-500">*</span>
                   </label>
-                  <input
+                  <input id="pre-conselho-publico-qual-foi-o-seu"
                     type="text"
                     value={anoIngresso}
                     onChange={(e) => setAnoIngresso(e.target.value)}
@@ -451,7 +452,7 @@ export default function PreConselhoPublico({ token }: PreConselhoPublicoProps) {
             />
 
             <CardPergunta titulo="Caso queira destacar alguma aula, atividade, projeto ou profissional do IFSC que tenha feito a diferença para você neste semestre, utilize o espaço abaixo.">
-              <textarea
+              <textarea aria-label="Destaque de aula, atividade, projeto ou profissional que fez a diferença"
                 rows={3}
                 value={destaquePositivo}
                 onChange={(e) => setDestaquePositivo(e.target.value)}
@@ -482,7 +483,7 @@ export default function PreConselhoPublico({ token }: PreConselhoPublicoProps) {
             titulo="Infraestrutura"
             subtitulo="Caso queira indicar problemas de infraestrutura encontrados ou sugerir melhorias, utilize o espaço abaixo."
           >
-            <textarea
+            <textarea aria-label="Infraestrutura: problemas encontrados ou sugestões de melhoria"
               rows={5}
               value={infraestruturaDetalhes}
               onChange={(e) => setInfraestruturaDetalhes(e.target.value)}
@@ -508,7 +509,7 @@ export default function PreConselhoPublico({ token }: PreConselhoPublicoProps) {
             titulo="Atendimento da Coordenação e Equipe Pedagógica"
             subtitulo="Caso queira compartilhar alguma situação específica em que você acredita que poderia ter sido melhor atendido(a), utilize o espaço abaixo."
           >
-            <textarea
+            <textarea aria-label="Atendimento da coordenação e equipe pedagógica: relato ou sugestão"
               rows={5}
               value={atendimentoDetalhes}
               onChange={(e) => setAtendimentoDetalhes(e.target.value)}
@@ -524,7 +525,7 @@ export default function PreConselhoPublico({ token }: PreConselhoPublicoProps) {
             titulo="Considerações Finais"
             subtitulo="Para finalizar, caso queira compartilhar algo que considere importante para o contexto educativo e que não tenha sido abordado neste formulário, utilize o espaço abaixo."
           >
-            <textarea
+            <textarea aria-label="Considerações finais"
               rows={5}
               value={observacoesFinais}
               onChange={(e) => setObservacoesFinais(e.target.value)}
@@ -683,7 +684,7 @@ function RadioCard({
 }) {
   return (
     <CardPergunta titulo={titulo} obrigatoria>
-      <div className="space-y-2" role="radiogroup" aria-label={titulo}>
+      <div className="space-y-2" role="radiogroup" aria-label={titulo} onKeyDown={navegarRadios}>
         {opcoes.map((opt) => (
           <OpcaoCard key={opt} tipo="radio" texto={opt} marcada={valor === opt} onClick={() => onChange(opt)} />
         ))}
@@ -721,7 +722,7 @@ function CheckboxCard({
         ))}
         {onOutroChange && (
           <div className="pt-1">
-            <input
+            <input aria-label="Outro: especifique, se desejar"
               type="text"
               value={outro ?? ""}
               onChange={(e) => onOutroChange(e.target.value)}

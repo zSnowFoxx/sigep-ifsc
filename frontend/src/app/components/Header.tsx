@@ -256,6 +256,12 @@ export default function Header({
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-label="Buscar módulos, ações e páginas do SIGEP (atalho Ctrl+K)"
+          aria-autocomplete="list"
+          aria-expanded={cmdOpen && cmdQuery.trim().length > 0 && cmdResults.length > 0}
+          aria-controls="busca-global-resultados"
+          aria-activedescendant={cmdOpen && cmdSelected >= 0 ? `busca-global-${cmdSelected}` : undefined}
           placeholder="Buscar módulos, ações e páginas do SIGEP..."
           value={cmdQuery}
           onChange={(e) => {
@@ -284,17 +290,19 @@ export default function Header({
         {cmdQuery ? (
           <button
             type="button"
+            aria-label="Limpar busca"
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
-            onMouseDown={() => {
+            onClick={() => {
               setCmdQuery("");
               setCmdOpen(false);
               setCmdSelected(-1);
+              inputRef.current?.focus();
             }}
           >
             <X size={13} />
           </button>
         ) : (
-          <span className="hidden sm:flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center gap-0.5 pointer-events-none">
+          <span aria-hidden="true" className="hidden sm:flex absolute right-2.5 top-1/2 -translate-y-1/2 items-center gap-0.5 pointer-events-none">
             <Command size={10} className="text-gray-300" />
             <span className="text-[10px] font-semibold text-gray-300">K</span>
           </span>
@@ -307,7 +315,7 @@ export default function Header({
             style={{ maxHeight: "340px", overflowY: "auto" }}
           >
             {cmdResults.length === 0 ? (
-              <div className="px-5 py-6 text-center space-y-1">
+              <div role="status" className="px-5 py-6 text-center space-y-1">
                 <Search size={20} className="mx-auto text-gray-200 mb-2" />
                 <p className="text-sm font-medium text-gray-500">
                   Nenhuma função ou página encontrada para &ldquo;{cmdQuery}&rdquo;.
@@ -318,19 +326,24 @@ export default function Header({
               </div>
             ) : (
               <>
-                <div className="px-4 pt-3 pb-1.5 flex items-center gap-2">
+                <div aria-hidden="true" className="px-4 pt-3 pb-1.5 flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
                     Módulos e Ações
                   </span>
                   <span className="flex-1 h-px bg-gray-100" />
                   <span className="text-[10px] text-gray-300 font-medium">↑ ↓ navegar · Enter abrir</span>
                 </div>
+                <div id="busca-global-resultados" role="listbox" aria-label="Resultados da busca">
                 {cmdResults.map((entry, i) => {
                   const Icon = entry.icon;
                   const isActive = i === cmdSelected;
                   return (
                     <button
                       key={entry.id}
+                      id={`busca-global-${i}`}
+                      role="option"
+                      aria-selected={isActive}
+                      tabIndex={-1}
                       type="button"
                       onMouseDown={() => handleCmdSelect(entry)}
                       onMouseEnter={() => setCmdSelected(i)}
@@ -372,6 +385,7 @@ export default function Header({
                     </button>
                   );
                 })}
+                </div>
                 <div className="px-4 py-2 border-t border-gray-50" style={{ background: "#fafbfc" }}>
                   <p className="text-[10px] text-gray-400">
                     Pressione{" "}

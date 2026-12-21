@@ -27,7 +27,7 @@ export default function AtendimentosFilters({
             size={14}
             className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <input aria-label="Buscar aluno atendido por nome ou matrícula"
             type="text"
             placeholder="Buscar aluno atendido por nome ou matrícula..."
             value={search}
@@ -35,7 +35,7 @@ export default function AtendimentosFilters({
             className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
           />
           {search && (
-            <button
+            <button aria-label="Limpar busca"
               onClick={() => setSearch("")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >

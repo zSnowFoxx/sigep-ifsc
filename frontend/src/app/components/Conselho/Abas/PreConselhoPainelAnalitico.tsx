@@ -30,7 +30,7 @@ function pctPrefixos(itens: ContagemOpcao[], prefixos: string[]): number {
 }
 
 function rotuloCurto(opcao: string): string {
-  const idx = opcao.indexOf(" - ");
+  const idx = opcao.search(/ [–-] /);
   return idx > 0 ? opcao.slice(0, idx) : opcao;
 }
 
@@ -396,7 +396,7 @@ function DonutCard({
       <h4 className="text-xs font-bold uppercase tracking-wide text-foreground">{titulo}</h4>
       <div className="flex flex-col sm:flex-row items-center gap-5">
         <div className="relative w-32 h-32 shrink-0">
-          <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+          <svg aria-hidden="true" viewBox="0 0 120 120" className="w-full h-full -rotate-90">
             <circle cx="60" cy="60" r={raio} fill="none" stroke="#eef0f3" strokeWidth="18" />
             {segmentos.map((s) => (
               <circle
@@ -416,7 +416,10 @@ function DonutCard({
             <span className="text-lg font-bold text-foreground tabular-nums leading-none">
               {total}
             </span>
-            <span className="text-[10px] text-muted-foreground mt-0.5">resp.</span>
+            <span className="text-[10px] text-muted-foreground mt-0.5">
+              <span aria-hidden="true">resp.</span>
+              <span className="sr-only">respostas</span>
+            </span>
           </div>
         </div>
 
@@ -429,7 +432,8 @@ function DonutCard({
                   style={{ background: cor }}
                 />
                 <span className="text-foreground leading-snug" title={item.opcao}>
-                  {rotuloCurto(item.opcao)}
+                  <span aria-hidden="true">{rotuloCurto(item.opcao)}</span>
+                  <span className="sr-only">{item.opcao}</span>
                 </span>
               </div>
               <span className="font-bold text-foreground shrink-0 tabular-nums">

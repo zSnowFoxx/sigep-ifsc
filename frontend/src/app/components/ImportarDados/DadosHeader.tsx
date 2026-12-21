@@ -19,12 +19,12 @@ export default function DadosHeader({ onClose }: DadosHeaderProps) {
             <p className="text-xs text-white/60 font-medium">
               SIGEP · Gestão de Dados
             </p>
-            <h2 className="text-sm font-bold text-white">
+            <h2 id="modal-importar-titulo" className="text-sm font-bold text-white">
               Importação e Sincronização de Dados Acadêmicos
             </h2>
           </div>
         </div>
-        <button
+        <button aria-label="Fechar"
           onClick={onClose}
           className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
         >

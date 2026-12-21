@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, X, Plus, Check } from "lucide-react";
 import { CustomSelect } from "./CustomSelect";
 
@@ -33,17 +33,30 @@ export const blurCss = (
 
 // ── Componentes de Formulário Primitivos ──────────────────────────────────────
 
-export const FLabel: React.FC<{ children: React.ReactNode; required?: boolean }> = ({
+// htmlFor liga o rótulo ao campo (leitores de tela anunciam o nome do campo).
+export const FLabel: React.FC<{ children: React.ReactNode; required?: boolean; htmlFor?: string; id?: string }> = ({
   children,
   required,
+  htmlFor,
+  id,
 }) => (
-  <label className="text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5 flex items-center gap-1">
+  <label
+    htmlFor={htmlFor}
+    id={id}
+    className="text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5 flex items-center gap-1"
+  >
     {children}
-    {required && <span className="text-rose-500">*</span>}
+    {required && (
+      <span className="text-rose-500">
+        <span aria-hidden="true">*</span>
+        <span className="sr-only">(obrigatório)</span>
+      </span>
+    )}
   </label>
 );
 
 export interface FInputProps {
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -53,6 +66,7 @@ export interface FInputProps {
 }
 
 export const FInput: React.FC<FInputProps> = ({
+  id,
   value,
   onChange,
   placeholder,
@@ -61,6 +75,7 @@ export const FInput: React.FC<FInputProps> = ({
   disabled,
 }) => (
   <input
+    id={id}
     type={type}
     value={value}
     disabled={disabled}
@@ -77,12 +92,14 @@ export const FInput: React.FC<FInputProps> = ({
 );
 
 export const FNumber: React.FC<Omit<FInputProps, "type">> = ({
+  id,
   value,
   onChange,
   placeholder,
   disabled,
 }) => (
   <input
+    id={id}
     type="number"
     value={value}
     disabled={disabled}
@@ -101,6 +118,7 @@ export interface FSelectOption {
 }
 
 export interface FSelectProps {
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   options: (string | FSelectOption)[];
@@ -109,6 +127,7 @@ export interface FSelectProps {
 }
 
 export const FSelect: React.FC<FSelectProps> = ({
+  id,
   value,
   onChange,
   options,
@@ -116,6 +135,7 @@ export const FSelect: React.FC<FSelectProps> = ({
   disabled,
 }) => (
   <CustomSelect
+    id={id}
     value={value}
     onChange={onChange}
     placeholder={placeholder}
@@ -146,15 +166,18 @@ export const FRow: React.FC<{ children: React.ReactNode; cols?: number }> = ({
   </div>
 );
 
-export const ToggleStatus: React.FC<{ value: string; onChange: (v: string) => void }> = ({
+// rotuloId: id do rótulo visível que nomeia o grupo de botões.
+export const ToggleStatus: React.FC<{ value: string; onChange: (v: string) => void; rotuloId?: string }> = ({
   value,
   onChange,
+  rotuloId,
 }) => (
-  <div className="flex gap-2 w-full">
+  <div className="flex gap-2 w-full" role="group" aria-labelledby={rotuloId}>
     {["Ativo", "Inativo"].map((s) => (
       <button
         key={s}
         type="button"
+        aria-pressed={value === s}
         onClick={() => onChange(s)}
         className="flex-1 py-2 rounded-xl text-sm font-semibold border-2 transition-all"
         style={{
@@ -172,6 +195,7 @@ export const ToggleStatus: React.FC<{ value: string; onChange: (v: string) => vo
 // ── Creatable Tag Input (Autocompletar / Criar Funções) ─────────────────────
 
 export interface CreatableTagInputProps {
+  id?: string;
   value: string[];
   onChange: (v: string[]) => void;
   allTags: string[];
@@ -179,6 +203,7 @@ export interface CreatableTagInputProps {
 }
 
 export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
+  id,
   value,
   onChange,
   allTags,
@@ -186,6 +211,9 @@ export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
 }) => {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
+  // Opção destacada pelas setas (combobox com aria-activedescendant).
+  const [ativo, setAtivo] = useState(-1);
+  const listaId = `${useId()}-sugestoes`;
 
   const suggestions = allTags.filter(
     (t) => !value.includes(t) && t.toLowerCase().includes(text.toLowerCase())
@@ -223,6 +251,7 @@ export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
               <button
                 type="button"
                 onClick={() => remove(tag)}
+                aria-label={`Remover ${tag}`}
                 className="hover:opacity-60 ml-0.5"
               >
                 <X className="w-2.5 h-2.5 stroke-3" />
@@ -233,18 +262,41 @@ export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
       )}
       <div className="relative">
         <input
+          id={id}
           type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showMenu}
+          aria-controls={showMenu ? listaId : undefined}
+          aria-activedescendant={showMenu && ativo >= 0 ? `${listaId}-${ativo}` : undefined}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
             setOpen(true);
+            setAtivo(-1);
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && text.trim()) {
+            const opcoes = [...suggestions, ...(canCreate ? [text.trim()] : [])];
+            if (e.key === "ArrowDown" && opcoes.length) {
               e.preventDefault();
-              add(text.trim());
+              setOpen(true);
+              setAtivo((i) => (i + 1) % opcoes.length);
+            } else if (e.key === "ArrowUp" && opcoes.length) {
+              e.preventDefault();
+              setOpen(true);
+              setAtivo((i) => (i <= 0 ? opcoes.length - 1 : i - 1));
+            } else if (e.key === "Escape" && showMenu) {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+            } else if (e.key === "Enter" && (text.trim() || (showMenu && ativo >= 0))) {
+              e.preventDefault();
+              // Opção destacada; senão, uma função existente com o mesmo nome; senão, o texto digitado.
+              const existente = allTags.find((t) => t.toLowerCase() === text.trim().toLowerCase());
+              add(showMenu && ativo >= 0 && opcoes[ativo] ? opcoes[ativo] : (existente ?? text.trim()));
+              setAtivo(-1);
             }
           }}
           placeholder={placeholder}
@@ -255,28 +307,44 @@ export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
         />
         {showMenu && (
           <div
+            id={listaId}
+            role="listbox"
             className="absolute z-20 left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 max-h-44 overflow-y-auto"
             style={{ boxShadow: DROPDOWN_SHADOW }}
           >
-            {suggestions.map((s) => (
-              <button
+            {suggestions.map((s, i) => (
+              <div
                 key={s}
-                type="button"
-                onMouseDown={() => add(s)}
-                className="w-full text-left px-3 py-2 rounded-lg text-xs text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors"
+                id={`${listaId}-${i}`}
+                role="option"
+                aria-selected={ativo === i}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  add(s);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors cursor-pointer ${
+                  ativo === i ? "bg-[#f0fdf4] text-[#0f4a23]" : ""
+                }`}
               >
                 {s}
-              </button>
+              </div>
             ))}
             {canCreate && (
-              <button
-                type="button"
-                onMouseDown={() => add(text.trim())}
-                className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-purple-50 transition-colors flex items-center gap-2 border-t border-border mt-1 pt-2"
+              <div
+                id={`${listaId}-${suggestions.length}`}
+                role="option"
+                aria-selected={ativo === suggestions.length}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  add(text.trim());
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-purple-50 transition-colors flex items-center gap-2 border-t border-border mt-1 pt-2 cursor-pointer ${
+                  ativo === suggestions.length ? "bg-purple-50" : ""
+                }`}
                 style={{ color: "#7e22ce" }}
               >
                 <Plus className="w-3 h-3" /> Criar nova função: &ldquo;{text.trim()}&rdquo;
-              </button>
+              </div>
             )}
           </div>
         )}
@@ -288,6 +356,7 @@ export const CreatableTagInput: React.FC<CreatableTagInputProps> = ({
 // ── Multi-select pills (Dropdown com Seleção Múltipla) ─────────────────────
 
 export interface MultiSelectPillsProps {
+  id?: string;
   value: string[];
   onChange: (v: string[]) => void;
   options: string[];
@@ -296,6 +365,7 @@ export interface MultiSelectPillsProps {
 }
 
 export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
+  id,
   value,
   onChange,
   options,
@@ -346,6 +416,7 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
               <button
                 type="button"
                 onClick={() => toggle(v)}
+                aria-label={`Remover ${v}`}
                 className="hover:opacity-60"
               >
                 <X className="w-2.5 h-2.5 stroke-3" />
@@ -356,7 +427,10 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
       )}
       <div className="relative">
         <button
+          id={id}
           type="button"
+          aria-expanded={open}
+          aria-haspopup="true"
           onClick={() => setOpen(!open)}
           className="w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-xl border bg-gray-50 transition-all cursor-pointer hover:border-primary/40"
           style={{
@@ -380,6 +454,7 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
         </button>
         {open && (
           <div
+            role="menu"
             className="absolute z-20 left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 max-h-48 overflow-y-auto"
             style={{ boxShadow: DROPDOWN_SHADOW }}
           >
@@ -394,6 +469,8 @@ export const MultiSelectPills: React.FC<MultiSelectPillsProps> = ({
                   <button
                     key={opt}
                     type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={selected}
                     onClick={() => toggle(opt)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center gap-2 ${
                       selected

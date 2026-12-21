@@ -39,6 +39,7 @@ import {
 } from "../components/Conselho/Modals/CriarConselho";
 import type { localParaPayload } from "../utils/localConselho";
 
+import { navegarAbas } from "../utils/teclado";
 const semRefs: ConselhoRefs = { turmas: [], cursos: [], servidores: [], periodos: [], pedagogicos: [] };
 
 interface PreConselhoWorkspaceProps {
@@ -358,13 +359,23 @@ export default function PreConselhoWorkspace({
         </div>
 
         {/* Sub-header Tab Navigation */}
-        <nav className="flex items-end gap-1 -mb-px overflow-x-auto">
+        <nav
+          role="tablist"
+          aria-label="Seções do pré-conselho"
+          onKeyDown={navegarAbas}
+          className="flex items-end gap-1 -mb-px overflow-x-auto"
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                id={`aba-preconselho-${tab.id}`}
+                role="tab"
+                aria-selected={active}
+                aria-controls="painel-preconselho"
+                tabIndex={active ? 0 : -1}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className="relative flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold transition-all duration-150 rounded-t-lg border-t border-x border-b-0 mr-1 group shrink-0"
@@ -423,7 +434,12 @@ export default function PreConselhoWorkspace({
       {aviso && <StatusBanner variant="success" message={aviso} onClose={() => setAviso("")} />}
 
       {/* ── Tab Content ─────────────────────────────────────────────────────── */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+      <div
+        id="painel-preconselho"
+        role="tabpanel"
+        aria-labelledby={`aba-preconselho-${activeTab}`}
+        className="flex-1 min-h-0 overflow-y-auto px-6 py-6"
+      >
         <div className="max-w-7xl mx-auto space-y-6">
           {/* TAB 0: Resultados e Gráficos */}
           {activeTab === 0 && (
@@ -454,6 +470,7 @@ export default function PreConselhoWorkspace({
                       type="button"
                       onClick={handleToggleAtivo}
                       disabled={salvando}
+                      title={dados.link.ativo ? "Pausar o recebimento de respostas" : "Voltar a aceitar respostas"}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                         dados.link.ativo
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
@@ -467,13 +484,13 @@ export default function PreConselhoWorkspace({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  <input
+                  <input aria-label="Link público do pré-conselho"
                     type="text"
                     readOnly
                     value={urlPublica}
                     className="flex-1 min-w-60 px-3.5 py-2.5 text-xs font-mono rounded-xl border border-border bg-[#f7f8fa] text-foreground select-all"
                   />
-                  <Button variant="outline" size="sm" onClick={copiarLink}>
+                  <Button variant="outline" size="sm" onClick={copiarLink} aria-live="polite">
                     {copiado ? <Check size={14} /> : <Copy size={14} />}
                     {copiado ? "Copiado!" : "Copiar link"}
                   </Button>

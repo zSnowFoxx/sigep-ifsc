@@ -1,3 +1,5 @@
+import { navegarAbas } from "../../../utils/teclado";
+
 interface ListaAbasProps {
   activeTab: "abertas" | "historico";
   onTabChange: (tab: "abertas" | "historico") => void;
@@ -13,7 +15,7 @@ export function ListaAbas({
 }: ListaAbasProps) {
   return (
     <div className="bg-card border-b border-border px-6 shrink-0">
-      <div className="flex gap-0">
+      <div className="flex gap-0" role="tablist" aria-label="Conselhos" onKeyDown={navegarAbas}>
         {[
           {
             id: "abertas",
@@ -30,6 +32,10 @@ export function ListaAbas({
           return (
             <button
               key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => onTabChange(tab.id as "abertas" | "historico")}
               className="flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all"
               style={{

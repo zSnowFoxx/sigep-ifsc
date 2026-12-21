@@ -15,7 +15,8 @@ import type { TabDef, TabId } from "../../../types/conselho";
 import { formatData, formatHora } from "../../../services/conselhoService";
 import { LocalReuniaoInfo } from "../LocalReuniaoInfo";
 import type { ModalidadeConselho } from "../../../types/conselho";
-
+
+import { navegarAbas } from "../../../utils/teclado";
 interface ConselhoHeaderProps {
   onBack?: () => void;
   onSalvar: () => void;
@@ -203,13 +204,23 @@ export default function ConselhoHeader({
         </div>
 
         {/* ── Sub-header Tab Navigation ─────────────────────────────────────── */}
-        <nav className="flex items-end gap-1 -mb-px overflow-x-auto">
+        <nav
+          role="tablist"
+          aria-label="Etapas do conselho"
+          onKeyDown={navegarAbas}
+          className="flex items-end gap-1 -mb-px overflow-x-auto"
+        >
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                id={`aba-conselho-${tab.id}`}
+                role="tab"
+                aria-selected={active}
+                aria-controls="painel-conselho"
+                tabIndex={active ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 className="relative flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold transition-all duration-150 rounded-t-lg border-t border-x border-b-0 mr-1 group"
                 style={{

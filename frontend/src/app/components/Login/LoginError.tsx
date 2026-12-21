@@ -7,6 +7,7 @@ interface LoginErrorProps {
 export default function LoginError({ message }: LoginErrorProps) {
   return (
     <div
+      role="alert"
       className="mx-8 mt-5 flex items-start gap-3 px-4 py-3 rounded-xl border"
       style={{ background: "#fef2f2", borderColor: "#fca5a5" }}
     >

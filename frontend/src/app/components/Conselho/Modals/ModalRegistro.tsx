@@ -4,6 +4,8 @@ import type { Aluno, Disciplina, EncItemData } from "../../../types/conselho";
 import type { ServidorRef } from "../../../services/conselhoService";
 import { CustomSelect } from "../../ui/CustomSelect";
 
+
+import { useDialogo } from "../../../hooks/useDialogo";
 interface ModalRegistroProps {
   setNovoRegOpen: (open: boolean) => void;
   alunos: Aluno[];
@@ -53,20 +55,21 @@ export default function ModalRegistro({
   salvando,
   submitNovoRegistro,
 }: ModalRegistroProps) {
+  const dialogoRef = useDialogo(() => setNovoRegOpen(false));
   const nrTurma = alunos.find((a) => a.matricula === nrMatricula)?.turma ?? "";
   const todayFmt = new Date().toLocaleDateString("pt-BR");
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setNovoRegOpen(false)}>
-      <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-novo-registro-titulo" onClick={(e) => e.stopPropagation()}>
 
         {/* Modal header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
           <div>
             <p className="text-xs font-semibold text-muted-foreground">Registros e Encaminhamentos · Novo Registro</p>
-            <h2 className="text-base font-bold text-foreground mt-0.5">Novo Registro Docente</h2>
+            <h2 id="modal-novo-registro-titulo" className="text-base font-bold text-foreground mt-0.5">Novo Registro Docente</h2>
           </div>
-          <button onClick={() => setNovoRegOpen(false)} className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
+          <button aria-label="Fechar" onClick={() => setNovoRegOpen(false)} className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
             <X size={16} />
           </button>
         </div>
@@ -77,8 +80,8 @@ export default function ModalRegistro({
           {/* Row: Aluno + Docente */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1.5">Estudante <span className="text-red-500">*</span></label>
-              <CustomSelect
+              <label htmlFor="modal-registro-estudante" className="block text-xs font-semibold text-foreground mb-1.5">Estudante <span className="text-red-500">*</span></label>
+              <CustomSelect id="modal-registro-estudante"
                 value={nrMatricula}
                 onChange={setNrMatricula}
                 placeholder="— Selecione —"
@@ -91,8 +94,8 @@ export default function ModalRegistro({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1.5">Docente relatante <span className="text-red-500">*</span></label>
-              <CustomSelect
+              <label htmlFor="modal-registro-docente-relatante" className="block text-xs font-semibold text-foreground mb-1.5">Docente relatante <span className="text-red-500">*</span></label>
+              <CustomSelect id="modal-registro-docente-relatante"
                 value={nrDocenteId !== null ? String(nrDocenteId) : ""}
                 onChange={(v) => setNrDocenteId(v ? Number(v) : null)}
                 disabled={!podeEscolherDocente}
@@ -130,8 +133,8 @@ export default function ModalRegistro({
 
           {/* Título e Categoria */}
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">Título / Resumo <span className="text-red-500">*</span></label>
-            <input
+            <label htmlFor="modal-registro-titulo-resumo" className="block text-xs font-semibold text-foreground mb-1.5">Título / Resumo <span className="text-red-500">*</span></label>
+            <input id="modal-registro-titulo-resumo"
               type="text"
               value={nrTitulo}
               onChange={(e) => setNrTitulo(e.target.value)}
@@ -140,8 +143,8 @@ export default function ModalRegistro({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">Categoria <span className="text-red-500">*</span></label>
-            <CustomSelect
+            <label htmlFor="modal-registro-categoria" className="block text-xs font-semibold text-foreground mb-1.5">Categoria <span className="text-red-500">*</span></label>
+            <CustomSelect id="modal-registro-categoria"
               value={nrCategoria}
               onChange={setNrCategoria}
               placeholder="— Selecione —"
@@ -154,9 +157,9 @@ export default function ModalRegistro({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">Registro Docente <span className="text-red-500">*</span></label>
+            <label htmlFor="modal-registro-registro-docente" className="block text-xs font-semibold text-foreground mb-1">Registro Docente <span className="text-red-500">*</span></label>
             <p className="text-xs text-muted-foreground mb-1.5">Descrição do problema que foi relatado pelo aluno.</p>
-            <textarea
+            <textarea id="modal-registro-registro-docente"
               rows={4}
               value={nrDescricao}
               onChange={(e) => setNrDescricao(e.target.value)}
@@ -209,8 +212,8 @@ export default function ModalRegistro({
 
           {/* Encaminhamento */}
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-2">Encaminhamento</label>
-            <div className="space-y-2">
+            <p id="modal-registro-encaminhamento" className="block text-xs font-semibold text-foreground mb-2">Encaminhamento</p>
+            <div className="space-y-2" role="radiogroup" aria-labelledby="modal-registro-encaminhamento">
               {(["novo", "existente"] as const).map((opcao) => (
                 <label key={opcao} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${nrEncOpcao === opcao ? "border-primary bg-[#e8f0eb]" : "border-border bg-[#f7f8fa] hover:border-primary/40"}`}>
                   <input type="radio" name="encOpcao" value={opcao} checked={nrEncOpcao === opcao} onChange={() => { setNrEncOpcao(opcao); setNrEncId(null); }} className="mt-0.5 accent-primary" />

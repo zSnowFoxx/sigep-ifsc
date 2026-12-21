@@ -1,4 +1,13 @@
-export function OtpBoxes({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+// rotuloId: id do rótulo visível que nomeia o grupo de caixas.
+export function OtpBoxes({
+  value,
+  onChange,
+  rotuloId,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  rotuloId?: string;
+}) {
   const slots = 6;
   const digits = value.padEnd(slots, " ").split("").slice(0, slots);
 
@@ -26,12 +35,13 @@ export function OtpBoxes({ value, onChange }: { value: string; onChange: (v: str
   };
 
   return (
-    <div className="flex gap-2 justify-center">
+    <div className="flex gap-2 justify-center" role="group" aria-labelledby={rotuloId}>
       {digits.map((d, i) => (
         <input
           key={i}
           type="text"
           inputMode="numeric"
+          aria-label={`Dígito ${i + 1} de ${slots}`}
           autoComplete={i === 0 ? "one-time-code" : "off"}
           maxLength={slots}
           value={d.trim()}

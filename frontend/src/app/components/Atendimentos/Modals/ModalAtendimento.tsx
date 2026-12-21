@@ -12,6 +12,9 @@ import {
 import type { AlunoSugestao, ServidorOpcao } from "../../../types/atendimentos";
 import { CustomSelect } from "../../ui/CustomSelect";
 
+
+import { useDialogo } from "../../../hooks/useDialogo";
+import { useCombobox } from "../../../hooks/useCombobox";
 interface ModalAtendimentoProps {
   onClose: () => void;
   fSaved: boolean;
@@ -67,6 +70,18 @@ export default function ModalAtendimento({
   salvando,
   erro,
 }: ModalAtendimentoProps) {
+  const dialogoRef = useDialogo(onClose);
+  const escolherAluno = (s: (typeof sugestoesFiltradas)[number]) => {
+    setFAlunoSelecionado(s);
+    setFAlunoBusca("");
+    setShowSugestoes(false);
+  };
+  const cbAluno = useCombobox().configurar({
+    itens: sugestoesFiltradas,
+    aberto: showSugestoes && !fAlunoSelecionado,
+    setAberto: setShowSugestoes,
+    escolher: escolherAluno,
+  });
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -76,7 +91,7 @@ export default function ModalAtendimento({
       <div
         className="relative z-10 w-full flex flex-col bg-card rounded-2xl shadow-2xl"
         style={{ maxWidth: "600px", maxHeight: "90vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-atendimento-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
         <div
@@ -93,12 +108,12 @@ export default function ModalAtendimento({
               <p className="text-xs font-medium text-white/60 flex items-center gap-1">
                 <Lock size={9} /> NAE · Registro Sigiloso
               </p>
-              <h2 className="text-sm font-bold text-white">
+              <h2 id="modal-atendimento-titulo" className="text-sm font-bold text-white">
                 Registrar Novo Atendimento
               </h2>
             </div>
           </div>
-          <button
+          <button aria-label="Fechar"
             onClick={onClose}
             className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-all"
           >
@@ -130,7 +145,7 @@ export default function ModalAtendimento({
             <>
               {/* Student search */}
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">
+                <label htmlFor="modal-atendimento-discente-atendido" className="block text-xs font-semibold text-foreground mb-1.5">
                   Discente Atendido <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
@@ -138,7 +153,8 @@ export default function ModalAtendimento({
                     size={13}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                   />
-                  <input
+                  <input id="modal-atendimento-discente-atendido"
+                    {...cbAluno.inputProps}
                     type="text"
                     placeholder="Digite a matrícula ou nome do discente..."
                     value={
@@ -162,6 +178,7 @@ export default function ModalAtendimento({
                         setFAlunoSelecionado(null);
                         setFAlunoBusca("");
                       }}
+                      aria-label="Limpar discente selecionado"
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                     >
                       <X size={12} />
@@ -171,30 +188,32 @@ export default function ModalAtendimento({
                     sugestoesFiltradas.length > 0 &&
                     !fAlunoSelecionado && (
                       <div
+                        {...cbAluno.listaProps}
                         className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-20 max-h-56 overflow-y-auto"
                         style={{
                           boxShadow:
                             "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                         }}
                       >
-                        {sugestoesFiltradas.map((s) => (
+                        {sugestoesFiltradas.map((s, i) => (
                           <button
                             key={s.matricula}
                             type="button"
-                            className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#f0fdf4] transition-colors group"
+                            {...cbAluno.opcaoProps(i)}
+                            className={`w-full text-left px-3 py-2 rounded-lg hover:bg-[#f0fdf4] transition-colors group ${
+                              cbAluno.ativo === i ? "bg-[#f0fdf4]" : ""
+                            }`}
                             onMouseDown={(e) => {
                               e.preventDefault();
-                              setFAlunoSelecionado(s);
-                              setFAlunoBusca("");
-                              setShowSugestoes(false);
+                              escolherAluno(s);
                             }}
                           >
-                            <p className="text-sm font-medium text-foreground group-hover:text-[#0f4a23]">
+                            <span className="block text-sm font-medium text-foreground group-hover:text-[#0f4a23]">
                               {s.nome}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
                               {s.matricula} · {s.turma}
-                            </p>
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -214,7 +233,7 @@ export default function ModalAtendimento({
               {/* Date + Servidor (2-col) */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  <label htmlFor="modal-atendimento-data-do-atendimento" className="block text-xs font-semibold text-foreground mb-1.5">
                     Data do Atendimento <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
@@ -222,7 +241,7 @@ export default function ModalAtendimento({
                       size={13}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                     />
-                    <input
+                    <input id="modal-atendimento-data-do-atendimento"
                       type="date"
                       value={fData}
                       onChange={(e) => setFData(e.target.value)}
@@ -231,7 +250,7 @@ export default function ModalAtendimento({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  <label htmlFor="modal-atendimento-servidor-responsavel" className="block text-xs font-semibold text-foreground mb-1.5">
                     Servidor Responsável <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
@@ -239,7 +258,7 @@ export default function ModalAtendimento({
                       size={13}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
                     />
-                    <CustomSelect
+                    <CustomSelect id="modal-atendimento-servidor-responsavel"
                       value={fServidor}
                       onChange={setFServidor}
                       placeholder="Selecione..."
@@ -260,7 +279,7 @@ export default function ModalAtendimento({
               {/* Motivo + Contato (2-col) */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  <label htmlFor="modal-atendimento-motivo-queixa-inicial" className="block text-xs font-semibold text-foreground mb-1.5">
                     Motivo / Queixa Inicial{" "}
                     <span className="text-red-500">*</span>
                   </label>
@@ -269,7 +288,7 @@ export default function ModalAtendimento({
                       size={13}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
                     />
-                    <CustomSelect
+                    <CustomSelect id="modal-atendimento-motivo-queixa-inicial"
                       value={fMotivo}
                       onChange={setFMotivo}
                       placeholder="Selecione..."
@@ -283,7 +302,7 @@ export default function ModalAtendimento({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-foreground mb-1.5">
+                  <label htmlFor="modal-atendimento-motivo-do-contato" className="block text-xs font-semibold text-foreground mb-1.5">
                     Motivo do Contato
                   </label>
                   <div className="relative">
@@ -291,7 +310,7 @@ export default function ModalAtendimento({
                       size={13}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10"
                     />
-                    <CustomSelect
+                    <CustomSelect id="modal-atendimento-motivo-do-contato"
                       value={fContato}
                       onChange={setFContato}
                       placeholder="Selecione..."
@@ -308,7 +327,7 @@ export default function ModalAtendimento({
 
               {/* Relato */}
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5 items-center gap-1.5">
+                <label htmlFor="modal-atendimento-relato-detalhado-do-atendimento" className="block text-xs font-semibold text-foreground mb-1.5 items-center gap-1.5">
                   <Lock size={11} className="text-muted-foreground" />
                   Relato Detalhado do Atendimento
                   <span className="text-red-500 font-bold">*</span>
@@ -328,7 +347,7 @@ export default function ModalAtendimento({
                       Sigiloso — Restrito à Equipe Pedagógica
                     </span>
                   </div>
-                  <textarea
+                  <textarea id="modal-atendimento-relato-detalhado-do-atendimento"
                     rows={5}
                     value={fRelato}
                     onChange={(e) => setFRelato(e.target.value)}
@@ -343,7 +362,7 @@ export default function ModalAtendimento({
                 </div>
               </div>
 
-              {erro && <p className="text-xs font-semibold text-red-600">{erro}</p>}
+              {erro && <p role="alert" className="text-xs font-semibold text-red-600">{erro}</p>}
 
               {(!fAlunoSelecionado || !fMotivo || !fRelato) && (
                 <p className="text-xs text-muted-foreground flex items-center gap-1">

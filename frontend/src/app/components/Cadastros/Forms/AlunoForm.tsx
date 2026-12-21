@@ -22,8 +22,8 @@ export const AlunoForm: React.FC<FormProps> = ({
   return (
     <div className="space-y-4">
       <div>
-        <FLabel>Nome Completo do Aluno</FLabel>
-        <FInput
+        <FLabel htmlFor="aluno-form-nome-completo-do-aluno">Nome Completo do Aluno</FLabel>
+        <FInput id="aluno-form-nome-completo-do-aluno"
           value={formData.nome || ""}
           onChange={(v) => onChange({ ...formData, nome: v })}
           placeholder="Nome completo"
@@ -32,8 +32,8 @@ export const AlunoForm: React.FC<FormProps> = ({
 
       <FRow>
         <div>
-          <FLabel>Matrícula</FLabel>
-          <FInput
+          <FLabel htmlFor="aluno-form-matricula">Matrícula</FLabel>
+          <FInput id="aluno-form-matricula"
             value={formData.matricula || ""}
             onChange={(v) => onChange({ ...formData, matricula: v })}
             placeholder="202110806528"
@@ -41,8 +41,8 @@ export const AlunoForm: React.FC<FormProps> = ({
           />
         </div>
         <div>
-          <FLabel>Status</FLabel>
-          <ToggleStatus
+          <FLabel id="aluno-form-status-rotulo">Status</FLabel>
+          <ToggleStatus rotuloId="aluno-form-status-rotulo"
             value={formData.status || "Ativo"}
             onChange={(v) => onChange({ ...formData, status: v })}
           />
@@ -50,8 +50,8 @@ export const AlunoForm: React.FC<FormProps> = ({
       </FRow>
 
       <div>
-        <FLabel>E-mail Institucional</FLabel>
-        <FInput
+        <FLabel htmlFor="aluno-form-e-mail-institucional">E-mail Institucional</FLabel>
+        <FInput id="aluno-form-e-mail-institucional"
           type="email"
           value={formData.email || ""}
           onChange={(v) => onChange({ ...formData, email: v })}
@@ -60,8 +60,8 @@ export const AlunoForm: React.FC<FormProps> = ({
       </div>
 
       <div>
-        <FLabel>Turmas Vinculadas</FLabel>
-        <MultiSelectPills
+        <FLabel htmlFor="aluno-form-turmas-vinculadas">Turmas Vinculadas</FLabel>
+        <MultiSelectPills id="aluno-form-turmas-vinculadas"
           value={formData.turmas || []}
           onChange={(v) => onChange({ ...formData, turmas: v })}
           options={turmasOptions}

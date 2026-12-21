@@ -1,14 +1,15 @@
 import React from "react";
 import type { CategoryKey } from "../../types/cadastros";
 import { CATEGORIES } from "../../data/cadastrosData";
-
+
+import { navegarAbas } from "../../utils/teclado";
 interface CadastrosCardsProps {
   activeTab: CategoryKey;
   onTabChange: (tab: CategoryKey) => void;
 }
 
 export const CadastrosCards: React.FC<CadastrosCardsProps> = ({ activeTab, onTabChange }) => (
-  <div className="grid grid-cols-6 gap-3">
+  <div className="grid grid-cols-6 gap-3" role="tablist" aria-label="Tipos de cadastro" onKeyDown={navegarAbas}>
     {CATEGORIES.map((c) => {
       const isActive = c.key === activeTab;
       const Icon = c.icon;
@@ -16,6 +17,9 @@ export const CadastrosCards: React.FC<CadastrosCardsProps> = ({ activeTab, onTab
         <button
           key={c.key}
           type="button"
+          role="tab"
+          aria-selected={isActive}
+          tabIndex={isActive ? 0 : -1}
           onClick={() => onTabChange(c.key)}
           className="flex flex-col items-start gap-3 p-4 rounded-2xl border-2 text-left transition-all hover:shadow-md"
           style={{

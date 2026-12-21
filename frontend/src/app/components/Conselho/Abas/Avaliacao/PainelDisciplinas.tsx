@@ -54,7 +54,7 @@ export function PainelDisciplinas({
         <div>
           <p className="text-xs text-muted-foreground mb-1">Média Retificada em Conselho:</p>
           <div className="flex items-center gap-2">
-            <input
+            <input aria-label={`Média retificada em conselho de ${disc.nome}`}
               type="number"
               min="0"
               max="10"
@@ -87,7 +87,7 @@ export function PainelDisciplinas({
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Frequência</p>
           {ldbAlert && (
             <span className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-full flex items-center gap-1">
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <svg aria-hidden="true" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
                 <line x1="12" y1="9" x2="12" y2="13" />
                 <line x1="12" y1="17" x2="12.01" y2="17" />
@@ -142,7 +142,7 @@ export function PainelDisciplinas({
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all hover:opacity-90 active:scale-[0.98] mt-1"
           style={{ borderColor: "var(--primary)", color: "var(--primary)", background: "var(--secondary)" }}
         >
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <circle cx="12" cy="12" r="10" />
             <line x1="12" y1="8" x2="12" y2="16" />
             <line x1="8" y1="12" x2="16" y2="12" />

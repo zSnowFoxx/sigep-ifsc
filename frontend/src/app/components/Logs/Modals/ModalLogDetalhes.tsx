@@ -3,6 +3,7 @@ import type { DadosLog, LogAuditoria } from "../../../types/logs";
 import { formatarData, formatarHora, labelTabela } from "../../../data/logsData";
 import { AcaoBadge } from "../LogsTabela";
 
+import { useDialogo } from "../../../hooks/useDialogo";
 interface ModalLogDetalhesProps {
   log: LogAuditoria;
   onClose: () => void;
@@ -29,6 +30,7 @@ function compararDados(anteriores: DadosLog, novos: DadosLog) {
 }
 
 export default function ModalLogDetalhes({ log, onClose }: ModalLogDetalhesProps) {
+  const dialogoRef = useDialogo(onClose);
   const temAntes = log.dados_anteriores !== null;
   const temDepois = log.dados_novos !== null;
   const comparavel =
@@ -44,7 +46,7 @@ export default function ModalLogDetalhes({ log, onClose }: ModalLogDetalhesProps
       <div
         className="relative z-10 bg-card rounded-2xl shadow-2xl w-full overflow-hidden flex flex-col"
         style={{ maxWidth: "760px", maxHeight: "88vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-log-titulo" onClick={(e) => e.stopPropagation()}
       >
         <div
           className="px-6 py-4 flex items-start justify-between shrink-0"
@@ -54,13 +56,16 @@ export default function ModalLogDetalhes({ log, onClose }: ModalLogDetalhesProps
             <div className="flex items-center gap-2 mb-1">
               <AcaoBadge acao={log.acao} />
             </div>
-            <p className="text-base font-bold text-white">{labelTabela(log.tabela_afetada)}</p>
+            <h2 id="modal-log-titulo" className="text-base font-bold text-white">
+              <span className="sr-only">Detalhes do log: </span>
+              {labelTabela(log.tabela_afetada)}
+            </h2>
             <p className="text-xs text-white/60 mt-0.5" style={{ fontFamily: "monospace" }}>
               Log #{log.id_log}
               {log.registro_id ? ` · registro ${log.registro_id}` : ""} · {log.tabela_afetada}
             </p>
           </div>
-          <button onClick={onClose} className="text-white/60 hover:text-white transition-colors">
+          <button aria-label="Fechar" onClick={onClose} className="text-white/60 hover:text-white transition-colors">
             <X size={18} />
           </button>
         </div>

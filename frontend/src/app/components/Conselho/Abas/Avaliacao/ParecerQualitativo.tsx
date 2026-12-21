@@ -47,7 +47,7 @@ export function ParecerQualitativo({
               <p className="text-xs text-muted-foreground mt-0.5">Pré-marcado pelo painel de risco e salvo junto com o parecer do colegiado</p>
             </div>
           </div>
-          <button
+          <button aria-label="Sinalizar risco iminente de evasão escolar"
             role="switch"
             aria-checked={currentEval.risco}
             onClick={() => updateEval(current.matricula, "risco", !currentEval.risco)}
@@ -63,10 +63,10 @@ export function ParecerQualitativo({
 
         {/* Observações */}
         <div>
-          <label className="block text-xs font-semibold text-foreground mb-1.5">
+          <label htmlFor="parecer-qualitativo-observacoes-pedagogicas-e-parece" className="block text-xs font-semibold text-foreground mb-1.5">
             Observações Pedagógicas e Parecer do Colegiado
           </label>
-          <textarea
+          <textarea id="parecer-qualitativo-observacoes-pedagogicas-e-parece"
             rows={5}
             value={currentEval.obs}
             onChange={(e) => updateEval(current.matricula, "obs", e.target.value)}

@@ -47,8 +47,8 @@ export const ServidorForm: React.FC<FormProps> = ({
     <div className="space-y-4">
       <FRow>
         <div>
-          <FLabel>SIAPE</FLabel>
-          <FInput
+          <FLabel htmlFor="servidor-form-siape">SIAPE</FLabel>
+          <FInput id="servidor-form-siape"
             value={formData.siape || ""}
             onChange={(v) => onChange({ ...formData, siape: v })}
             placeholder="0000000"
@@ -57,8 +57,8 @@ export const ServidorForm: React.FC<FormProps> = ({
           />
         </div>
         <div>
-          <FLabel>Cargo / Perfil</FLabel>
-          <FSelect
+          <FLabel htmlFor="servidor-form-cargo-perfil">Cargo / Perfil</FLabel>
+          <FSelect id="servidor-form-cargo-perfil"
             value={formData.cargo || ""}
             onChange={handleCargoChange}
             placeholder="Selecionar cargo..."
@@ -68,8 +68,8 @@ export const ServidorForm: React.FC<FormProps> = ({
       </FRow>
 
       <div>
-        <FLabel>Nome Completo</FLabel>
-        <FInput
+        <FLabel htmlFor="servidor-form-nome-completo">Nome Completo</FLabel>
+        <FInput id="servidor-form-nome-completo"
           value={formData.nome || ""}
           onChange={(v) => onChange({ ...formData, nome: v })}
           placeholder="Nome completo do servidor"
@@ -77,8 +77,8 @@ export const ServidorForm: React.FC<FormProps> = ({
       </div>
 
       <div>
-        <FLabel>E-mail Institucional</FLabel>
-        <FInput
+        <FLabel htmlFor="servidor-form-e-mail-institucional">E-mail Institucional</FLabel>
+        <FInput id="servidor-form-e-mail-institucional"
           type="email"
           value={formData.email || ""}
           onChange={(v) => onChange({ ...formData, email: v })}
@@ -87,8 +87,8 @@ export const ServidorForm: React.FC<FormProps> = ({
       </div>
 
       <div>
-        <FLabel required={!isEdit}>{isEdit ? "Nova Senha" : "Senha Inicial"}</FLabel>
-        <FInput
+        <FLabel htmlFor="servidor-form-campo5" required={!isEdit}>{isEdit ? "Nova Senha" : "Senha Inicial"}</FLabel>
+        <FInput id="servidor-form-campo5"
           type="password"
           value={formData.password || ""}
           onChange={(v) => onChange({ ...formData, password: v })}
@@ -98,8 +98,8 @@ export const ServidorForm: React.FC<FormProps> = ({
 
       {formData.cargo === "Professor" && (
         <div>
-          <FLabel>Disciplinas Lecionadas</FLabel>
-          <MultiSelectPills
+          <FLabel htmlFor="servidor-form-disciplinas-lecionadas">Disciplinas Lecionadas</FLabel>
+          <MultiSelectPills id="servidor-form-disciplinas-lecionadas"
             value={formData.disciplinas || []}
             onChange={(v) => onChange({ ...formData, disciplinas: v })}
             options={disciplinasOptions}
@@ -111,8 +111,8 @@ export const ServidorForm: React.FC<FormProps> = ({
 
       {formData.cargo === "Coordenador de Curso" && (
         <div>
-          <FLabel>Curso Coordenado</FLabel>
-          <FSelect
+          <FLabel htmlFor="servidor-form-curso-coordenado">Curso Coordenado</FLabel>
+          <FSelect id="servidor-form-curso-coordenado"
             value={formData.cursoCoord || ""}
             onChange={(v) => onChange({ ...formData, cursoCoord: v })}
             placeholder="Selecionar curso..."
@@ -124,8 +124,8 @@ export const ServidorForm: React.FC<FormProps> = ({
       {(formData.cargo === "Equipe Pedagógica/NAE" ||
         formData.cargo === "Servidor Geral") && (
         <div>
-          <FLabel>Função / Área</FLabel>
-          <CreatableTagInput
+          <FLabel htmlFor="servidor-form-funcao-area">Função / Área</FLabel>
+          <CreatableTagInput id="servidor-form-funcao-area"
             value={formData.funcoes || []}
             onChange={(v) => onChange({ ...formData, funcoes: v })}
             allTags={allFuncoesOptions}

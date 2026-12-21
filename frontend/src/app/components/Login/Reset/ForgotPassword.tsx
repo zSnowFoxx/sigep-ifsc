@@ -39,7 +39,7 @@ export function ForgotNewPassword({
         placeholder="••••••••"
         icon={Lock}
         suffix={
-          <button type="button" onClick={() => setShowPw((v) => !v)} tabIndex={-1} className="text-gray-400 hover:text-gray-600">
+          <button type="button" onClick={() => setShowPw((v) => !v)} aria-label="Mostrar senha" aria-pressed={showPw} className="text-gray-400 hover:text-gray-600">
             {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
           </button>
         }
@@ -55,14 +55,14 @@ export function ForgotNewPassword({
         icon={Lock}
         error={!!confirmPw && confirmPw !== newPw}
         suffix={
-          <button type="button" onClick={() => setShowConfirm((v) => !v)} tabIndex={-1} className="text-gray-400 hover:text-gray-600">
+          <button type="button" onClick={() => setShowConfirm((v) => !v)} aria-label="Mostrar confirmação de senha" aria-pressed={showConfirm} className="text-gray-400 hover:text-gray-600">
             {showConfirm ? <EyeOff size={15} /> : <Eye size={15} />}
           </button>
         }
       />
 
       {resetError && (
-        <p className="text-xs text-red-600 flex items-center gap-1">
+        <p role="alert" className="text-xs text-red-600 flex items-center gap-1">
           <AlertTriangle size={11} /> {resetError}
         </p>
       )}

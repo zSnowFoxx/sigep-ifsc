@@ -23,10 +23,10 @@ export function ForgotIdentify({
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-gray-700 mb-1.5">E-mail Cadastrado</label>
+        <label htmlFor="forgot-identify-e-mail-cadastrado" className="block text-xs font-semibold text-gray-700 mb-1.5">E-mail Cadastrado</label>
         <div className="relative">
           <Mail size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
+          <input id="forgot-identify-e-mail-cadastrado"
             type="email"
             value={email}
             onChange={(e) => { setEmail(e.target.value); setEmailError(""); }}
@@ -36,7 +36,7 @@ export function ForgotIdentify({
           />
         </div>
         {emailError && (
-          <p className="text-xs text-red-600 mt-1.5 flex items-center gap-1">
+          <p role="alert" className="text-xs text-red-600 mt-1.5 flex items-center gap-1">
             <AlertTriangle size={11} /> {emailError}
           </p>
         )}

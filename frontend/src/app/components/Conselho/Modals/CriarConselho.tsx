@@ -18,6 +18,10 @@ import {
   type LocalConselho,
 } from "../../../utils/localConselho";
 
+
+import { useDialogo } from "../../../hooks/useDialogo";
+import { navegarRadios } from "../../../utils/teclado";
+import { useCombobox } from "../../../hooks/useCombobox";
 export interface CriarConselhoInitialValues {
   tipo: 1 | 2;
   nome: string;
@@ -52,6 +56,7 @@ export function CriarConselho({
   onClose,
   onConfirm,
 }: CriarConselhoProps) {
+  const dialogoRef = useDialogo(onClose);
   const [fNome, setFNome] = useState("");
   const [fTurmas, setFTurmas] = useState<TurmaRef[]>([]);
   const [fTurmaInput, setFTurmaInput] = useState("");
@@ -86,6 +91,8 @@ export function CriarConselho({
     setError("");
   }, [isOpen, initialValues, refs.turmas, refs.servidores]);
 
+  const comboTurma = useCombobox();
+  const comboParticipante = useCombobox();
   if (!isOpen) return null;
 
   const removeTurma = (id: number) =>
@@ -179,6 +186,8 @@ export function CriarConselho({
     }
   };
 
+  const cbTurma = comboTurma.configurar({ itens: turmasSugeridas, aberto: fTurmaOpen, setAberto: setFTurmaOpen, escolher: addTurma });
+  const cbParticipante = comboParticipante.configurar({ itens: servidoresSugeridos, aberto: fPartOpen, setAberto: setFPartOpen, escolher: addParticipante });
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -188,7 +197,7 @@ export function CriarConselho({
       <div
         className="relative z-10 w-full flex flex-col bg-card rounded-2xl shadow-2xl"
         style={{ maxWidth: "560px", maxHeight: "92vh" }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby="modal-criar-conselho-titulo" onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
@@ -206,12 +215,12 @@ export function CriarConselho({
               <p className="text-xs font-medium text-white/60">
                 Conselho de Classe · Novo Conselho
               </p>
-              <h2 className="text-sm font-bold text-white">
+              <h2 id="modal-criar-conselho-titulo" className="text-sm font-bold text-white">
                 Criar novo conselho de classe
               </h2>
             </div>
           </div>
-          <button
+          <button aria-label="Fechar"
             onClick={onClose}
             className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-all shrink-0"
           >
@@ -236,7 +245,7 @@ export function CriarConselho({
               Etapa do conselho <span className="text-red-500">*</span>
             </label>
             <div
-              role="radiogroup"
+              role="radiogroup" onKeyDown={navegarRadios}
               aria-label="Etapa do conselho"
               className={`grid grid-cols-1 gap-2 ${initialValues ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
             >
@@ -273,7 +282,7 @@ export function CriarConselho({
           {/* Realização do conselho (Intermediário ou Final): agora ou em data marcada */}
           {fTipo !== 3 && (
             <div className="space-y-3">
-              <div role="radiogroup" aria-label="Realização" className="grid grid-cols-2 gap-2">
+              <div role="radiogroup" onKeyDown={navegarRadios} aria-label="Realização" className="grid grid-cols-2 gap-2">
                 {([
                   { valor: "agora", rotulo: "Iniciar agora", Icone: Play },
                   { valor: "agendar", rotulo: "Agendar data", Icone: CalendarDays },
@@ -299,12 +308,12 @@ export function CriarConselho({
               {agendando && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-foreground mb-1.5">
+                    <label htmlFor="criar-conselho-data" className="block text-xs font-semibold text-foreground mb-1.5">
                       Data <span className="text-red-500">*</span>
                     </label>
                     <div className="relative">
                       <CalendarDays size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <input
+                      <input id="criar-conselho-data"
                         type="date"
                         value={fData}
                         onChange={(e) => setFData(e.target.value)}
@@ -313,12 +322,12 @@ export function CriarConselho({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-foreground mb-1.5">
+                    <label htmlFor="criar-conselho-horario" className="block text-xs font-semibold text-foreground mb-1.5">
                       Horário <span className="text-red-500">*</span>
                     </label>
                     <div className="relative">
                       <Clock size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <input
+                      <input id="criar-conselho-horario"
                         type="time"
                         value={fHora}
                         onChange={(e) => setFHora(e.target.value)}
@@ -333,7 +342,7 @@ export function CriarConselho({
 
           {/* Campo: Nome de Identificação */}
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
+            <label htmlFor="criar-conselho-nome-de-identificacao" className="block text-xs font-semibold text-foreground mb-1">
               Nome de Identificação <span className="text-red-500">*</span>
             </label>
             <p className="text-xs text-muted-foreground mb-1.5">
@@ -344,7 +353,7 @@ export function CriarConselho({
                   ? '"Final TDS 2026.2"'
                   : '"Intermediário TDS 2026.2"'}
             </p>
-            <input
+            <input id="criar-conselho-nome-de-identificacao"
               type="text"
               value={fNome}
               onChange={(e) => setFNome(e.target.value)}
@@ -361,7 +370,7 @@ export function CriarConselho({
 
           {/* Campo: Turmas Vinculadas */}
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
+            <label htmlFor="criar-conselho-turma-s-vinculada-s" className="block text-xs font-semibold text-foreground mb-1.5">
               Turma(s) Vinculada(s) <span className="text-red-500">*</span>
               <span className="font-normal text-muted-foreground ml-1">
                 (suporta múltiplas turmas)
@@ -381,7 +390,7 @@ export function CriarConselho({
                   }}
                 >
                   {rotuloTurma(t)}
-                  <button
+                  <button aria-label={`Remover turma ${rotuloTurma(t)}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       removeTurma(t.id);
@@ -392,7 +401,7 @@ export function CriarConselho({
                   </button>
                 </span>
               ))}
-              <input
+              <input {...cbTurma.inputProps} id="criar-conselho-turma-s-vinculada-s"
                 type="text"
                 value={fTurmaInput}
                 onChange={(e) => {
@@ -406,22 +415,22 @@ export function CriarConselho({
               />
             </div>
             {fTurmaOpen && turmasSugeridas.length > 0 && (
-              <div
+              <div {...cbTurma.listaProps}
                 className="mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 relative max-h-52 overflow-y-auto"
                 style={{
                   boxShadow:
                     "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                 }}
               >
-                {turmasSugeridas.map((t) => (
-                  <button
+                {turmasSugeridas.map((t, i) => (
+                  <button {...cbTurma.opcaoProps(i)}
                     key={t.id}
                     type="button"
                     onMouseDown={(e) => {
                       e.preventDefault();
                       addTurma(t);
                     }}
-                    className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center justify-between gap-2"
+                    className={`w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] transition-colors flex items-center justify-between gap-2 ${cbTurma.ativo === i ? "bg-[#f0fdf4]" : ""}`}
                   >
                     <span className="flex items-center gap-2 min-w-0 truncate">
                       <Tag size={11} className="text-muted-foreground shrink-0" />
@@ -486,7 +495,7 @@ export function CriarConselho({
                   size={13}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
-                <input
+                <input aria-label="Buscar servidor por nome" {...cbParticipante.inputProps}
                   type="text"
                   value={fPartBusca}
                   onChange={(e) => {
@@ -499,22 +508,22 @@ export function CriarConselho({
                   className="w-full text-sm pl-9 pr-3 py-2 rounded-lg border border-border bg-[#f7f8fa] outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 placeholder:text-muted-foreground transition-all"
                 />
                 {fPartOpen && servidoresSugeridos.length > 0 && (
-                  <div
+                  <div {...cbParticipante.listaProps}
                     className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border rounded-xl p-1.5 space-y-0.5 z-10 max-h-52 overflow-y-auto"
                     style={{
                       boxShadow:
                         "0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
                     }}
                   >
-                    {servidoresSugeridos.map((s) => (
-                      <button
+                    {servidoresSugeridos.map((s, i) => (
+                      <button {...cbParticipante.opcaoProps(i)}
                         key={s.id}
                         type="button"
                         onMouseDown={(e) => {
                           e.preventDefault();
                           addParticipante(s);
                         }}
-                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] flex items-center gap-2 transition-colors"
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm text-foreground hover:bg-[#f0fdf4] hover:text-[#0f4a23] flex items-center gap-2 transition-colors ${cbParticipante.ativo === i ? "bg-[#f0fdf4]" : ""}`}
                       >
                         <UserCheck size={11} className="text-muted-foreground shrink-0" />
                         {s.nome}
@@ -543,7 +552,7 @@ export function CriarConselho({
                       ) : isPed ? (
                         <span className="text-[10px] opacity-75">(Pedagógico)</span>
                       ) : (
-                        <button
+                        <button aria-label={`Remover ${p.nome}`}
                           type="button"
                           onClick={() => removeParticipante(p.id)}
                           className="hover:opacity-60 transition-opacity ml-0.5"

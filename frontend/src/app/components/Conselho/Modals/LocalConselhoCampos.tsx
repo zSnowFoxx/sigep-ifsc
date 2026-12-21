@@ -2,6 +2,7 @@ import { Building2, Link2, MapPin, MonitorSmartphone, Video } from "lucide-react
 import type { ModalidadeConselho } from "../../../types/conselho";
 import { linkValido, usaLink, usaSala, type LocalConselho } from "../../../utils/localConselho";
 
+import { navegarRadios } from "../../../utils/teclado";
 const MODALIDADES: { valor: ModalidadeConselho; rotulo: string; descricao: string; Icone: typeof MapPin }[] = [
   { valor: "presencial", rotulo: "Presencial", descricao: "Em uma sala do câmpus", Icone: Building2 },
   { valor: "remoto", rotulo: "Remoto", descricao: "Por sala virtual", Icone: Video },
@@ -28,7 +29,7 @@ export function LocalConselhoCampos({ valor, onChange }: LocalConselhoCamposProp
       </div>
 
       <div className="px-4 py-3 space-y-3 bg-card">
-        <div role="radiogroup" aria-label="Modalidade da reunião" className="grid grid-cols-3 gap-2">
+        <div role="radiogroup" onKeyDown={navegarRadios} aria-label="Modalidade da reunião" className="grid grid-cols-3 gap-2">
           {MODALIDADES.map(({ valor: m, rotulo, descricao, Icone }) => {
             const ativo = valor.modalidade === m;
             return (
@@ -52,12 +53,12 @@ export function LocalConselhoCampos({ valor, onChange }: LocalConselhoCamposProp
 
         {usaSala(valor.modalidade) && (
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
+            <label htmlFor="local-conselho-campos-local" className="block text-xs font-semibold text-foreground mb-1.5">
               Local <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <MapPin size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <input id="local-conselho-campos-local"
                 type="text"
                 value={valor.local}
                 maxLength={255}
@@ -71,12 +72,12 @@ export function LocalConselhoCampos({ valor, onChange }: LocalConselhoCamposProp
 
         {usaLink(valor.modalidade) && (
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
+            <label htmlFor="local-conselho-campos-link-da-sala-virtual" className="block text-xs font-semibold text-foreground mb-1.5">
               Link da sala virtual <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <Link2 size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <input id="local-conselho-campos-link-da-sala-virtual"
                 type="url"
                 inputMode="url"
                 value={valor.linkReuniao}

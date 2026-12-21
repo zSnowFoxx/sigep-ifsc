@@ -54,7 +54,7 @@ export function AvaliacaoDesempenho({
       {/* Banner Read-Only Global */}
       <div className="px-4 py-2 border-b border-border flex items-center gap-4 flex-wrap" style={{ background: "#f7f8fa" }}>
         <div className="flex items-center gap-1.5">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground shrink-0">
+          <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground shrink-0">
             <rect x="3" y="11" width="18" height="11" rx="2" />
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
@@ -68,7 +68,7 @@ export function AvaliacaoDesempenho({
         </div>
         <div className="w-px h-3 bg-border shrink-0" />
         <div className="flex items-center gap-1.5">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground shrink-0">
+          <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground shrink-0">
             <rect x="3" y="11" width="18" height="11" rx="2" />
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
@@ -87,10 +87,10 @@ export function AvaliacaoDesempenho({
 
       {/* Seletor de Disciplina */}
       <div className="px-4 py-2.5 border-b border-border">
-        <label className="block text-xs font-semibold text-foreground mb-1.5">
+        <label htmlFor="avaliacao-desempenho-selecione-a-disciplina-para" className="block text-xs font-semibold text-foreground mb-1.5">
           Selecione a Disciplina para Retificação:
         </label>
-        <CustomSelect
+        <CustomSelect id="avaliacao-desempenho-selecione-a-disciplina-para"
           value={String(discIdx)}
           onChange={(v) => setSelectedDisc((prev) => ({ ...prev, [selectedAluno]: Number(v) }))}
           searchable={false}
