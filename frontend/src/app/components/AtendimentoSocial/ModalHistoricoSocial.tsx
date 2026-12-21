@@ -1,5 +1,6 @@
 import { Calendar, HandHeart, Lock, Pencil, Plus, Trash2, User, X } from "lucide-react";
 import { Button } from "../ui/Button";
+import { BotaoRelatorioPdf } from "../ui/BotaoRelatorioPdf";
 import {
   cursoSemestre,
   dataBr,
@@ -80,9 +81,21 @@ export default function ModalHistoricoSocial({
               {atendimentos.length} atendimento{atendimentos.length !== 1 ? "s" : ""} registrado
               {atendimentos.length !== 1 ? "s" : ""}
             </p>
-            <Button size="sm" variant="outline" onClick={onNovo}>
-              <Plus size={12} /> Novo atendimento para este aluno
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap justify-end">
+              {atendimentos.length > 0 && (
+                <BotaoRelatorioPdf
+                  caminho="atendimentos-sociais"
+                  params={{ alunoId: aluno.id }}
+                  nomeArquivo={`historico-atendimento-social-${aluno.matricula || aluno.id}.pdf`}
+                  rotulo="Histórico em PDF"
+                  titulo="Emitir o histórico completo deste aluno em PDF (sigiloso)"
+                  size="sm"
+                />
+              )}
+              <Button size="sm" variant="outline" onClick={onNovo}>
+                <Plus size={12} /> Novo atendimento para este aluno
+              </Button>
+            </div>
           </div>
 
           {atendimentos.length === 0 ? (

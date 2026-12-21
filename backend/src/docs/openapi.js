@@ -447,6 +447,7 @@ const ESCOPO =
 // ── Caminhos ────────────────────────────────────────────────────────────────
 
 const conselhoId = pathParam('conselhoId', 'ID do conselho');
+const RELATORIO = 'Gerado no padrão visual da ata, com as mesmas regras de visibilidade da tela; a emissão fica no log de auditoria (ação RELATORIO).';
 const SOCIAL = '`atendimento_social.registrar` (vem da função Assistente Social, não do perfil)';
 const VINCULO = 'Sem `conselhos.ver_todos`, só conselhos aos quais o usuário está vinculado (convocado ou coordenador de um curso das turmas).';
 const ESCRITA_CONSELHO = 'Leitura: `conselhos.ver`; escrita: `conselhos.registrar`. Depois do encerramento do conselho, só leitura.';
@@ -674,6 +675,29 @@ const paths = {
   }),
   '/api/conselhos/{conselhoId}/atendimentos-sociais': {
     get: op({ tag: 'Conselhos · atendimento social', permissao: '`conselhos.ver`', resumo: 'Resumo do Atendimento Social dos alunos do conselho', descricao: `${VINCULO} Por aluno: total, datas, modalidade e motivo. A descrição da demanda e as dúvidas ficam só com a assistente social.`, params: [conselhoId], respostas: { 200: respostaDados('Resumo por aluno', { type: 'array', items: { type: 'object', properties: { alunoId: { type: 'integer' }, total: { type: 'integer' }, atendimentos: { type: 'array', items: { type: 'object', properties: { data: { type: 'string', format: 'date' }, modalidade: { type: 'string' }, motivo: { type: 'string' } } } } } } }) } })
+  },
+
+  // Relatórios em PDF
+  '/api/relatorios/dashboard': {
+    get: op({ tag: 'Relatórios', permissao: '`dashboard.ver` ou `conselhos.ver`', resumo: 'Relatório do painel de risco', descricao: `Indicadores, distribuição de risco, turmas, disciplinas e alunos em atenção. ${RELATORIO}`, params: ['periodo', 'curso', 'fase', 'turma', 'disciplina'].map((f) => queryParam(f, `Filtro: ${f}`)), respostas: { 200: respostaPdf('Relatório em PDF') } })
+  },
+  '/api/relatorios/conselhos': {
+    get: op({ tag: 'Relatórios', permissao: '`conselhos.ver`', resumo: 'Relatório dos conselhos de classe', descricao: `${VINCULO} ${RELATORIO}`, params: [queryParam('periodo', 'Período das turmas (ex.: 2026.1)'), queryParam('tipo', 'Tipo: 1 intermediário, 2 final, 3 pré-conselho'), queryParam('status', 'agendado, em_andamento ou encerrado')], respostas: { 200: respostaPdf('Relatório em PDF') } })
+  },
+  '/api/relatorios/encaminhamentos': {
+    get: op({ tag: 'Relatórios', permissao: '`encaminhamentos.ver` ou `conselhos.ver`', resumo: 'Relatório dos encaminhamentos', descricao: `Sem \`encaminhamentos.ver_todos\`, só os encaminhamentos em que o usuário está envolvido. ${RELATORIO}`, params: [queryParam('alunoId', 'Todos os encaminhamentos deste aluno, com o histórico de cada um', { type: 'integer', minimum: 1 }), queryParam('status', 'pendente, em-andamento ou finalizado'), queryParam('categoria', 'Categoria'), queryParam('origem', 'Origem do encaminhamento'), queryParam('responsavel', 'Nome do servidor responsável'), queryParam('busca', 'Número, título, nome ou matrícula do aluno (sem diferenciar acentos)')], respostas: { 200: respostaPdf('Relatório em PDF') }, erros: [404] })
+  },
+  '/api/relatorios/encaminhamentos/{id}': {
+    get: op({ tag: 'Relatórios', permissao: '`encaminhamentos.ver` ou `conselhos.ver`', resumo: 'Relatório de um encaminhamento com o histórico', descricao: `Sem \`encaminhamentos.ver_todos\`, só se o usuário estiver envolvido. ${RELATORIO}`, params: [pathParam('id', 'ID do encaminhamento')], respostas: { 200: respostaPdf('Relatório em PDF') }, erros: [404] })
+  },
+  '/api/relatorios/atendimentos': {
+    get: op({ tag: 'Relatórios', permissao: '`atendimentos.ver`', resumo: 'Relatório dos atendimentos do NAE', descricao: `Sigiloso. A lista geral não imprime o relato; com \`alunoId\`, o histórico do aluno sai com o relato de cada atendimento. ${RELATORIO}`, erros: [404], params: [queryParam('alunoId', 'Histórico de atendimentos deste aluno', { type: 'integer', minimum: 1 }), queryParam('motivo', 'Motivo'), queryParam('busca', 'Nome ou matrícula do aluno')], respostas: { 200: respostaPdf('Relatório em PDF') } })
+  },
+  '/api/relatorios/atendimentos-sociais': {
+    get: op({ tag: 'Relatórios', permissao: SOCIAL, resumo: 'Relatório do Atendimento Social', descricao: `Com \`alunoId\`, o histórico completo do aluno (com descrição e dúvidas); sem, a lista geral sem o conteúdo dos atendimentos. ${RELATORIO}`, params: [queryParam('alunoId', 'Histórico deste aluno', { type: 'integer', minimum: 1 }), queryParam('motivo', 'Motivo principal'), queryParam('modalidade', 'presencial, online ou telefonico'), queryParam('busca', 'Nome ou matrícula do aluno')], respostas: { 200: respostaPdf('Relatório em PDF') }, erros: [404] })
+  },
+  '/api/relatorios/logs-auditoria': {
+    get: op({ tag: 'Relatórios', permissao: '`auditoria.ver`', resumo: 'Relatório do log de auditoria', descricao: `Mesmos filtros da consulta do log; lista até 2.000 registros, sem o conteúdo deles. ${RELATORIO}`, params: [queryParam('usuarioId', 'Usuário', { type: 'integer', minimum: 1 }), queryParam('acao', 'Ação'), queryParam('tabela', 'Tabela afetada'), queryParam('registroId', 'ID do registro'), queryParam('de', 'A partir de (AAAA-MM-DD)'), queryParam('ate', 'Até (AAAA-MM-DD)'), queryParam('busca', 'Texto livre')], respostas: { 200: respostaPdf('Relatório em PDF') } })
   },
 
   // Encaminhamentos e acompanhamentos

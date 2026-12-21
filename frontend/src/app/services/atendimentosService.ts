@@ -40,6 +40,7 @@ export async function carregarAtendimentos(): Promise<DadosAtendimentos> {
     const servidor = a.servidor_id ? usuariosPorId.get(a.servidor_id) : undefined;
     return {
       id: a.id,
+      alunoId: a.aluno_id,
       data: formatData(a.data_atendimento),
       hora: formatHora(a.data_atendimento).replace(":", "h"),
       aluno: aluno?.nome ?? "",

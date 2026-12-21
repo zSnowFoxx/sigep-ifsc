@@ -1,5 +1,6 @@
 export interface AtendimentoItem {
   id: number;
+  alunoId: number;
   data: string;
   hora: string;
   aluno: string;

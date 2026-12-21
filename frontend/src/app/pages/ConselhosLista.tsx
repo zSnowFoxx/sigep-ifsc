@@ -251,7 +251,10 @@ export default function ConselhosLista({
       style={{ width: "100%" }}
     >
       {/* Page Header */}
-      <ListaHeader onOpenCriarConselho={podeCriarOuAgendar ? () => setDrawerOpen(true) : undefined} />
+      <ListaHeader
+        onOpenCriarConselho={podeCriarOuAgendar ? () => setDrawerOpen(true) : undefined}
+        periodo={selectedPeriod}
+      />
 
       {error && <StatusBanner variant="error" message={error} onClose={() => setError("")} />}
       {!veTodos && (

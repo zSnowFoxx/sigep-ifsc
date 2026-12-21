@@ -2,15 +2,20 @@ import { Layers, Plus } from "lucide-react";
 import type { Status, Encaminhamento } from "../../types/encaminhamentos";
 import { colConfig } from "../../data/encaminhamentosData";
 import { Button } from "../ui/Button";
+import { BotaoRelatorioPdf } from "../ui/BotaoRelatorioPdf";
+import type { ParametrosRelatorio } from "../../services/relatoriosService";
 
 interface EncaminhamentosHeaderProps {
   cards: Encaminhamento[];
   onNovoEncaminhamento?: () => void;
+  // Filtros aplicados na tela, repassados ao relatório em PDF.
+  filtrosRelatorio?: ParametrosRelatorio;
 }
 
 export default function EncaminhamentosHeader({
   cards,
   onNovoEncaminhamento,
+  filtrosRelatorio,
 }: EncaminhamentosHeaderProps) {
   const byStatus = (s: Status) => cards.filter((c) => c.status === s);
 
@@ -47,6 +52,12 @@ export default function EncaminhamentosHeader({
               </div>
             );
           })}
+          <BotaoRelatorioPdf
+            caminho="encaminhamentos"
+            params={filtrosRelatorio}
+            nomeArquivo="relatorio-encaminhamentos.pdf"
+            titulo="Emitir a lista de encaminhamentos em PDF com os filtros aplicados"
+          />
           {onNovoEncaminhamento && (
             <Button variant="primary" onClick={onNovoEncaminhamento}>
               <Plus size={15} />

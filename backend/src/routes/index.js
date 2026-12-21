@@ -59,6 +59,8 @@ router.use(
   require('./encaminhamento.routes')
 );
 router.use('/logs-auditoria', exigir('auditoria.ver'), require('./logAuditoria.routes'));
+// Relatórios em PDF das telas (permissões por relatório, em relatorio.routes.js).
+router.use('/relatorios', require('./relatorio.routes'));
 router.use('/dashboard', porMetodo({ leitura: ['dashboard.ver', 'conselhos.ver'] }), require('./dashboard.routes'));
 
 module.exports = router;

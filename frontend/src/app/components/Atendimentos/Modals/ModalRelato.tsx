@@ -4,6 +4,7 @@ import {
   motivoColors
 } from "../../../data/atendimentosData";
 import type { AtendimentoItem } from "../../../types/atendimentos";
+import { BotaoRelatorioPdf } from "../../ui/BotaoRelatorioPdf";
 
 interface ModalRelatoProps {
   atendimento: AtendimentoItem;
@@ -114,7 +115,15 @@ export default function ModalRelato({ atendimento, onClose }: ModalRelatoProps) 
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3 border-t border-border flex justify-end">
+        <div className="px-6 py-3 border-t border-border flex items-center justify-end gap-2">
+          <BotaoRelatorioPdf
+            caminho="atendimentos"
+            params={{ alunoId: atendimento.alunoId }}
+            nomeArquivo={`atendimentos-nae-aluno-${atendimento.matricula || atendimento.alunoId}.pdf`}
+            rotulo="Histórico do aluno em PDF"
+            titulo="Emitir todos os atendimentos deste aluno, com os relatos, em PDF (sigiloso)"
+            className="mr-auto"
+          />
           <button
             onClick={onClose}
             className="px-4 py-2 text-sm font-semibold rounded-lg border border-border text-foreground hover:bg-muted transition-colors"

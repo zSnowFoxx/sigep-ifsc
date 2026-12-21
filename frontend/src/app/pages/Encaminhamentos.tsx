@@ -218,6 +218,12 @@ export default function Encaminhamentos({ podeRegistrar, veTodos }: Encaminhamen
       <EncaminhamentosHeader
         cards={cards}
         onNovoEncaminhamento={podeRegistrar ? abrirNovoEnc : undefined}
+        filtrosRelatorio={{
+          busca: filterSearch,
+          categoria: filterCategoria,
+          responsavel: filterSetor,
+          origem: filterOrigem,
+        }}
       />
 
       {error && <StatusBanner variant="error" message={error} onClose={() => setError("")} />}

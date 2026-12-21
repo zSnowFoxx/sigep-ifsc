@@ -5,6 +5,7 @@ import LogsFiltros from "../components/Logs/LogsFiltros";
 import LogsTabela from "../components/Logs/LogsTabela";
 import ModalLogDetalhes from "../components/Logs/Modals/ModalLogDetalhes";
 import { StatusBanner } from "../components/ui/StatusBanner";
+import { parametrosLogs } from "../services/logsService";
 
 export default function Logs() {
   const {
@@ -30,7 +31,7 @@ export default function Logs() {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden relative">
-      <LogsHeader onAtualizar={atualizar} loading={loading} />
+      <LogsHeader onAtualizar={atualizar} loading={loading} filtrosRelatorio={parametrosLogs(filtros)} />
 
       {erro && <StatusBanner variant="error" message={erro} onClose={() => setErro("")} />}
 

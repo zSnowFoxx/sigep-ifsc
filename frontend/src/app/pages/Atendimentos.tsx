@@ -65,6 +65,7 @@ export default function Atendimentos({
               }
             : undefined
         }
+        filtrosRelatorio={{ motivo: filterMotivo, busca: search }}
       />
 
       {erro && !drawerOpen && (

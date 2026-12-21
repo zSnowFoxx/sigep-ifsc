@@ -6,15 +6,20 @@ import type { FiltrosLogs, OpcoesLogs, PaginaLogs } from "../types/logs";
 const inicioDoDia = (data: string) => new Date(`${data}T00:00:00`).toISOString();
 const fimDoDia = (data: string) => new Date(`${data}T23:59:59.999`).toISOString();
 
-export async function fetchLogs(filtros: FiltrosLogs, pagina: number, limite: number): Promise<PaginaLogs> {
-  const params = new URLSearchParams({ pagina: String(pagina), limite: String(limite) });
-  if (filtros.busca.trim()) params.set("busca", filtros.busca.trim());
-  if (filtros.acao) params.set("acao", filtros.acao);
-  if (filtros.tabela) params.set("tabela", filtros.tabela);
-  if (filtros.usuarioId) params.set("usuarioId", filtros.usuarioId);
-  if (filtros.de) params.set("de", inicioDoDia(filtros.de));
-  if (filtros.ate) params.set("ate", fimDoDia(filtros.ate));
+// Filtros da tela no formato da API (usado também pelo relatório em PDF).
+export function parametrosLogs(filtros: FiltrosLogs): Record<string, string> {
+  const params: Record<string, string> = {};
+  if (filtros.busca.trim()) params.busca = filtros.busca.trim();
+  if (filtros.acao) params.acao = filtros.acao;
+  if (filtros.tabela) params.tabela = filtros.tabela;
+  if (filtros.usuarioId) params.usuarioId = filtros.usuarioId;
+  if (filtros.de) params.de = inicioDoDia(filtros.de);
+  if (filtros.ate) params.ate = fimDoDia(filtros.ate);
+  return params;
+}
 
+export async function fetchLogs(filtros: FiltrosLogs, pagina: number, limite: number): Promise<PaginaLogs> {
+  const params = new URLSearchParams({ pagina: String(pagina), limite: String(limite), ...parametrosLogs(filtros) });
   return backend<PaginaLogs>(`/logs-auditoria?${params}`);
 }
 

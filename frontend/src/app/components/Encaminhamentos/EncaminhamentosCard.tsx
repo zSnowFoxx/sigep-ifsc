@@ -19,6 +19,7 @@ import { tipoConfig, categoriaColors } from "../../data/encaminhamentosData";
 import { atualizarMetaEncaminhamento } from "../../services/encaminhamentosService";
 import { CustomSelect } from "../ui/CustomSelect";
 import { StatusBanner } from "../ui/StatusBanner";
+import { BotaoRelatorioPdf } from "../ui/BotaoRelatorioPdf";
 
 interface EncaminhamentosCardProps {
   selected: Encaminhamento | null;
@@ -328,6 +329,26 @@ export default function EncaminhamentosCard({
         
 
         {/* Linha do Tempo */}
+        {/* Emissão em PDF: este encaminhamento ou todos os do aluno, com o histórico */}
+        <div className="px-6 py-2 border-b border-border bg-[#f7f8fa] flex items-center gap-2 flex-wrap shrink-0">
+          <span className="text-xs font-semibold text-muted-foreground mr-auto">Emitir em PDF</span>
+          <BotaoRelatorioPdf
+            caminho={`encaminhamentos/${selected.id}`}
+            nomeArquivo={`encaminhamento-${selected.id}.pdf`}
+            rotulo="Este encaminhamento"
+            titulo="Emitir este encaminhamento e seu histórico em PDF"
+            size="sm"
+          />
+          <BotaoRelatorioPdf
+            caminho="encaminhamentos"
+            params={{ alunoId: selected.alunoId }}
+            nomeArquivo={`encaminhamentos-aluno-${selected.matricula || selected.alunoId}.pdf`}
+            rotulo="Histórico do aluno"
+            titulo="Emitir todos os encaminhamentos deste aluno, com os históricos, em PDF"
+            size="sm"
+          />
+        </div>
+
         <div className="flex-1 overflow-y-auto px-6 py-5">
 
           {/* Badge da Categoria */}

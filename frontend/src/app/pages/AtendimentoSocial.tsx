@@ -9,6 +9,7 @@ import { PaginationBar, usePagination } from "../components/ui/Pagination";
 import { showConfirm } from "../components/ui/DialogProvider";
 import ModalAtendimentoSocial from "../components/AtendimentoSocial/ModalAtendimentoSocial";
 import ModalHistoricoSocial from "../components/AtendimentoSocial/ModalHistoricoSocial";
+import { BotaoRelatorioPdf } from "../components/ui/BotaoRelatorioPdf";
 import {
   MODALIDADES,
   MOTIVOS_SOCIAIS,
@@ -160,10 +161,18 @@ export default function AtendimentoSocial() {
               atendimento do aluno.
             </p>
           </div>
-          <Button variant="primary" onClick={() => abrirNovo()} className="shrink-0">
-            <Plus size={15} />
-            Novo Atendimento
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <BotaoRelatorioPdf
+              caminho="atendimentos-sociais"
+              params={{ motivo: filtroMotivo, modalidade: filtroModalidade, busca }}
+              nomeArquivo="relatorio-atendimentos-sociais.pdf"
+              titulo="Emitir a lista de atendimentos em PDF (sem o conteúdo dos registros)"
+            />
+            <Button variant="primary" onClick={() => abrirNovo()} className="shrink-0">
+              <Plus size={15} />
+              Novo Atendimento
+            </Button>
+          </div>
         </div>
       </div>
 

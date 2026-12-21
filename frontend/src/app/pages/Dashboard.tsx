@@ -4,6 +4,7 @@ import Cards from "../components/Dashboard/Cards";
 import Filtros from "../components/Dashboard/Filtros";
 import PainelRisco from "../components/Dashboard/PainelRisco";
 import Estatisticas from "../components/Dashboard/Estatisticas";
+import { BotaoRelatorioPdf } from "../components/ui/BotaoRelatorioPdf";
 import ModalEncaminhamento from "../components/Conselho/Modals/ModalEncaminhamento";
 import { backend } from "../services/apiClient";
 import { criarEncaminhamentoNovo, type ServidorRef } from "../services/conselhoService";
@@ -105,14 +106,28 @@ export default function Dashboard({
 
   return (
     <div className={`flex flex-col h-full bg-background overflow-hidden ${hidden ? "hidden" : ""}`}>
-      <div className="bg-card border-b border-border px-6 py-4 shrink-0">
-        <div className="flex items-center gap-2 mb-1">
-          <LayoutDashboard size={16} style={{ color: "var(--primary)" }} />
-          <h1 className="text-base font-bold text-foreground">Dashboard</h1>
+      <div className="bg-card border-b border-border px-6 py-4 shrink-0 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <LayoutDashboard size={16} style={{ color: "var(--primary)" }} />
+            <h1 className="text-base font-bold text-foreground">Dashboard</h1>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Visão geral de acompanhamento acadêmico e risco — período letivo {selectedPeriod}
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Visão geral de acompanhamento acadêmico e risco — período letivo {selectedPeriod}
-        </p>
+        <BotaoRelatorioPdf
+          caminho="dashboard"
+          params={{
+            periodo: selectedPeriod,
+            curso: filterCurso,
+            fase: filterFase,
+            turma: filterTurma,
+            disciplina: filterDisciplina,
+          }}
+          nomeArquivo={`relatorio-dashboard-${selectedPeriod || "geral"}.pdf`}
+          titulo="Emitir o painel em PDF com os filtros aplicados"
+        />
       </div>
 
       <main className="flex-1 overflow-y-auto px-6 py-5 space-y-5">

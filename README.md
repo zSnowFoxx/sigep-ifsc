@@ -102,6 +102,7 @@ Módulo centralizado em abas para gerenciamento completo (CRUD) de dados da inst
 * **Busca Inteligente:** Motor de busca global (`matchQ`) imune a variações de maiúsculas/minúsculas e preparado para ignorar prefixos numéricos ou artigos no termo pesquisado.
 * **Filtros Combinados:** Seletores dinâmicos por categoria que atuam de forma sincronizada com a barra de busca.
 * **Componentização Modular:** Tabela única padronizada (`TablePrimitives`), modais de criação/edição dinâmicos (`ModalShell`) e formulários especializados.
+* **Relatórios em PDF:** Botão **Relatório PDF** no Dashboard, em Conselhos, Encaminhamentos, Atendimentos (NAE), Atendimento Social e Logs, que emite a tela com os filtros aplicados no padrão visual da plataforma (capa, cartões de indicadores, tabelas, cabeçalho e rodapé com paginação). Também é possível emitir um encaminhamento com o histórico, todos os encaminhamentos de um aluno e o histórico de atendimentos (NAE ou social) de um aluno.
 * **Perfis e Permissões (RBAC):** Matriz editável de permissões por perfil, que define o que cada usuário pode ver e fazer, aplicada na API e na interface
 * **Aplicação do Modelo MVC Adaptado:** Organização do backend e do frontend de acordo com o modelo View-Controller, fazendo requisições ao backend pelos services no frontend.
 
@@ -287,6 +288,18 @@ Sem `SMTP_HOST` e `SMTP_FROM`, em desenvolvimento o código aparece no console d
 Na Vercel, os arquivos `.env` não são enviados no deploy: cadastre as variáveis em *Settings → Environment Variables* do projeto e faça um novo deploy.
 
 A ata (`GET /api/conselhos/:id/ata`, emitida após o encerramento) tem um modelo único, com layout em cartões e tabelas, e sai preenchida com os dados do sistema: os horários de início e encerramento e o responsável pelo registro vêm do log de auditoria, a presidência vem da coordenação do curso e os encaminhamentos vêm dos abertos durante o conselho. Defina `ATA_CAMPUS` (ex.: `ATA_CAMPUS=Florianópolis`) para que o nome do câmpus apareça na ata; sem ela, o câmpus é omitido.
+
+**Relatórios em PDF** (`GET /api/relatorios/...`) seguem o padrão de `backend/src/utils/pdfPadrao.js`, o mesmo da ata. Cada relatório exige a permissão da tela de origem e mostra só o que o usuário veria nela. Cada emissão grava a ação `RELATORIO` no log de auditoria.
+
+| Rota | Conteúdo | Filtros |
+|---|---|---|
+| `/relatorios/dashboard` | Indicadores, turmas, disciplinas e alunos em atenção | `periodo`, `curso`, `fase`, `turma`, `disciplina` |
+| `/relatorios/conselhos` | Lista de conselhos | `periodo`, `tipo`, `status` |
+| `/relatorios/encaminhamentos` | Lista de encaminhamentos; com `alunoId`, todos os do aluno com o histórico | `status`, `categoria`, `origem`, `responsavel`, `busca`, `alunoId` |
+| `/relatorios/encaminhamentos/:id` | Um encaminhamento com o histórico | — |
+| `/relatorios/atendimentos` | Lista do NAE sem os relatos; com `alunoId`, o histórico do aluno com os relatos (sigiloso) | `motivo`, `busca`, `alunoId` |
+| `/relatorios/atendimentos-sociais` | Lista sem o conteúdo; com `alunoId`, o histórico completo do aluno (sigiloso, só a assistente social) | `motivo`, `modalidade`, `busca`, `alunoId` |
+| `/relatorios/logs-auditoria` | Até 2.000 registros, sem o conteúdo alterado | os mesmos de `/logs-auditoria` |
 
 Abra um terminal, acesse a pasta do servidor, instale as dependências e execute o serviço:
 ```bash

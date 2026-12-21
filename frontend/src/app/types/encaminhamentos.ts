@@ -12,6 +12,7 @@ export interface Evolucao {
 export interface Encaminhamento {
   id: number;
   titulo: string;
+  alunoId: number;
   aluno: string;
   matricula: string;
   turma: string;

@@ -317,6 +317,7 @@ export function toEncaminhamento(
   return {
     id: e.id,
     titulo: e.titulo,
+    alunoId: e.aluno_id,
     aluno: aluno?.nome ?? "",
     matricula: aluno?.matricula ?? "",
     turma: turmas.get(e.turma_id)?.nome ?? "",

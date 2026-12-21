@@ -47,6 +47,7 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  tabelasOcultas,
   getAll,
   getOpcoes,
   getById

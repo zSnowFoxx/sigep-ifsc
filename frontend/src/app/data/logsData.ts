@@ -16,6 +16,7 @@ export const acaoLabels: Record<string, string> = {
   IMPORTAR_RECUSA: "Importação Recusada",
   ASSINAR_ATA: "Assinatura de Ata",
   ASSINAR_ATA_FALHA: "Assinatura Recusada",
+  RELATORIO: "Relatório Emitido",
 };
 
 export const acaoColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -31,6 +32,7 @@ export const acaoColors: Record<string, { bg: string; text: string; border: stri
   IMPORTAR_RECUSA: { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" },
   ASSINAR_ATA: { bg: "#f0fdf4", text: "#15803d", border: "#bbf7d0" },
   ASSINAR_ATA_FALHA: { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" },
+  RELATORIO: { bg: "#eef2ff", text: "#4338ca", border: "#c7d2fe" },
 };
 
 export const tabelaLabels: Record<string, string> = {
